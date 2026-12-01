@@ -18,6 +18,9 @@ function find(book: Map<string, Grid>, ...names: string[]): Grid | undefined {
   return undefined;
 }
 
+/** Codes used in REF 4 that mean another subject. RT = CT (Sains Komputer, Semester 1). */
+const SUBJECT_ALIAS: Record<string, string> = { RT: "CT" };
+
 const up = (s: string | null | undefined) => (s ?? "").trim().toUpperCase();
 const numOrNull = (s: string | null | undefined) => {
   const n = Number(s);
@@ -66,7 +69,8 @@ export function parseMaster(book: Map<string, Grid>): MasterParse {
     for (const r of records(ref4)) {
       const sem = Number(r["SEM"]);
       if (sem !== 1 && sem !== 2) continue; // SEM 0 is a copy used for TOV in Power BI
-      const cls = up(r["KELAS"]), subject = up(r["KODSUB"] ?? r["SUBJEK"]), lecturer = (r["PENSYARAH"] ?? "").trim().toUpperCase();
+      const raw = up(r["KODSUB"] ?? r["SUBJEK"]);
+      const cls = up(r["KELAS"]), subject = SUBJECT_ALIAS[raw] ?? raw, lecturer = (r["PENSYARAH"] ?? "").trim().toUpperCase();
       if (cls && subject && lecturer) out.teaching.push({ term: sem, class: cls, subject, lecturer });
     }
   } else out.warnings.push("Sheet (REF 4) not found — no lecturer assignments.");
