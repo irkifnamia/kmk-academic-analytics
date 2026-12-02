@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 /** Official KMK "Slip Pencapaian PdP Pensyarah", one page per subject, ready to print. */
 export default async function LecturerSlip({
   params, searchParams,
-}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; kind?: string }> }) {
+}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; kind?: string; sys?: string }> }) {
   const user = await requireUser();
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
@@ -25,6 +25,7 @@ export default async function LecturerSlip({
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
+  const sys = sp.sys === "SDS" || sp.sys === "SES" ? sp.sys : "";
 
   const scope = staffScope(user, "st", 2);
   const [me] = await q<{ id: number; code: string; name: string }>(
@@ -58,8 +59,8 @@ export default async function LecturerSlip({
     q<Band>(`select min_score::float8 min_score, code, label from achievement_band`),
     q<Scale>(`select grade, ng::float8 ng from grade_scale`),
   ]);
-  const slips = buildSlips(rows, bands, scale, term);
-  const back = `/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${term}`;
+  const slips = buildSlips(rows.filter((r) => !sys || (sys === "SDS") === r.aliran_label.startsWith("SDS")), bands, scale, term);
+  const back = `/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${term}${sys ? `&sys=${sys}` : ""}`;
 
   return (
     <>
@@ -68,7 +69,7 @@ export default async function LecturerSlip({
         <div className="flex items-center gap-2">
           <div className="flex rounded-full border border-line bg-white p-0.5 text-sm">
             {[1, ...(hasT2 ? [2] : [])].map((t) => (
-              <Link key={t} href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${t}&kind=${kind}`}
+              <Link key={t} href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${t}&kind=${kind}${sys ? `&sys=${sys}` : ""}`}
                 className={`rounded-full px-3 py-1 ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>
             ))}
           </div>

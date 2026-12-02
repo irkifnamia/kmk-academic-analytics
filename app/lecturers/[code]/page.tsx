@@ -144,25 +144,11 @@ export default async function LecturerDetail({
     <>
       <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)}${sys ? ` · ${sys}` : ""} · Dijana ${genAt} oleh ${user.code}`} />
 
-      <div className="no-print mb-4 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-        {user.role !== "lecturer" && <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link>}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center 2xl:ml-auto">
-          {/* Semester: two-way switch instead of a dropdown (one tap, nothing hidden) */}
-          <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
-            {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
-              <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}${sys ? `&sys=${sys}` : ""}`} scroll={false}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
-            )))}
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}&kind=perancangan`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
-              <DownloadIcon />Download slip perancangan</Link>
-            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
-              <DownloadIcon />Download slip pencapaian</Link>
-            <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm" />
-          </div>
+      {user.role !== "lecturer" && (
+        <div className="no-print mb-4">
+          <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link>
         </div>
-      </div>
+      )}
 
       <section className="rounded-2xl bg-navy-900 px-4 py-3.5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
         <h1 className="text-lg font-bold leading-snug sm:text-3xl print:text-2xl print:text-navy-900">{me.name}</h1>
@@ -171,20 +157,36 @@ export default async function LecturerDetail({
         </p>
       </section>
 
-      {classesAll.length > 0 && (
-        <div className="no-print mt-4 grid grid-cols-3 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid sm:min-w-80">
-          {([["SDS", "SDS"], ["SES", "SES"], ["", "Keseluruhan"]] as const).map(([k, label]) => {
-            const ok = !k || sysHas.has(k);
-            const on = sys === k;
-            return ok ? (
-              <Link key={label} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${term}${k ? `&sys=${k}` : ""}`} scroll={false}
-                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${on ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{label}</Link>
-            ) : (
-              <span key={label} title={`Tiada kelas ${label} pada ${termName(term)}`} className="cursor-not-allowed rounded-lg px-3 py-1.5 text-center font-medium text-muted/40">{label}</span>
-            );
-          })}
+      {/* 1. PSPM semester  2. System  3. Downloads (slips follow the chosen semester and system) */}
+      <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
+          {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
+            <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}${sys ? `&sys=${sys}` : ""}`} scroll={false}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
+          )))}
         </div>
-      )}
+        {sysHas.size > 0 && (
+          <div className="grid grid-cols-3 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid sm:min-w-80">
+            {([["SDS", "SDS"], ["SES", "SES"], ["", "Keseluruhan"]] as const).map(([k, label]) => {
+              const ok = !k || sysHas.has(k);
+              const on = sys === k;
+              return ok ? (
+                <Link key={label} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${term}${k ? `&sys=${k}` : ""}`} scroll={false}
+                  className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${on ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{label}</Link>
+              ) : (
+                <span key={label} title={`Tiada kelas ${label} pada ${termName(term)}`} className="cursor-not-allowed rounded-lg px-3 py-1.5 text-center font-medium text-muted/40">{label}</span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="no-print mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}&kind=perancangan${sys ? `&sys=${sys}` : ""}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
+          <DownloadIcon />Download slip perancangan</Link>
+        <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}${sys ? `&sys=${sys}` : ""}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
+          <DownloadIcon />Download slip pencapaian</Link>
+        <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm" />
+      </div>
 
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>

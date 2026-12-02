@@ -25,6 +25,8 @@ const SECTIONS = [
 type Group = { class: string; aliran: string; label: string };
 export type SlipData = {
   subject: string; paper: string; unit: string; n: number; semesters: number[];
+  /** "Sistem Dua Semester", "Sistem Empat Semester" or "Sistem Dua & Empat Semester" */
+  sistem: string;
   groups: Group[];
   /** per section: rows of { counts per grade, png } in group order */
   tables: { title: string; rows: { counts: Record<string, number>; png: number | null }[] }[];
@@ -64,6 +66,10 @@ export function buildSlips(rows: SlipRow[], bands: Band[], scale: Scale[], term:
     return {
       subject, paper: rs.find((r) => r.paper)?.paper ?? subject, unit: rs.find((r) => r.unit)?.unit ?? "", n: rs.length,
       semesters: [...new Set(groups.map((g) => (g.aliran === "SES-3|4" ? term + 2 : term)))].sort(),
+      sistem: (() => {
+        const sds = groups.some((g) => g.aliran.startsWith("SDS")), ses = groups.some((g) => g.aliran.startsWith("SES"));
+        return sds && ses ? "Sistem Dua & Empat Semester" : ses ? "Sistem Empat Semester" : "Sistem Dua Semester";
+      })(),
       groups, tables, max: Math.max(1, ...all), lo: Math.min(...present), hi: Math.max(...present),
       mTov, mEtr, mAct, lonjak, iTov: interp(mTov), iEtr: interp(mEtr), iAct: interp(mAct), band: bandOf(lonjak),
     };
@@ -164,6 +170,7 @@ export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: Sli
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
         <dt className="text-right">Nama :</dt><dd className="font-bold">{name}</dd>
         <dt className="text-right">Kod Subjek :</dt><dd>{d.paper} {d.unit}</dd>
+        <dt className="text-right">Sistem :</dt><dd>{d.sistem}</dd>
         <dt className="text-right">Semester :</dt>
         <dd className="flex gap-16"><span>{d.semesters.join(" / ")}</span><span>Sesi: <span className="ml-3">{session}</span></span></dd>
       </dl>
