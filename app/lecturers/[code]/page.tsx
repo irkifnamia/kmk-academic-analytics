@@ -165,12 +165,12 @@ export default async function LecturerDetail({
                 return m ? xs.reduce((t, c) => t + Number(f(c)) * c.n, 0) / m : null;
               };
               const ng = w((c) => c.ng), kmk = w((c) => c.kmk_ng), bm = w((c) => c.bmkpm);
-              const lj = w((c) => c.score), ljK = w((c) => c.subject_mean);
+              const lj = w((c) => c.score);
               const d = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
               return (
                 <>
-                  <Stat label="Bil. pelajar" value={n} sub={`${classes.length} kelas · capai ETR ${fmt.n0(curEtr)}%`} />
-                  <Stat label="Min NG PSPM" value={fmt.n2(ng)} sub={`subjek ${[...new Set(classes.map((c) => c.subject))].join(", ")}`} />
+                  <Stat label="Bil. pelajar" value={n} sub={`${classes.length} kelas`} />
+                  <Stat label="Min NG PSPM" value={fmt.n2(ng)} />
                   <Stat label="Min KMK & BMKPM" value={
                     <span className="block space-y-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">
                       {([["KMK", kmk], ["BMKPM", bm]] as const).map(([k, v]) => (
@@ -179,8 +179,8 @@ export default async function LecturerDetail({
                           <span className={`text-xs ${fmt.tone(d(ng, v))}`}>{fmt.sign(d(ng, v))}</span>
                         </span>
                       ))}
-                    </span>} sub="anda berbanding min" />
-                  <Stat label="Lonjakan" value={fmt.sign(lj)} sub={<>KMK {fmt.sign(ljK)} · beza <span className={fmt.tone(d(lj, ljK))}>{fmt.sign(d(lj, ljK))}</span></>} />
+                    </span>} />
+                  <Stat label="Lonjakan Min" value={fmt.sign(lj)} />
                 </>
               );
             })()}
