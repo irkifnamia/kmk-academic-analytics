@@ -126,22 +126,22 @@ export default async function LecturerDetail({
     <>
       <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
 
-      <div className="no-print mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="no-print mb-4 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
         {user.role !== "lecturer" && <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link>}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:ml-auto">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center 2xl:ml-auto">
           {/* Semester: two-way switch instead of a dropdown (one tap, nothing hidden) */}
           <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
             {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
               <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}`} scroll={false}
-                className={`rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
             )))}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}&kind=perancangan`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:px-3 sm:text-sm">
+            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}&kind=perancangan`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
               <DownloadIcon />Download slip perancangan</Link>
-            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:px-3 sm:text-sm">
+            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm">
               <DownloadIcon />Download slip pencapaian</Link>
-            <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:px-3 sm:text-sm" />
+            <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm" />
           </div>
         </div>
       </div>
@@ -156,11 +156,34 @@ export default async function LecturerDetail({
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
-            <Stat label="Beza vs min KMK" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `subjek sama · min unit ${fmt.sign(cmp.unit_beza)}` : "subjek dan program sama"}
-              tone={fmt.dir(curBeza) === "neg" ? "neg" : undefined} />
-            <Stat label="Kedudukan" value={cur.map((s) => `${s.rank}/${s.of}`).join(" · ")} sub={`dalam subjek ${cur.map((s) => s.subject).join(", ")}`} />
-            <Stat label="Capai ETR" value={fmt.pct(curEtr)} sub={`unit ${fmt.n0(cmp?.unit_etr)}% · kolej ${fmt.n0(cmp?.all_etr)}%`} />
-            <Stat label="Kelas · calon" value={`${cur.reduce((a, s) => a + s.classes, 0)} · ${curN}`} sub={`NG ${fmt.n2(cur.reduce((a, s) => a + Number(s.ng) * s.n, 0) / curN)}`} />
+            {(() => {
+              // Same figures as the charts below: weighted by candidates across this semester's classes
+              const n = classes.reduce((t, c) => t + c.n, 0);
+              const w = (f: (c: typeof classes[number]) => string | null) => {
+                const xs = classes.filter((c) => f(c) !== null);
+                const m = xs.reduce((t, c) => t + c.n, 0);
+                return m ? xs.reduce((t, c) => t + Number(f(c)) * c.n, 0) / m : null;
+              };
+              const ng = w((c) => c.ng), kmk = w((c) => c.kmk_ng), bm = w((c) => c.bmkpm);
+              const lj = w((c) => c.score), ljK = w((c) => c.subject_mean);
+              const d = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
+              return (
+                <>
+                  <Stat label="Bil. pelajar" value={n} sub={`${classes.length} kelas · capai ETR ${fmt.n0(curEtr)}%`} />
+                  <Stat label="Min NG PSPM" value={fmt.n2(ng)} sub={`subjek ${[...new Set(classes.map((c) => c.subject))].join(", ")}`} />
+                  <Stat label="Min KMK & BMKPM" value={
+                    <span className="block space-y-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">
+                      {([["KMK", kmk], ["BMKPM", bm]] as const).map(([k, v]) => (
+                        <span key={k} className="flex items-baseline justify-between gap-2">
+                          <span><span className="text-xs font-medium text-muted">{k}</span> {fmt.n2(v)}</span>
+                          <span className={`text-xs ${fmt.tone(d(ng, v))}`}>{fmt.sign(d(ng, v))}</span>
+                        </span>
+                      ))}
+                    </span>} sub="anda berbanding min" />
+                  <Stat label="Lonjakan" value={fmt.sign(lj)} sub={<>KMK {fmt.sign(ljK)} · beza <span className={fmt.tone(d(lj, ljK))}>{fmt.sign(d(lj, ljK))}</span></>} />
+                </>
+              );
+            })()}
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
