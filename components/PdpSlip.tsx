@@ -184,7 +184,7 @@ export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: Sli
             <tbody>
               {d.groups.map((gr, gi) => (
                 <tr key={gr.label}>
-                  <td>{gi + 1}</td><td className="whitespace-nowrap">{gr.label}</td>
+                  <td>{gi + 1}</td><td className="whitespace-nowrap">{gr.label.replace(/ SES \d\|\d$/, " SES")}</td>
                   {GRADES.map((g) => <td key={g}>{t.rows[gi].counts[g]}</td>)}
                   <td>{f2(t.rows[gi].png)}</td>
                 </tr>
