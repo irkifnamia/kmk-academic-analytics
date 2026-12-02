@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -103,7 +104,8 @@ export function DivergingBars({ rows, unit = "", height }: { rows: { label: stri
 }
 
 /** Simple vertical histogram; bins below a threshold turn red. */
-export function Histogram({ bins }: { bins: { label: string; n: number; alert?: boolean }[] }) {
+export function Histogram({ bins, hrefs }: { bins: { label: string; n: number; alert?: boolean }[]; hrefs?: string[] }) {
+  const router = useRouter();
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={bins} margin={{ left: -18, right: 4, top: 18, bottom: 0 }} barCategoryGap={4}>
@@ -111,7 +113,8 @@ export function Histogram({ bins }: { bins: { label: string; n: number; alert?: 
         <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
         <YAxis tick={tick} axisLine={false} tickLine={false} allowDecimals={false} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => [v, "Pelajar"]} cursor={{ fill: "#f3f4fb" }} />
-        <Bar dataKey="n" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+        <Bar dataKey="n" radius={[4, 4, 0, 0]} isAnimationActive={false}
+          onClick={(_, i) => { if (hrefs?.[i] && bins[i]?.n) router.push(hrefs[i]); }} style={hrefs ? { cursor: "pointer" } : undefined}>
           {bins.map((b, i) => <Cell key={i} fill={b.alert ? "#e0242b" : "#3b47b0"} />)}
           <LabelList dataKey="n" position="top" style={{ fill: INK, fontSize: 10 }} />
         </Bar>

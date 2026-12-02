@@ -55,6 +55,11 @@ export function Card({ title, hint, action, children, className = "" }: {
 }
 
 /** Letterhead shown only when printing / saving as PDF. */
+/** Small "›" marking a row that opens the student list. */
+export function Go() {
+  return <span aria-hidden className="no-print ml-1 text-base leading-none text-navy-300">›</span>;
+}
+
 export function PrintHeader({ title, sub }: { title: string; sub: string }) {
   return (
     <div className="print-only mb-6 border-b-2 border-navy-700 pb-3">

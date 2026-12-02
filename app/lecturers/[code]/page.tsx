@@ -2,14 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
+import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Empty, fmt } from "@/components/ui";
+import { Card, PrintHeader, Stat, Empty, fmt, Go } from "@/components/ui";
 import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
-import { StudentResults, etrOk, type StudentRow } from "./StudentResults";
+import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
 import { PdpSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
@@ -156,16 +157,17 @@ export default async function LecturerDetail({
             </Card>
           </div>
 
-          <Card className="mt-6 print:mt-4" title="Kelas">
+          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar.">
             <div className="-mx-5 divide-y divide-line">
               {classes.map((c) => (
-                <div key={c.class + c.subject} className="px-5 py-3">
+                <Link key={c.class + c.subject + c.aliran_label} href={listHref({ session, t: term, sub: c.subject, class: c.class, p: c.aliran_label, staff: me.code })}
+                  className="block px-5 py-3 hover:bg-navy-50 active:bg-navy-50">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
-                    <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</p>
+                    <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}<Go /></p>
                   </div>
                   <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · min subjek {fmt.sign(c.subject_mean)}</p>
-                </div>
+                </Link>
               ))}
             </div>
             {summary.length > cur.length && (

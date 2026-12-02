@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { q } from "@/lib/db";
+import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
-import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, fmt, Go } from "@/components/ui";
 import { GradeSpread, DivergingBars, BandSpread } from "@/components/charts";
 import { GRADES } from "@/components/palette";
 
@@ -165,7 +166,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                         <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">ETR</th><th className="num">Skor</th></tr></thead>
                         <tbody>{lecturers.map((l) => (
                           <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
-                            <td className={l.visible ? "" : "text-muted"}>{lecLabel.get(l.staff_id)}</td>
+                            <td className={l.visible ? "" : "text-muted"}>{l.visible ? <Link href={listHref({ session, t, sub, p: prog, staff: l.code })} className="text-navy-700 hover:underline">{lecLabel.get(l.staff_id)}</Link> : lecLabel.get(l.staff_id)}</td>
                             <td className="num">{l.classes}</td><td className="num">{l.n}</td><td className="num">{fmt.n2(l.ng)}</td>
                             <td className="num">{fmt.n0(l.pct_etr)}%</td><td className="num font-semibold">{fmt.sign(l.score)}</td>
                           </tr>
@@ -176,7 +177,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </Card>
 
                 <div className="grid gap-6">
-                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai ETR.">
+                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai ETR. Tekan nombor untuk senarai pelajar.">
                     <div className="overflow-x-auto">
                       <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
                         <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{gradeCols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>
@@ -188,8 +189,9 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                               const hit = etrIdx(tv) >= 0 && GRADES.indexOf(g) <= etrIdx(tv);
                               const a = n ? 0.12 + 0.88 * (n / matMax) : 0;
                               return (
-                                <td key={g} className={`h-9 min-w-9 rounded-md ${hit && n ? "ring-2 ring-inset ring-kgold" : ""}`}
-                                  style={{ background: n ? `rgba(44,54,145,${a})` : "#f5f6fa", color: a > 0.5 ? "#fff" : "#1a1f3d" }}>{n || ""}</td>
+                                <td key={g} className={`h-9 min-w-9 rounded-md p-0 ${hit && n ? "ring-2 ring-inset ring-kgold" : ""}`}
+                                  style={{ background: n ? `rgba(44,54,145,${a})` : "#f5f6fa", color: a > 0.5 ? "#fff" : "#1a1f3d" }}>
+                                  {n ? <Link href={listHref({ session, t, sub, p: prog, tov: tv, grade: g })} className="flex h-9 items-center justify-center hover:underline">{n}</Link> : ""}</td>
                               );
                             })}
                           </tr>
@@ -203,13 +205,13 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </div>
               </div>
 
-              <Card title="Kelas" className="mt-6">
+              <Card title="Kelas" className="mt-6" hint="Tekan kelas untuk senarai pelajar dengan TOV, sasaran dan PSPM.">
                 <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
                     <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">ETR</th><th className="num">Skor vs TOV</th></tr></thead>
                     <tbody>{classes.map((c) => (
                       <tr key={c.class + c.aliran_label}>
-                        <td className="font-semibold text-navy-900">{c.class}</td><td className="text-muted">{SHORT[c.aliran_label]}</td>
+                        <td><Link href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="text-muted">{SHORT[c.aliran_label]}</td>
                         <td className="text-xs">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? (l.visible ? l.code : "—")).join(", ")}</td>
                         <td className="num">{c.n}</td><td className="num">{fmt.n2(c.ng)}</td><td className="num">{fmt.n1(c.pct_a)}</td>
                         <td className="num">{fmt.n0(c.pct_etr)}%</td><td className="num font-semibold">{fmt.sign(c.score)}</td>
@@ -219,14 +221,14 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </div>
                 <div className="-mx-5 divide-y divide-line md:hidden">
                   {classes.map((c) => (
-                    <div key={c.class + c.aliran_label} className="px-5 py-3">
+                    <Link key={c.class + c.aliran_label} href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="block px-5 py-3 active:bg-navy-50">
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} calon</span></p>
-                        <p className="font-semibold tabular-nums">{fmt.sign(c.score)}</p>
+                        <p className="font-semibold tabular-nums">{fmt.sign(c.score)}<Go /></p>
                       </div>
                       <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}%</p>
                       <p className="mt-0.5 truncate text-xs text-muted">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? "—").join(", ")}</p>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               </Card>

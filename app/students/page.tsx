@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
+import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
 import { studentScope, PNGS_BINS } from "@/lib/students";
-import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, fmt, Go } from "@/components/ui";
 import { Histogram, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 
@@ -143,12 +144,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <Stat label="Min PNGK" value={fmt.n2(k.pngk)} sub="kumulatif" />
         <Stat label="PNGS 4.00" value={fmt.pct(k.pct4)} sub="daripada pelajar" />
         <Stat label="PNGS ≥ 3.50" value={fmt.pct(k.pct35)} sub="daripada pelajar" />
-        <Stat label="Perlu perhatian" value={k.risk} sub={`PNGS < ${risk.toFixed(2)}`} tone={Number(k.risk) > 0 ? "neg" : undefined} />
+        <Stat label="Perlu perhatian" value={Number(k.risk) > 0 ? <Link href={listHref({ session, t: term, p: prog, aliran, below: risk })} className="hover:underline">{k.risk}<Go /></Link> : k.risk} sub={`PNGS < ${risk.toFixed(2)}`} tone={Number(k.risk) > 0 ? "neg" : undefined} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card title="Taburan PNGS" hint={`Merah = di bawah ambang ${risk.toFixed(2)}. Min lelaki ${fmt.n2(k.pngs_l)}, perempuan ${fmt.n2(k.pngs_p)}.`}>
-          <Histogram bins={bins} />
+        <Card title="Taburan PNGS" hint={`Tekan bar untuk senarai pelajar. Merah = di bawah ambang ${risk.toFixed(2)}. Min lelaki ${fmt.n2(k.pngs_l)}, perempuan ${fmt.n2(k.pngs_p)}.`}>
+          <Histogram bins={bins} hrefs={bins.map((_, i) => listHref({ session, t: term, p: prog, aliran, bin: i }))} />
         </Card>
         <Card title="PNGS mengikut aliran" hint="Sem I/III berbanding Sem II/IV">
           <GroupedBars domain={[3, 4]} rows={byAliran.map((a) => ({ label: a.aliran, t1: a.p1 === null ? null : Number(a.p1), t2: a.p2 === null ? null : Number(a.p2) }))}
@@ -201,15 +202,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         )}
       </Card>
 
-      <Card className="mt-6" title="Mengikut kelas" hint="Kelas H, F dan K mengandungi pelajar SDS dan SES Sem III/IV. Dipaparkan bersama dan berasingan.">
+      <Card className="mt-6" title="Mengikut kelas" hint="Tekan kelas untuk senarai pelajar. Kelas H, F dan K mengandungi pelajar SDS dan SES Sem III/IV.">
         <div className="hidden overflow-x-auto md:block">
           <table className="tbl">
             <thead><tr><th>Kelas</th><th className="num">Pelajar</th><th className="num">PNGS</th><th className="num">PNGK</th><th className="num">% 4.00</th><th className="num">Perhatian</th><th>Ikut program</th></tr></thead>
             <tbody>{byClass.map((c) => (
               <tr key={c.class}>
-                <td className="font-semibold text-navy-900">{c.class}</td><td className="num">{c.n}</td>
+                <td><Link href={listHref({ session, t: term, p: prog, aliran, class: c.class })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="num">{c.n}</td>
                 <td className="num font-semibold">{fmt.n2(c.pngs)}</td><td className="num">{fmt.n2(c.pngk)}</td><td className="num">{fmt.n1(c.pct4)}</td>
-                <td className={`num ${c.risk ? "neg font-semibold" : "text-muted"}`}>{c.risk}</td>
+                <td className={`num ${c.risk ? "neg font-semibold" : "text-muted"}`}>{c.risk ? <Link href={listHref({ session, t: term, p: prog, aliran, class: c.class, below: risk })} className="hover:underline">{c.risk}</Link> : 0}</td>
                 <td className="text-xs">
                   {Object.entries(c.mix ?? {}).sort().map(([l, m]) => (
                     <span key={l} className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PROG_COLOR[l] }} />{SHORT[l]} {m.n} · {Number(m.pngs).toFixed(2)}</span>
@@ -221,10 +222,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="-mx-5 divide-y divide-line md:hidden">
           {byClass.map((c) => (
-            <div key={c.class} className="flex items-center justify-between px-5 py-2.5">
+            <Link key={c.class} href={listHref({ session, t: term, p: prog, aliran, class: c.class })} className="flex items-center justify-between px-5 py-2.5 active:bg-navy-50">
               <div><p className="font-semibold text-navy-900">{c.class}</p><p className="text-xs text-muted">{c.n} pelajar · {fmt.n1(c.pct4)}% 4.00{c.risk ? ` · ${c.risk} perhatian` : ""}</p></div>
-              <p className="text-lg font-bold tabular-nums">{fmt.n2(c.pngs)}</p>
-            </div>
+              <p className="text-lg font-bold tabular-nums">{fmt.n2(c.pngs)}<Go /></p>
+            </Link>
           ))}
         </div>
       </Card>
@@ -237,9 +238,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             <tbody>{byAliran.map((a) => (
               <tr key={a.aliran}>
                 <td><Link href={link({ aliran: a.aliran })} className="font-semibold text-navy-700 hover:underline">{a.aliran}</Link> <span className="text-xs text-muted">{a.jurusan}</span></td>
-                <td className="text-muted">{SHORT[a.label]}</td><td className="num">{a.n}</td><td className="num">{fmt.n2(a.p1)}</td><td className="num">{fmt.n2(a.p2)}</td>
+                <td className="text-muted">{SHORT[a.label]}</td><td className="num"><Link href={listHref({ session, t: term, aliran: a.aliran })} className="font-semibold text-navy-700 hover:underline">{a.n}</Link></td><td className="num">{fmt.n2(a.p1)}</td><td className="num">{fmt.n2(a.p2)}</td>
                 <td className="num font-semibold">{fmt.n2(a.pngk)}</td><td className="num">{fmt.n1(a.pct4)}</td>
-                <td className={`num ${a.risk ? "neg font-semibold" : "text-muted"}`}>{a.risk}</td><td className="num text-xs text-muted">{fmt.n2(a.pl)} / {fmt.n2(a.pp)}</td>
+                <td className={`num ${a.risk ? "neg font-semibold" : "text-muted"}`}>{a.risk ? <Link href={listHref({ session, t: term, aliran: a.aliran, below: risk })} className="hover:underline">{a.risk}</Link> : 0}</td><td className="num text-xs text-muted">{fmt.n2(a.pl)} / {fmt.n2(a.pp)}</td>
               </tr>
             ))}</tbody>
           </table>

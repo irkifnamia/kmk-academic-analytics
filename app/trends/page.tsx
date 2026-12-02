@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
+import { listHref } from "@/lib/links";
 import { PageHeader, Card, Filters, fmt } from "@/components/ui";
 import { TrendLines, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
@@ -111,7 +113,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
                 const d2 = s.etr1 && s.etr2 ? Number(s.etr2) - Number(s.etr1) : null;
                 return (
                   <tr key={s.aliran_label + s.subject}>
-                    <td className="text-muted">{SHORT[s.aliran_label]}</td><td className="font-semibold text-navy-900">{s.subject}</td>
+                    <td className="text-muted">{SHORT[s.aliran_label]}</td><td><Link href={listHref({ session, sub: s.subject, p: s.aliran_label })} className="font-semibold text-navy-700 hover:underline">{s.subject}</Link></td>
                     <td className="num">{fmt.n2(s.ng1)}</td><td className="num">{fmt.n2(s.ng2)}</td><td className={`num ${fmt.tone(d1, 0.005)}`}>{fmt.sign(d1)}</td>
                     <td className="num">{fmt.n1(s.etr1)}</td><td className="num">{fmt.n1(s.etr2)}</td><td className={`num ${fmt.tone(d2, 0.05)}`}>{d2 === null ? "—" : `${d2 >= 0 ? "+" : "−"}${Math.abs(d2).toFixed(1)}`}</td>
                   </tr>
