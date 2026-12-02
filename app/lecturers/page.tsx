@@ -5,11 +5,13 @@ import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 import { PageHeader, Card, Stat, Filters, Empty, fmt } from "@/components/ui";
-import { DivergingBars, BandSpread } from "@/components/charts";
+import { BenchmarkBars } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pensyarah" };
 type Search = { session?: string; t?: string; unit?: string };
+
+type Bench = { kmk_ng: string | null; bmkpm: string | null; ng_b: string | null; lj_kmk: string | null };
 
 export default async function LecturersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
@@ -25,34 +27,38 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     scope.params)).map((r) => r.code);
   const unit = units.includes(sp.unit ?? "") ? sp.unit! : "";
 
-  const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string }>(
+  const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string } & Bench>(
     `with ${LECTURER_RESULTS_CTE}
      select st.unit, count(distinct st.id)::int lecturers, count(*)::int n, avg(lr.ng) ng,
-            100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr, avg(lr.score) score, avg(lr.beza) beza
+            100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr, avg(lr.score) score, avg(lr.beza) beza, avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk
      from lr join staff st on st.id = lr.staff_id
+     left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
+       on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
+     left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ($3 = '' or st.unit = $3)
      group by st.unit order by st.unit`, [session, term, unit, ...scope.params]);
 
   const rowsP = q<{
     code: string; name: string; unit: string; role: Role; subjects: string; classes: number; n: number;
     ng: string; pct_a: string; pct_etr: string; score: string; beza: string; bands: Record<string, number> | null;
-  }>(
+  } & Bench>(
     `with ${LECTURER_RESULTS_CTE}
      select st.code, st.name, st.unit, st.role, string_agg(distinct lr.subject, ', ') subjects,
             count(distinct lr.class)::int classes, count(*)::int n, avg(lr.ng) ng,
             100.0 * avg((lr.grade = 'A')::int) pct_a,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr,
-            avg(lr.score) score, avg(lr.beza) beza,
+            avg(lr.score) score, avg(lr.beza) beza, avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk,
             (select jsonb_object_agg(band, c) from (select band, count(*) c from lr x where x.staff_id = st.id and band is not null group by band) b) bands
      from lr join staff st on st.id = lr.staff_id
+     left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
+       on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
+     left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ($3 = '' or st.unit = $3)
      group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params]);
 
   const [unitRows, rows] = await Promise.all([unitRowsP, rowsP]);
   const qs = (p: Partial<Search>) => new URLSearchParams({ session, t: String(term), unit, ...p } as Record<string, string>).toString();
 
-  const bandTotals: Record<string, number> = {};
-  for (const r of rows) for (const [b, n] of Object.entries(r.bands ?? {})) bandTotals[b] = (bandTotals[b] ?? 0) + n;
   const up = rows.filter((r) => fmt.dir(r.beza) === "pos").length, down = rows.filter((r) => fmt.dir(r.beza) === "neg").length;
 
   return (
@@ -82,29 +88,65 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
           </div>
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-            <Card title="Beza setiap pensyarah" hint="Biru = di atas min KMK subjek yang sama, merah = di bawah.">
-              <DivergingBars rows={rows.map((r) => ({ label: `${r.code} ${r.subjects.split(",")[0]}`, value: Number(r.beza ?? 0) }))} />
-            </Card>
-            <div className="grid content-start gap-6">
-              {unitRows.length > 1 && (
-                <Card title="Mengikut unit">
-                  <div className="-mx-5 divide-y divide-line">
-                    {unitRows.map((u) => (
-                      <Link key={u.unit} href={`/lecturers?${qs({ unit: u.unit })}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
-                        <span><span className="font-semibold text-navy-900">{u.unit}</span> <span className="text-xs text-muted">{u.lecturers} pensyarah</span></span>
-                        <span className="text-xs tabular-nums text-muted">ETR {fmt.n0(u.pct_etr)}%</span>
-                        <span className="w-14 text-right font-semibold tabular-nums">{fmt.sign(u.score)}</span>
-                      </Link>
-                    ))}
-                  </div>
+          {(() => {
+            // With many lecturers in view (all units), compare units; within one unit, compare lecturers
+            const byUnit = !unit && unitRows.length > 1;
+            const items = (byUnit ? unitRows.map((u) => ({ ...u, label: u.unit, sub: `${u.lecturers} pensyarah` }))
+              : rows.map((r) => ({ ...r, label: `${r.code} · ${r.subjects.split(", ").join("/")}`, sub: r.name })));
+            const num = (v: string | null) => (v === null ? null : Number(v));
+            const dif = (a: string | null, b: string | null) => (a === null || b === null ? null : Number(a) - Number(b));
+            const total = items.reduce((t, x) => t + x.n, 0);
+            const wavg = (f: (x: typeof items[number]) => number | null) => {
+              const xs = items.map((x) => ({ v: f(x), n: x.n })).filter((x): x is { v: number; n: number } => x.v !== null);
+              const m = xs.reduce((t, x) => t + x.n, 0);
+              return m ? xs.reduce((t, x) => t + x.v * x.n, 0) / m : null;
+            };
+            const all = {
+              kmk: wavg((x) => dif(x.ng, x.kmk_ng)), bmkpm: wavg((x) => dif(x.ng_b, x.bmkpm)),
+              kelas: wavg((x) => num(x.score)), ljk: wavg((x) => num(x.lj_kmk)),
+            };
+            const whom = byUnit ? "unit" : "pensyarah";
+            return (
+              <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                <Card title="Prestasi min" hint={`Min NG PSPM setiap ${whom} tolak min NG subjek dan program yang sama: biru = KMK, emas = BMKPM (nasional).${byUnit ? " Unit mengajar semua pelajar subjeknya, jadi bandingan KMK hampir sifar; pilih unit untuk lihat setiap pensyarah." : ""}`}>
+                  <BenchmarkBars labelWidth={byUnit ? 160 : 132} rows={[
+                    ...items.map((x) => ({
+                      label: x.label, kmk: dif(x.ng, x.kmk_ng), bmkpm: dif(x.ng_b, x.bmkpm),
+                      detail: [x.sub, `${x.n} calon · NG ${fmt.n2(x.ng)}`, `Min KMK ${fmt.n2(x.kmk_ng)} → ${fmt.sign(dif(x.ng, x.kmk_ng))}`,
+                        x.bmkpm === null ? "Tiada data BMKPM" : `Min BMKPM ${fmt.n2(x.bmkpm)} → ${fmt.sign(dif(x.ng_b, x.bmkpm))}`],
+                    })),
+                    ...(items.length > 1 ? [{ label: "Keseluruhan", strong: true, kmk: all.kmk, bmkpm: all.bmkpm,
+                      detail: [`${total} calon`, `vs min KMK ${fmt.sign(all.kmk)}`, `vs min BMKPM ${fmt.sign(all.bmkpm)}`] }] : []),
+                  ]} />
                 </Card>
-              )}
-              <Card title="Band pencapaian pelajar">
-                <BandSpread rows={[{ label: unit || "Semua", counts: bandTotals }]} />
-              </Card>
-            </div>
-          </div>
+                <Card title="Prestasi lonjakan" hint={`Lonjakan = min (NG PSPM − NG TOV). Setiap ${whom} berbanding lonjakan semua pelajar KMK bagi subjek dan program yang sama.`}>
+                  <BenchmarkBars labelWidth={byUnit ? 160 : 132} series={[{ key: "kelas", name: byUnit ? "Lonjakan unit" : "Lonjakan pensyarah", color: "#3b47b0" }, { key: "kmk", name: "Lonjakan KMK", color: "#9aa0bb" }]}
+                    rows={[
+                      ...items.map((x) => ({
+                        label: x.label, kelas: num(x.score), kmk: num(x.lj_kmk),
+                        detail: [x.sub, `${x.n} calon`, `Lonjakan ${fmt.sign(x.score)}`, `Lonjakan KMK ${fmt.sign(x.lj_kmk)}`, `Beza ${fmt.sign(dif(x.score, x.lj_kmk))}`],
+                      })),
+                      ...(items.length > 1 ? [{ label: "Keseluruhan", strong: true, kelas: all.kelas, kmk: all.ljk,
+                        detail: [`${total} calon`, `Lonjakan ${fmt.sign(all.kelas)}`, `Lonjakan KMK ${fmt.sign(all.ljk)}`] }] : []),
+                    ]} />
+                </Card>
+              </div>
+            );
+          })()}
+
+          {unitRows.length > 1 && (
+            <Card className="mt-6" title="Mengikut unit" hint="Tekan unit untuk lihat pensyarahnya.">
+              <div className="-mx-5 divide-y divide-line">
+                {unitRows.map((u) => (
+                  <Link key={u.unit} href={`/lecturers?${qs({ unit: u.unit })}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
+                    <span><span className="font-semibold text-navy-900">{u.unit}</span> <span className="text-xs text-muted">{u.lecturers} pensyarah</span></span>
+                    <span className="text-xs tabular-nums text-muted">ETR {fmt.n0(u.pct_etr)}%</span>
+                    <span className="w-14 text-right font-semibold tabular-nums">{fmt.sign(u.score)}</span>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <Card className="mt-6" title={`Senarai pensyarah (${rows.length})`}>
             <div className="hidden overflow-x-auto md:block">
