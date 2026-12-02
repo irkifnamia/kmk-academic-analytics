@@ -5,6 +5,7 @@ import { q } from "@/lib/db";
 import { DATASETS } from "@/lib/importers/datasets";
 import DatasetCard from "./DatasetCard";
 
+import { Orbit } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 async function createSession(formData: FormData) {
@@ -73,8 +74,8 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Data</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="page-title">Data</h1><Orbit />
+          <p className="mt-1 text-sm text-muted">
             Pilih sesi, kemudian muat naik setiap dataset. Muat turun templat untuk format yang betul. Muat naik semula mengemas kini, tidak menduplikasi.
           </p>
         </div>
@@ -108,7 +109,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
                   <td className="font-medium">{d.title}{!d.perSession && <span className="ml-1 text-xs text-slate-400">(semua sesi)</span>}</td>
                   <td>{done[d.key] ? <span className="text-green-700">✓ Ada</span> : <span className="text-amber-600">Belum</span>}</td>
                   <td className="text-slate-600">{count[d.key]}</td>
-                  <td className="text-xs text-slate-500">
+                  <td className="text-xs text-muted">
                     {l ? `${new Date(l.at).toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur" })} · ${l.by_user} · ${l.file_name}` : "—"}
                   </td>
                 </tr>
@@ -125,7 +126,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
             {d.key === "mengajar" && c.mengajar1 > 0 && (
               <form action={copyTeaching} className="mt-2">
                 <input type="hidden" name="code" value={session} />
-                <button className="text-xs text-brand underline">Salin senarai Sem 1 ke Sem 2 (jika pensyarah sama)</button>
+                <button className="text-xs text-navy-700 underline">Salin senarai Sem 1 ke Sem 2 (jika pensyarah sama)</button>
               </form>
             )}
           </DatasetCard>

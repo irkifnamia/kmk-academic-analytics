@@ -1,0 +1,133 @@
+"use client";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean };
+
+const I = {
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  exam: "M5 3h10l4 4v14H5zM14 3v5h5M8 13h8M8 17h5",
+  students: "M12 3 2 8l10 5 10-5zM6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5",
+  lecturer: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0",
+  trend: "M3 17l6-6 4 4 8-8M15 7h6v6",
+  data: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3",
+  key: "M15 7a4 4 0 1 1-3.5 6L3 21v-3h3v-3h3l2.5-2.5A4 4 0 0 1 15 7z",
+  out: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+};
+function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d={d} /></svg>;
+}
+
+export default function Shell({ user, children }: { user: U | null; children: React.ReactNode }) {
+  const path = usePathname();
+  const [more, setMore] = useState(false);
+  if (!user) return <main className="min-h-screen">{children}</main>;
+
+  const isLect = user.role === "lecturer";
+  const isAdmin = user.role === "admin";
+  const main = [
+    { href: "/", label: "Ringkasan", icon: I.home },
+    { href: "/exam", label: "Peperiksaan", icon: I.exam },
+    { href: "/students", label: "Pelajar", icon: I.students },
+    { href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer },
+    { href: "/trends", label: "Trend", icon: I.trend },
+  ];
+  const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }] : [];
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
+  const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (
+    <Link href={href} aria-current={active(href) ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+        active(href) ? "bg-white/10 text-white" : "text-navy-100/80 hover:bg-white/5 hover:text-white"}`}>
+      {active(href) && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-kgold" />}
+      <Icon d={icon} />{label}
+    </Link>
+  );
+
+  return (
+    <div className="min-h-screen lg:pl-64">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-navy-900 px-4 py-5 lg:flex">
+        <Link href="/" className="flex items-center gap-3 px-2">
+          <span className="rounded-full bg-white p-1"><Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={40} height={40} priority /></span>
+          <span className="leading-tight">
+            <span className="block text-sm font-bold text-white">KMK Analytics</span>
+            <span className="block text-xs text-navy-100/70">Kolej Matrikulasi Kedah</span>
+          </span>
+        </Link>
+        <nav className="mt-8 space-y-1">{main.map((m) => <NavLink key={m.href} {...m} />)}</nav>
+        {admin.length > 0 && (
+          <>
+            <p className="mt-6 px-3 text-xs font-medium text-navy-100/50">Pentadbiran</p>
+            <nav className="mt-2 space-y-1">{admin.map((m) => <NavLink key={m.href} {...m} />)}</nav>
+          </>
+        )}
+        <div className="mt-auto rounded-xl bg-white/5 p-3">
+          <p className="truncate text-sm font-semibold text-white">{user.name}</p>
+          <p className="text-xs text-navy-100/70">{user.code} · {user.roleLabel}</p>
+          <div className="mt-3 flex gap-2">
+            <Link href="/password" className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-center text-xs text-white hover:bg-white/15">Kata laluan</Link>
+            <a href="/logout" className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-center text-xs text-white hover:bg-white/15">Log keluar</a>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <Image src="/kmk-logo.png" alt="Logo KMK" width={32} height={32} priority />
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="text-sm font-bold text-navy-900">KMK Analytics</p>
+          <p className="truncate text-xs text-muted">{user.code} · {user.roleLabel}</p>
+        </div>
+      </header>
+
+      {user.initialPw && (
+        <div className="no-print border-b border-amber-200 bg-amber-50 text-sm text-amber-900">
+          <div className="mx-auto max-w-7xl px-4 py-2 sm:px-8">
+            Anda masih menggunakan nombor KP sebagai kata laluan. <Link href="/password" className="font-semibold underline">Tukar kata laluan</Link>
+          </div>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-8 lg:pb-12 lg:pt-8">{children}</main>
+
+      {/* Mobile bottom tabs */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Menu utama">
+        <div className="grid grid-cols-5">
+          {main.slice(0, 4).map((m) => (
+            <Link key={m.href} href={m.href} aria-current={active(m.href) ? "page" : undefined}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(m.href) ? "text-navy-700" : "text-muted"}`}>
+              <span className={`rounded-full px-3 py-1 ${active(m.href) ? "bg-navy-100" : ""}`}><Icon d={m.icon} /></span>
+              {m.short ?? m.label}
+            </Link>
+          ))}
+          <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${more ? "text-navy-700" : "text-muted"}`}>
+            <span className="rounded-full px-3 py-1"><Icon d={I.more} /></span>Lagi
+          </button>
+        </div>
+      </nav>
+
+      {more && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-label="Menu lain">
+          <button className="absolute inset-0 bg-navy-950/40" onClick={() => setMore(false)} aria-label="Tutup menu" />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+            <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
+            <div className="mt-2 grid gap-1">
+              {[main[4], ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
+                <Link key={m.href} href={m.href} onClick={() => setMore(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-navy-900 hover:bg-navy-50">
+                  <Icon d={m.icon} />{m.label}
+                </Link>
+              ))}
+              <a href="/logout" className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-kred-600 hover:bg-kred-50"><Icon d={I.out} />Log keluar</a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,12 +3,11 @@ import { redirect } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
+import { PageHeader, Card, Stat, Filters, Empty, fmt } from "@/components/ui";
+import { DivergingBars, BandSpread } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
-const BANDS = ["A*", "A", "B", "C", "D"];
-const f2 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
-const f1 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(1));
-const sign = (v: unknown) => (v === null || v === undefined ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}`);
+export const metadata = { title: "Pensyarah" };
 type Search = { session?: string; t?: string; unit?: string };
 
 export default async function LecturersPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -51,88 +50,96 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
 
   const qs = (p: Partial<Search>) => new URLSearchParams({ session, t: String(term), unit, ...p } as Record<string, string>).toString();
 
+  const bandTotals: Record<string, number> = {};
+  for (const r of rows) for (const [b, n] of Object.entries(r.bands ?? {})) bandTotals[b] = (bandTotals[b] ?? 0) + n;
+  const up = rows.filter((r) => Number(r.beza) >= 0.05).length, down = rows.filter((r) => Number(r.beza) <= -0.05).length;
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Analisis pensyarah</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}.` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}.` : "Semua pensyarah."}
-            {" "}Disusun ikut <b>beza</b>: skor pelajar berbanding TOV, ditolak purata subjek yang sama — perbandingan lebih adil daripada NG mentah.
-          </p>
-        </div>
-        <form className="flex flex-wrap gap-2">
-          <select name="session" defaultValue={session} className="input w-auto py-1.5">
-            {sessions.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <select name="t" defaultValue={String(term)} className="input w-auto py-1.5">
-            <option value="1">PSPM Sem I / III</option>
-            {hasT2 && <option value="2">PSPM Sem II / IV</option>}
+    <>
+      <PageHeader title="Analisis pensyarah"
+        sub={<>{user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}. ` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}. ` : "Semua pensyarah. "}
+          Disusun ikut <b>beza</b>: nilai tambah pelajar (skor vs TOV) berbanding purata subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
+        <Filters>
+          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="t" defaultValue={String(term)} className="input">
+            <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
           {units.length > 1 && (
-            <select name="unit" defaultValue={unit} className="input w-auto py-1.5">
-              <option value="">Semua unit</option>
-              {units.map((u) => <option key={u}>{u}</option>)}
+            <select name="unit" defaultValue={unit} className="input">
+              <option value="">Semua unit</option>{units.map((u) => <option key={u}>{u}</option>)}
             </select>
           )}
-          <button className="btn-ghost">Tapis</button>
-        </form>
-      </div>
+        </Filters>
+      </PageHeader>
 
-      {unitRows.length > 1 && (
-        <div className="card overflow-x-auto">
-          <h2 className="font-semibold">Mengikut unit</h2>
-          <table className="tbl mt-3">
-            <thead><tr><th>Unit</th><th className="text-right">Pensyarah</th><th className="text-right">Calon</th><th className="text-right">NG</th>
-              <th className="text-right">Capai ETR</th><th className="text-right">Skor vs TOV</th></tr></thead>
-            <tbody>
-              {unitRows.map((u) => (
-                <tr key={u.unit}>
-                  <td><Link href={`/lecturers?${qs({ unit: u.unit })}`} className="font-medium text-brand hover:underline">{u.unit}</Link></td>
-                  <td className="text-right">{u.lecturers}</td><td className="text-right">{u.n}</td>
-                  <td className="text-right">{f2(u.ng)}</td><td className="text-right">{f1(u.pct_etr)}</td>
-                  <td className="text-right font-medium">{sign(u.score)}</td>
-                </tr>
+      {!rows.length ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
+            <Stat label="Atas purata" value={up} sub="beza ≥ +0.05" />
+            <Stat label="Bawah purata" value={down} sub="beza ≤ −0.05" tone={down ? "neg" : undefined} />
+            <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
+          </div>
+
+          <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+            <Card title="Beza setiap pensyarah" hint="Biru = di atas purata subjek, merah = di bawah.">
+              <DivergingBars rows={rows.map((r) => ({ label: `${r.code} ${r.subjects.split(",")[0]}`, value: Number(r.beza ?? 0) }))} />
+            </Card>
+            <div className="grid content-start gap-6">
+              {unitRows.length > 1 && (
+                <Card title="Mengikut unit">
+                  <div className="-mx-5 divide-y divide-line">
+                    {unitRows.map((u) => (
+                      <Link key={u.unit} href={`/lecturers?${qs({ unit: u.unit })}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
+                        <span><span className="font-semibold text-navy-900">{u.unit}</span> <span className="text-xs text-muted">{u.lecturers} pensyarah</span></span>
+                        <span className="text-xs tabular-nums text-muted">ETR {fmt.n0(u.pct_etr)}%</span>
+                        <span className="w-14 text-right font-semibold tabular-nums">{fmt.sign(u.score)}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </Card>
+              )}
+              <Card title="Band pencapaian pelajar">
+                <BandSpread rows={[{ label: unit || "Semua", counts: bandTotals }]} />
+              </Card>
+            </div>
+          </div>
+
+          <Card className="mt-6" title={`Senarai pensyarah (${rows.length})`}>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="tbl">
+                <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Calon</th>
+                  <th className="num">NG</th><th className="num">% A</th><th className="num">ETR</th><th className="num">Skor vs TOV</th><th className="num">Beza</th></tr></thead>
+                <tbody>{rows.map((r, i) => (
+                  <tr key={r.code}>
+                    <td className="text-muted">{i + 1}</td>
+                    <td>
+                      <Link href={`/lecturers/${r.code}?${qs({})}`} className="font-medium text-navy-700 hover:underline">{r.code} · {r.name}</Link>
+                      {r.role !== "lecturer" && <span className="chip ml-2 bg-navy-50 text-navy-700">{ROLE_LABEL[r.role]}</span>}
+                    </td>
+                    <td className="text-xs text-muted">{r.unit}</td><td className="text-xs">{r.subjects}</td>
+                    <td className="num">{r.classes}</td><td className="num">{r.n}</td><td className="num">{fmt.n2(r.ng)}</td>
+                    <td className="num">{fmt.n1(r.pct_a)}</td><td className="num">{fmt.n0(r.pct_etr)}%</td>
+                    <td className="num">{fmt.sign(r.score)}</td><td className={`num ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <div className="-mx-5 divide-y divide-line md:hidden">
+              {rows.map((r, i) => (
+                <Link key={r.code} href={`/lecturers/${r.code}?${qs({})}`} className="flex items-center gap-3 px-5 py-3 active:bg-navy-50">
+                  <span className="w-6 text-xs text-muted">{i + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-navy-900">{r.name}</p>
+                    <p className="text-xs text-muted">{r.code} · {r.subjects} · {r.classes} kelas · ETR {fmt.n0(r.pct_etr)}%</p>
+                  </div>
+                  <p className={`text-lg font-bold tabular-nums ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</p>
+                </Link>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </Card>
+        </>
       )}
-
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Pensyarah ({rows.length})</h2>
-        <table className="tbl mt-3">
-          <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="text-right">Kelas</th><th className="text-right">Calon</th>
-            <th className="text-right">NG</th><th className="text-right">% A</th><th className="text-right">Capai ETR</th>
-            <th className="text-right">Skor vs TOV</th><th className="text-right">Beza</th><th>Band A*/A/B/C/D</th></tr></thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const nb = Object.values(r.bands ?? {}).reduce((a, b) => a + b, 0) || 1;
-              const b = Number(r.beza);
-              return (
-                <tr key={r.code}>
-                  <td className="text-slate-400">{i + 1}</td>
-                  <td>
-                    <Link href={`/lecturers/${r.code}?${qs({})}`} className="text-brand hover:underline">
-                      <span className="font-mono font-medium">{r.code}</span> · {r.name}
-                    </Link>
-                    {r.role !== "lecturer" && <span className="ml-1 rounded bg-slate-100 px-1 text-xs text-slate-500">{ROLE_LABEL[r.role]}</span>}
-                  </td>
-                  <td className="text-xs text-slate-500">{r.unit}</td>
-                  <td className="text-xs">{r.subjects}</td>
-                  <td className="text-right">{r.classes}</td><td className="text-right">{r.n}</td>
-                  <td className="text-right">{f2(r.ng)}</td><td className="text-right">{f1(r.pct_a)}</td>
-                  <td className="text-right">{f1(r.pct_etr)}</td><td className="text-right">{sign(r.score)}</td>
-                  <td className={`text-right font-medium ${b >= 0.05 ? "text-green-700" : b <= -0.05 ? "text-red-600" : ""}`}>{sign(r.beza)}</td>
-                  <td className="whitespace-nowrap text-xs text-slate-500">{BANDS.map((x) => Math.round((100 * (r.bands?.[x] ?? 0)) / nb)).join(" / ")}%</td>
-                </tr>
-              );
-            })}
-            {!rows.length && <tr><td colSpan={12} className="text-slate-400">Tiada data untuk pilihan ini.</td></tr>}
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-slate-400">Beza = purata (skor pelajar − purata skor subjek & program yang sama). Hijau ≥ +0.05, merah ≤ −0.05.</p>
-      </div>
-    </div>
+    </>
   );
 }

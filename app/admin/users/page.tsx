@@ -5,6 +5,7 @@ import { q } from "@/lib/db";
 import { hashPassword, normaliseIc } from "@/lib/password";
 import { initials } from "@/lib/importers/datasets";
 
+import { Orbit } from "@/components/ui";
 export const dynamic = "force-dynamic";
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
 
@@ -77,8 +78,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Pengguna</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="page-title">Pengguna</h1><Orbit />
+        <p className="mt-1 text-sm text-muted">
           Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, TP).
           Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri.
         </p>
@@ -127,7 +128,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <td>
                   <form action={toggle}>
                     <input type="hidden" name="id" value={u.id} />
-                    <button className="text-xs text-slate-500 underline">{u.active ? "Aktif" : "Tidak aktif"}</button>
+                    <button className="text-xs text-muted underline">{u.active ? "Aktif" : "Tidak aktif"}</button>
                   </form>
                 </td>
               </tr>

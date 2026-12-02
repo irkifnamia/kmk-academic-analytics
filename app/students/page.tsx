@@ -2,8 +2,12 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { studentScope, PNGS_BINS } from "@/lib/students";
+import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { Histogram, GroupedBars } from "@/components/charts";
+import { PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Pelajar" };
 
 const PROGS = ["SDS-1|2", "SES-1|2", "SES-3|4"];
 const f2 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
@@ -42,7 +46,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
   const dist = await q<{ bin: number; n: number }>(
     `select width_bucket(st.pngs, array[2, 2.5, 3, 3.25, 3.5, 3.75, 4]) bin, count(*)::int n ${from} where ${filt} group by 1`, P);
-  const distMax = Math.max(1, ...dist.map((d) => d.n));
 
   const byAliran = await q<{
     aliran: string; jurusan: string; label: string; n: number; p1: string | null; p2: string | null; pngk: string | null;
@@ -93,162 +96,148 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const link = (p: Partial<Search>) =>
     `/students?${new URLSearchParams({ session, t: String(term), prog, aliran, g, r: String(risk), ...p } as Record<string, string>)}`;
 
+  const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
+  const bins = PNGS_BINS.map((b, i) => ({ label: b.label, n: dist.find((d) => d.bin === i)?.n ?? 0, alert: b.hi <= risk }));
+  const keep = { session, t: String(term), prog, aliran, g, r: risk.toFixed(2) };
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Analisis pelajar</h1>
-          <p className="mt-1 text-sm text-slate-500">PNGS dan PNGK mengikut aliran, kelas dan jantina, serta pelajar yang perlu perhatian.</p>
-        </div>
-        <form className="flex flex-wrap gap-2">
-          <select name="session" defaultValue={session} className="input w-auto py-1.5">
-            {sessions.map((s) => <option key={s}>{s}</option>)}
+    <>
+      <PageHeader title="Analisis pelajar" sub="PNGS dan PNGK mengikut aliran, kelas dan jantina, serta pelajar yang perlu perhatian. Klik nama untuk profil pelajar dan PDF.">
+        <Filters>
+          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="t" defaultValue={String(term)} className="input">
+            <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>
-          <select name="t" defaultValue={String(term)} className="input w-auto py-1.5">
-            <option value="1">Sem I / III</option>
-            {hasT2 && <option value="2">Sem II / IV</option>}
+          <select name="prog" defaultValue={prog} className="input">
+            <option value="">Semua program</option>{PROGS.map((p) => <option key={p} value={p}>{SHORT[p]}</option>)}
           </select>
-          <select name="prog" defaultValue={prog} className="input w-auto py-1.5">
-            <option value="">Semua program</option>
-            {PROGS.map((p) => <option key={p}>{p}</option>)}
-          </select>
-          <select name="aliran" defaultValue={aliran} className="input w-auto py-1.5">
+          <select name="aliran" defaultValue={aliran} className="input">
             <option value="">Semua aliran</option>
-            {aliranList.map((a) => <option key={a.code} value={a.code}>{a.code} {a.jurusan} ({a.label})</option>)}
+            {aliranList.map((a) => <option key={a.code} value={a.code}>{a.code} {a.jurusan}</option>)}
           </select>
-          <select name="g" defaultValue={g} className="input w-auto py-1.5">
+          <select name="g" defaultValue={g} className="input">
             <option value="">L + P</option><option value="L">Lelaki</option><option value="P">Perempuan</option>
           </select>
-          <button className="btn-ghost">Tapis</button>
-        </form>
+        </Filters>
+      </PageHeader>
+
+      <form className="mb-6 flex gap-2">
+        {Object.entries(keep).map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
+        <div className="relative flex-1">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input name="s" defaultValue={search} placeholder={user.role === "lecturer" ? "Cari pelajar anda: nama atau no. matrik" : "Cari pelajar: nama atau no. matrik"} className="input pl-9" />
+        </div>
+        <button className="btn">Cari</button>
+      </form>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <Stat label="Pelajar" value={k.n} sub={`L ${k.l} · P ${k.p}`} />
+        <Stat label="Purata PNGS" value={fmt.n2(k.pngs)} sub={term === 1 ? "Sem I / III" : "Sem II / IV"} />
+        <Stat label="Purata PNGK" value={fmt.n2(k.pngk)} sub="kumulatif" />
+        <Stat label="PNGS 4.00" value={fmt.pct(k.pct4)} sub="daripada pelajar" />
+        <Stat label="PNGS ≥ 3.50" value={fmt.pct(k.pct35)} sub="daripada pelajar" />
+        <Stat label="Perlu perhatian" value={k.risk} sub={`PNGS < ${risk.toFixed(2)}`} tone={Number(k.risk) > 0 ? "neg" : undefined} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          ["Pelajar", k.n, `L ${k.l} · P ${k.p}`],
-          ["Purata PNGS", f2(k.pngs), `Sem ${term === 1 ? "I / III" : "II / IV"}`],
-          ["Purata PNGK", f2(k.pngk), "kumulatif"],
-          ["PNGS 4.00", `${f1(k.pct4)}%`, "pelajar"],
-          ["PNGS ≥ 3.50", `${f1(k.pct35)}%`, "pelajar"],
-          ["Perlu perhatian", k.risk, `PNGS < ${risk.toFixed(2)}`],
-        ].map(([l, v, s]) => (
-          <div key={String(l)} className="card">
-            <p className="text-xs uppercase tracking-wide text-slate-500">{l}</p>
-            <p className="mt-1 text-2xl font-semibold text-brand">{v}</p>
-            <p className="text-xs text-slate-400">{s}</p>
-          </div>
-        ))}
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <Card title="Taburan PNGS" hint={`Merah = di bawah ambang ${risk.toFixed(2)}. Purata lelaki ${fmt.n2(k.pngs_l)}, perempuan ${fmt.n2(k.pngs_p)}.`}>
+          <Histogram bins={bins} />
+        </Card>
+        <Card title="PNGS mengikut aliran" hint="Sem I/III berbanding Sem II/IV">
+          <GroupedBars domain={[3, 4]} rows={byAliran.map((a) => ({ label: a.aliran, t1: a.p1 === null ? null : Number(a.p1), t2: a.p2 === null ? null : Number(a.p2) }))}
+            series={[{ key: "t1", label: "Sem I / III", color: PROG_COLOR["SDS-1|2"] }, { key: "t2", label: "Sem II / IV", color: PROG_COLOR["SES-1|2"] }]} />
+        </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <div className="card">
-          <h2 className="font-semibold">Taburan PNGS</h2>
-          <div className="mt-4 space-y-1.5">
-            {PNGS_BINS.map((b, i) => {
-              const n = dist.find((d) => d.bin === i)?.n ?? 0;
-              return (
-                <div key={b.label} className="flex items-center gap-2 text-xs">
-                  <span className="w-20 text-right text-slate-500">{b.label}</span>
-                  <div className="h-5 flex-1 rounded bg-slate-100">
-                    <div className={`h-5 rounded ${b.hi <= risk ? "bg-accent" : "bg-brand"}`} style={{ width: `${(100 * n) / distMax}%` }} />
+      <Card className="mt-6" title={search ? `Hasil carian "${search}"` : `Pelajar perlu perhatian (${attention.length}${attention.length === 200 ? "+" : ""})`}
+        hint={search ? undefined : `PNGS di bawah ${risk.toFixed(2)}, atau PNGS menurun 0.30 atau lebih dari Sem I ke Sem II.${user.role === "lecturer" ? " Hanya pelajar dalam kelas anda." : ""}`}
+        action={!search ? (
+          <form className="no-print flex items-center gap-2">
+            {Object.entries({ ...keep, r: "" }).filter(([k2]) => k2 !== "r").map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
+            <label className="text-xs text-muted" htmlFor="r">Ambang</label>
+            <input id="r" name="r" defaultValue={risk.toFixed(2)} inputMode="decimal" className="input w-20 py-1" />
+          </form>
+        ) : undefined}>
+        {!attention.length ? <Empty>Tiada pelajar dalam senarai ini.</Empty> : (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="tbl">
+                <thead><tr><th>Nama</th><th>No. matrik</th><th>Kelas</th><th>Aliran</th><th className="num">PNGS I</th><th className="num">PNGS II</th><th className="num">PNGK</th><th>Subjek lemah (&lt; B)</th><th>Sebab</th></tr></thead>
+                <tbody>{attention.map((s) => (
+                  <tr key={s.matric}>
+                    <td><Link href={`/students/${s.matric}?session=${encodeURIComponent(session)}`} className="font-medium text-navy-700 hover:underline">{s.name}</Link></td>
+                    <td className="text-xs text-muted">{s.matric}</td><td>{s.class}</td><td>{s.aliran}</td>
+                    <td className="num">{fmt.n2(s.pngs1)}</td><td className="num">{fmt.n2(s.pngs2)}</td><td className="num font-semibold">{fmt.n2(s.pngk)}</td>
+                    <td className="text-xs">{s.weak ?? "—"}</td><td className="text-xs text-kred-600">{s.reason}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+            <div className="-mx-5 divide-y divide-line md:hidden">
+              {attention.map((s) => (
+                <Link key={s.matric} href={`/students/${s.matric}?session=${encodeURIComponent(session)}`} className="block px-5 py-3 active:bg-navy-50">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-navy-900">{s.name}</p>
+                      <p className="text-xs text-muted">{s.class} · {s.aliran} · {s.matric}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-bold tabular-nums text-navy-900">{fmt.n2(s.pngs2 ?? s.pngs1)}</p>
+                      <p className="text-[10px] text-muted">PNGS</p>
+                    </div>
                   </div>
-                  <span className="w-10 text-slate-600">{n}</span>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-slate-400">
-            Lelaki: purata {f2(k.pngs_l)} · Perempuan: purata {f2(k.pngs_p)}
-          </p>
-        </div>
-
-        <div className="card overflow-x-auto">
-          <h2 className="font-semibold">Mengikut aliran</h2>
-          <table className="tbl mt-3">
-            <thead><tr><th>Aliran</th><th>Program</th><th className="text-right">Pelajar</th><th className="text-right">PNGS I/III</th>
-              <th className="text-right">PNGS II/IV</th><th className="text-right">PNGK</th><th className="text-right">% 4.00</th>
-              <th className="text-right">Perhatian</th><th className="text-right">L / P</th></tr></thead>
-            <tbody>
-              {byAliran.map((a) => (
-                <tr key={a.aliran}>
-                  <td><Link href={link({ aliran: a.aliran })} className="font-medium text-brand hover:underline">{a.aliran}</Link>
-                    <span className="ml-1 text-xs text-slate-400">{a.jurusan}</span></td>
-                  <td className="text-slate-500">{a.label}</td>
-                  <td className="text-right">{a.n}</td>
-                  <td className="text-right">{f2(a.p1)}</td>
-                  <td className="text-right">{f2(a.p2)}</td>
-                  <td className="text-right font-medium">{f2(a.pngk)}</td>
-                  <td className="text-right">{f1(a.pct4)}</td>
-                  <td className={`text-right ${a.risk ? "text-accent font-medium" : "text-slate-400"}`}>{a.risk}</td>
-                  <td className="text-right text-xs text-slate-500">{f2(a.pl)} / {f2(a.pp)}</td>
-                </tr>
+                  {(s.reason || s.weak) && <p className="mt-1 text-xs"><span className="text-kred-600">{s.reason}</span>{s.weak && <span className="text-muted"> · {s.weak}</span>}</p>}
+                </Link>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </div>
+          </>
+        )}
+      </Card>
 
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Mengikut kelas</h2>
-        <p className="text-xs text-slate-500">Kelas H, F dan K mengandungi pelajar SDS dan SES Sem III/IV — dipaparkan bersama dan berasingan.</p>
-        <table className="tbl mt-3">
-          <thead><tr><th>Kelas</th><th className="text-right">Pelajar</th><th className="text-right">PNGS</th><th className="text-right">PNGK</th>
-            <th className="text-right">% 4.00</th><th className="text-right">Perhatian</th><th>Ikut program (bil · PNGS)</th></tr></thead>
-          <tbody>
-            {byClass.map((c) => (
+      <Card className="mt-6" title="Mengikut kelas" hint="Kelas H, F dan K mengandungi pelajar SDS dan SES Sem III/IV. Dipaparkan bersama dan berasingan.">
+        <div className="hidden overflow-x-auto md:block">
+          <table className="tbl">
+            <thead><tr><th>Kelas</th><th className="num">Pelajar</th><th className="num">PNGS</th><th className="num">PNGK</th><th className="num">% 4.00</th><th className="num">Perhatian</th><th>Ikut program</th></tr></thead>
+            <tbody>{byClass.map((c) => (
               <tr key={c.class}>
-                <td className="font-medium">{c.class}</td>
-                <td className="text-right">{c.n}</td>
-                <td className="text-right font-medium">{f2(c.pngs)}</td>
-                <td className="text-right">{f2(c.pngk)}</td>
-                <td className="text-right">{f1(c.pct4)}</td>
-                <td className={`text-right ${c.risk ? "text-accent font-medium" : "text-slate-400"}`}>{c.risk}</td>
-                <td className="text-xs text-slate-500">
-                  {Object.entries(c.mix ?? {}).sort().map(([l, m]) => `${l}: ${m.n} · ${Number(m.pngs).toFixed(2)}`).join("   |   ")}
+                <td className="font-semibold text-navy-900">{c.class}</td><td className="num">{c.n}</td>
+                <td className="num font-semibold">{fmt.n2(c.pngs)}</td><td className="num">{fmt.n2(c.pngk)}</td><td className="num">{fmt.n1(c.pct4)}</td>
+                <td className={`num ${c.risk ? "neg font-semibold" : "text-muted"}`}>{c.risk}</td>
+                <td className="text-xs">
+                  {Object.entries(c.mix ?? {}).sort().map(([l, m]) => (
+                    <span key={l} className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PROG_COLOR[l] }} />{SHORT[l]} {m.n} · {Number(m.pngs).toFixed(2)}</span>
+                  ))}
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card overflow-x-auto">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">Pelajar perlu perhatian</h2>
-            <p className="text-xs text-slate-500">
-              PNGS di bawah ambang, atau PNGS menurun 0.30 atau lebih dari Sem I ke Sem II.
-              {user.role === "lecturer" && " Anda hanya melihat pelajar dalam kelas yang anda ajar."}
-            </p>
-          </div>
-          <form className="flex gap-2">
-            {Object.entries({ session, t: String(term), prog, aliran, g }).map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
-            <label className="flex items-center gap-1 text-xs text-slate-500">Ambang
-              <input name="r" defaultValue={risk.toFixed(2)} className="input w-20 py-1" /></label>
-            <input name="s" defaultValue={search} placeholder="Cari nama / no. matrik" className="input w-56 py-1" />
-            <button className="btn-ghost">Cari</button>
-          </form>
+            ))}</tbody>
+          </table>
         </div>
-        <table className="tbl mt-3">
-          <thead><tr><th>Nama</th><th>No. matrik</th><th>Kelas</th><th>Aliran</th><th className="text-right">PNGS I</th>
-            <th className="text-right">PNGS II</th><th className="text-right">PNGK</th><th>Subjek lemah (&lt; B)</th><th>Sebab</th></tr></thead>
-          <tbody>
-            {attention.map((s) => (
-              <tr key={s.matric}>
-                <td><Link href={`/students/${s.matric}?session=${encodeURIComponent(session)}`} className="text-brand hover:underline">{s.name}</Link></td>
-                <td className="font-mono text-xs">{s.matric}</td>
-                <td>{s.class}</td><td>{s.aliran}</td>
-                <td className="text-right">{f2(s.pngs1)}</td><td className="text-right">{f2(s.pngs2)}</td>
-                <td className="text-right font-medium">{f2(s.pngk)}</td>
-                <td className="text-xs">{s.weak ?? "—"}</td>
-                <td className="text-xs text-accent">{s.reason}</td>
+        <div className="-mx-5 divide-y divide-line md:hidden">
+          {byClass.map((c) => (
+            <div key={c.class} className="flex items-center justify-between px-5 py-2.5">
+              <div><p className="font-semibold text-navy-900">{c.class}</p><p className="text-xs text-muted">{c.n} pelajar · {fmt.n1(c.pct4)}% 4.00{c.risk ? ` · ${c.risk} perhatian` : ""}</p></div>
+              <p className="text-lg font-bold tabular-nums">{fmt.n2(c.pngs)}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <details className="mt-6 card">
+        <summary className="cursor-pointer section-title">Jadual aliran</summary>
+        <div className="mt-3 overflow-x-auto">
+          <table className="tbl">
+            <thead><tr><th>Aliran</th><th>Program</th><th className="num">Pelajar</th><th className="num">PNGS I/III</th><th className="num">PNGS II/IV</th><th className="num">PNGK</th><th className="num">% 4.00</th><th className="num">Perhatian</th><th className="num">L / P</th></tr></thead>
+            <tbody>{byAliran.map((a) => (
+              <tr key={a.aliran}>
+                <td><Link href={link({ aliran: a.aliran })} className="font-semibold text-navy-700 hover:underline">{a.aliran}</Link> <span className="text-xs text-muted">{a.jurusan}</span></td>
+                <td className="text-muted">{SHORT[a.label]}</td><td className="num">{a.n}</td><td className="num">{fmt.n2(a.p1)}</td><td className="num">{fmt.n2(a.p2)}</td>
+                <td className="num font-semibold">{fmt.n2(a.pngk)}</td><td className="num">{fmt.n1(a.pct4)}</td>
+                <td className={`num ${a.risk ? "neg font-semibold" : "text-muted"}`}>{a.risk}</td><td className="num text-xs text-muted">{fmt.n2(a.pl)} / {fmt.n2(a.pp)}</td>
               </tr>
-            ))}
-            {!attention.length && <tr><td colSpan={9} className="text-slate-400">Tiada pelajar dalam kategori ini.</td></tr>}
-          </tbody>
-        </table>
-        {attention.length === 200 && <p className="mt-2 text-xs text-slate-400">200 pertama dipaparkan. Gunakan penapis untuk mengecilkan senarai.</p>}
-      </div>
-    </div>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>
+    </>
   );
 }

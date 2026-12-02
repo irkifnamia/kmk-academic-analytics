@@ -1,3 +1,4 @@
+import { Orbit } from "@/components/ui";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
@@ -34,9 +35,9 @@ export default async function PasswordPage({ searchParams }: { searchParams: Pro
   await requireUser();
   const { e, ok } = await searchParams;
   return (
-    <div className="mx-auto max-w-sm card">
-      <h1 className="text-xl font-semibold">Tukar kata laluan</h1>
-      <p className="mt-1 text-sm text-slate-500">Pilihan sahaja, tetapi disyorkan supaya tiada orang lain boleh log masuk menggunakan nombor KP anda.</p>
+    <div className="mx-auto max-w-md card">
+      <h1 className="page-title">Tukar kata laluan</h1><Orbit />
+      <p className="mt-1 text-sm text-muted">Pilihan sahaja, tetapi disyorkan supaya tiada orang lain boleh log masuk menggunakan nombor KP anda.</p>
       <form action={change} className="mt-5 space-y-3">
         <input name="current" type="password" className="input" placeholder="Kata laluan semasa" autoComplete="current-password" />
         <input name="next" type="password" className="input" placeholder="Kata laluan baharu (min. 8 aksara)" autoComplete="new-password" />

@@ -1,48 +1,32 @@
 import Link from "next/link";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { q } from "@/lib/db";
+import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { GradeSpread, DivergingBars, BandSpread } from "@/components/charts";
+import { GRADES } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Peperiksaan" };
 
-const GRADES = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
-const BANDS = ["A*", "A", "B", "C", "D"];
 const PROGS = ["SDS-1|2", "SES-1|2", "SES-3|4"];
-const f2 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
-const f1 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(1));
-const sign = (v: number | null) => (v === null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}`);
-
+const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 type Search = { session?: string; t?: string; prog?: string; sub?: string };
-
-function GradeBar({ counts, total }: { counts: Record<string, number>; total: number }) {
-  return (
-    <div className="flex h-4 w-48 overflow-hidden rounded bg-slate-100" title={GRADES.filter((g) => counts[g]).map((g) => `${g}: ${counts[g]}`).join(" · ")}>
-      {GRADES.map((g, i) => {
-        const n = counts[g] ?? 0;
-        if (!n) return null;
-        return <div key={g} style={{ width: `${(100 * n) / total}%`, opacity: Math.max(0.15, 1 - i * 0.12) }} className="bg-brand" />;
-      })}
-    </div>
-  );
-}
 
 export default async function ExamPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const term = sp.t === "1" ? 1 : 2;
-  const prog = PROGS.includes(sp.prog ?? "") ? sp.prog! : "";
   const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
   const hasT2 = (await q<{ n: number }>(`select count(*)::int n from result where session = $1 and exam = 'PSPM2'`, [session]))[0].n > 0;
-  const where = `session = $1 and term = $2 and ($3 = '' or aliran_label = $3)`;
-  const base = [session, hasT2 ? term : 1, prog];
-  const t = base[1] as number;
+  const t = hasT2 && sp.t !== "1" ? 2 : 1;
+  const prog = PROGS.includes(sp.prog ?? "") ? sp.prog! : "";
+  const base = [session, t, prog];
 
   const [k] = await q<Record<string, string>>(
-    `select count(*) n, count(distinct matric) students, avg(ng) ng,
-            100.0 * avg((grade = 'A')::int) pct_a, 100.0 * avg((ng >= 3.67)::int) pct_am,
-            100.0 * avg((ng >= 2)::int) pct_pass, avg(score) score,
+    `select count(*) n, count(distinct matric) students, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
+            100.0 * avg((ng >= 3.67)::int) pct_am, 100.0 * avg((ng >= 2)::int) pct_pass, avg(score) score,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr
-     from v_result where ${where}`, base);
+     from v_result where session = $1 and term = $2 and ($3 = '' or aliran_label = $3)`, base);
 
   const subjects = await q<{
     aliran_label: string; subject: string; unit: string; n: number; ng: string; score: string | null;
@@ -64,9 +48,8 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
 
   const subjectList = [...new Set(subjects.map((s) => s.subject))].sort();
   const sub = subjectList.includes(sp.sub ?? "") ? sp.sub! : subjectList[0] ?? "";
-
-  // Lecturer names visible to this user; everyone else is anonymised
   const scope = staffScope(user, "st", 5);
+
   const classes = await q<{
     class: string; aliran_label: string; n: number; ng: string; pct_a: string; score: string | null; pct_etr: string | null;
     lecturers: { id: number; name: string; code: string; visible: boolean }[] | null;
@@ -81,20 +64,14 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
      group by v.session, v.term, v.class, v.aliran_label, v.subject
      order by avg(v.score) desc nulls last, v.class`, [...base, sub, ...scope.params]);
 
-  const lecturers = await q<{
-    staff_id: number; name: string; code: string; visible: boolean; classes: number; n: number;
-    ng: string; score: string | null; pct_etr: string | null; pct_a: string;
-  }>(
-    `select st.id staff_id, st.name, st.code, ${scope.sql} visible,
-            count(distinct v.class)::int classes, count(*)::int n, avg(v.ng) ng, avg(v.score) score,
-            100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr,
-            100.0 * avg((v.grade = 'A')::int) pct_a
+  const lecturers = await q<{ staff_id: number; name: string; code: string; visible: boolean; classes: number; n: number; ng: string; score: string | null; pct_etr: string | null }>(
+    `select st.id staff_id, st.name, st.code, ${scope.sql} visible, count(distinct v.class)::int classes, count(*)::int n,
+            avg(v.ng) ng, avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr
      from v_result v
      join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
      join staff st on st.id = tc.staff_id
      where v.session = $1 and v.term = $2 and ($3 = '' or v.aliran_label = $3) and v.subject = $4
-     group by st.id
-     order by avg(v.score) desc nulls last`, [...base, sub, ...scope.params]);
+     group by st.id order by avg(v.score) desc nulls last`, [...base, sub, ...scope.params]);
 
   const matrix = await q<{ tov: string; grade: string; n: number }>(
     `select coalesce(tov_grade, '—') tov, grade, count(*)::int n from v_result
@@ -102,192 +79,160 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
   const tovRows = GRADES.filter((g) => matrix.some((m) => m.tov === g)).concat(matrix.some((m) => m.tov === "—") ? ["—"] : []);
   const gradeCols = GRADES.filter((g) => matrix.some((m) => m.grade === g));
   const cell = (tov: string, g: string) => matrix.find((m) => m.tov === tov && m.grade === g)?.n ?? 0;
-  const etrOf = (tov: string) => (tov === "—" ? -1 : Math.max(0, GRADES.indexOf(tov) - 1));
+  const matMax = Math.max(1, ...matrix.map((m) => m.n));
+  const etrIdx = (tov: string) => (tov === "—" ? -1 : Math.max(0, GRADES.indexOf(tov) - 1));
 
-  // Anonymised labels: stable letters by rank among the hidden ones
-  let hiddenIdx = 0;
-  const label = (l: { visible: boolean; name: string; code: string }) =>
-    l.visible ? `${l.code} · ${l.name}` : `Pensyarah ${++hiddenIdx}`;
-  const lecLabels = new Map(lecturers.map((l) => [l.staff_id, label(l)]));
-
-  const link = (p: Partial<Search>) => {
-    const u = new URLSearchParams({ session, t: String(t), prog, sub, ...p } as Record<string, string>);
-    return `/exam?${u}`;
-  };
+  let hidden = 0;
+  const lecLabel = new Map(lecturers.map((l) => [l.staff_id, l.visible ? `${l.code} · ${l.name}` : `Pensyarah ${++hidden}`]));
+  const subRows = subjects.filter((s) => s.subject === sub);
+  const subN = subRows.reduce((a, x) => a + x.n, 0);
+  const subMean = subN ? subRows.reduce((a, x) => a + Number(x.score ?? 0) * x.n, 0) / subN : 0;
+  const href = (p: Partial<Search>) => `/exam?${new URLSearchParams({ session, t: String(t), prog, sub, ...p } as Record<string, string>)}`;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Analisis peperiksaan</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV (gred SPM) dan purata nasional BMKPM.
-          </p>
-        </div>
-        <form className="flex flex-wrap gap-2">
-          <select name="session" defaultValue={session} className="input w-auto py-1.5">
-            {sessions.map((s) => <option key={s}>{s}</option>)}
+    <>
+      <PageHeader title="Analisis peperiksaan" sub="Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV (gred SPM) dan purata nasional BMKPM.">
+        <Filters>
+          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="t" defaultValue={String(t)} className="input">
+            <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
-          <select name="t" defaultValue={String(t)} className="input w-auto py-1.5">
-            <option value="1">PSPM Sem I / III</option>
-            {hasT2 && <option value="2">PSPM Sem II / IV</option>}
-          </select>
-          <select name="prog" defaultValue={prog} className="input w-auto py-1.5">
-            <option value="">Semua program</option>
-            {PROGS.map((p) => <option key={p}>{p}</option>)}
+          <select name="prog" defaultValue={prog} className="input">
+            <option value="">Semua program</option>{PROGS.map((p) => <option key={p} value={p}>{SHORT[p]}</option>)}
           </select>
           <input type="hidden" name="sub" value={sub} />
-          <button className="btn-ghost">Tapis</button>
-        </form>
-      </div>
+        </Filters>
+      </PageHeader>
 
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          ["Purata NG", f2(k.ng), `${k.n} gred · ${k.students} pelajar`],
-          ["% gred A", f1(k.pct_a), "A sahaja"],
-          ["% A dan A-", f1(k.pct_am), "NG ≥ 3.67"],
-          ["% lulus", f1(k.pct_pass), "gred C dan ke atas"],
-          ["Capai ETR", f1(k.pct_etr), "% gred ≥ TOV + 1 gred"],
-          ["Skor vs TOV", sign(k.score === null ? null : Number(k.score)), "purata NG − NG TOV"],
-        ].map(([l, v, s]) => (
-          <div key={l} className="card">
-            <p className="text-xs uppercase tracking-wide text-slate-500">{l}</p>
-            <p className="mt-1 text-2xl font-semibold text-brand">{v}</p>
-            <p className="text-xs text-slate-400">{s}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Prestasi subjek</h2>
-        <p className="text-xs text-slate-500">Klik subjek untuk melihat kelas, pensyarah dan perpindahan TOV → PSPM.</p>
-        <table className="tbl mt-3">
-          <thead>
-            <tr>
-              <th>Program</th><th>Subjek</th><th className="text-right">Calon</th><th>Taburan gred</th>
-              <th className="text-right">NG KMK</th><th className="text-right">BMKPM</th><th className="text-right">Beza</th>
-              <th className="text-right">% A</th><th className="text-right">Capai ETR</th><th className="text-right">Skor vs TOV</th>
-              <th>Band A*/A/B/C/D</th>
-            </tr>
-          </thead>
-          <tbody>
-            {subjects.map((s) => {
-              const diff = s.bmkpm === null ? null : Number(s.ng) - Number(s.bmkpm);
-              const nb = Object.values(s.bands ?? {}).reduce((a, b) => a + b, 0);
-              return (
-                <tr key={s.aliran_label + s.subject} className={s.subject === sub ? "bg-brand-soft/60" : ""}>
-                  <td className="text-slate-500">{s.aliran_label}</td>
-                  <td><Link href={link({ sub: s.subject })} className="font-medium text-brand underline-offset-2 hover:underline">{s.subject}</Link>
-                    <span className="ml-1 text-xs text-slate-400">{s.unit}</span></td>
-                  <td className="text-right">{s.n}</td>
-                  <td><GradeBar counts={s.grades ?? {}} total={s.n} /></td>
-                  <td className="text-right font-medium">{f2(s.ng)}</td>
-                  <td className="text-right text-slate-500">{f2(s.bmkpm)}</td>
-                  <td className={`text-right ${diff === null ? "" : diff >= 0 ? "text-green-700" : "text-red-600"}`}>{sign(diff)}</td>
-                  <td className="text-right">{f1(s.pct_a)}</td>
-                  <td className="text-right">{f1(s.pct_etr)}</td>
-                  <td className="text-right">{sign(s.score === null ? null : Number(s.score))}</td>
-                  <td className="whitespace-nowrap text-xs text-slate-500">
-                    {BANDS.map((b) => `${Math.round((100 * (s.bands?.[b] ?? 0)) / (nb || 1))}`).join(" / ")}%
-                  </td>
-                </tr>
-              );
-            })}
-            {!subjects.length && <tr><td colSpan={11} className="text-slate-400">Tiada keputusan untuk pilihan ini.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-
-      {sub && (
+      {!subjects.length ? <Empty>Tiada keputusan untuk pilihan ini.</Empty> : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">Subjek {sub}</h2>
-            <div className="flex flex-wrap gap-1">
-              {subjectList.map((s) => (
-                <Link key={s} href={link({ sub: s })}
-                  className={`rounded-md px-2 py-0.5 text-xs ${s === sub ? "bg-brand text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{s}</Link>
-              ))}
-            </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Stat label="Purata NG" value={fmt.n2(k.ng)} sub={`${k.students} pelajar · ${k.n} gred`} />
+            <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" />
+            <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
+            <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
+            <Stat label="Capai ETR" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
+            <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="NG − NG TOV" />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="card overflow-x-auto">
-              <h3 className="font-semibold">Pensyarah</h3>
-              <p className="text-xs text-slate-500">
-                Disusun ikut skor vs TOV (nilai tambah). {user.role === "admin" || user.role === "management"
-                  ? "Semua nama dipaparkan." : "Nama di luar skop anda dipaparkan tanpa nama."}
-              </p>
-              <table className="tbl mt-3">
-                <thead><tr><th>#</th><th>Pensyarah</th><th className="text-right">Kelas</th><th className="text-right">Calon</th>
-                  <th className="text-right">NG</th><th className="text-right">Capai ETR</th><th className="text-right">Skor</th></tr></thead>
-                <tbody>
-                  {lecturers.map((l, i) => (
-                    <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
-                      <td className="text-slate-400">{i + 1}</td>
-                      <td className={l.visible ? "" : "text-slate-400"}>{lecLabels.get(l.staff_id)}</td>
-                      <td className="text-right">{l.classes}</td>
-                      <td className="text-right">{l.n}</td>
-                      <td className="text-right">{f2(l.ng)}</td>
-                      <td className="text-right">{f1(l.pct_etr)}</td>
-                      <td className="text-right font-medium">{sign(l.score === null ? null : Number(l.score))}</td>
-                    </tr>
+          <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+            <Card title="Taburan gred mengikut subjek" hint="Peratus calon bagi setiap gred">
+              <GradeSpread rows={subjects.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, total: s.n, counts: s.grades ?? {} }))} />
+            </Card>
+            <Card title="Prestasi subjek" hint="Pilih subjek untuk lihat kelas dan pensyarah">
+              <div className="-mx-5 divide-y divide-line">
+                {subjects.map((s) => {
+                  const diff = s.bmkpm === null ? null : Number(s.ng) - Number(s.bmkpm);
+                  return (
+                    <Link key={s.aliran_label + s.subject} href={href({ sub: s.subject })}
+                      className={`grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50 ${s.subject === sub ? "bg-navy-50" : ""}`}>
+                      <span><span className="font-semibold text-navy-900">{s.subject}</span> <span className="text-xs text-muted">{SHORT[s.aliran_label]} · {s.n} calon</span></span>
+                      <span className="text-right tabular-nums"><span className="font-semibold">{fmt.n2(s.ng)}</span>
+                        <span className={`ml-1 text-xs ${diff === null ? "text-muted" : diff >= 0 ? "pos" : "neg"}`}>{diff === null ? "" : `${fmt.sign(diff)} BMKPM`}</span></span>
+                      <span className="w-16 text-right text-xs tabular-nums text-muted">ETR {fmt.n0(s.pct_etr)}%</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+
+          {sub && (
+            <section className="mt-10">
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-bold text-navy-900">Subjek {sub}</h2>
+                <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+                  {subjectList.map((s) => (
+                    <Link key={s} href={href({ sub: s })} className={`chip shrink-0 ${s === sub ? "bg-navy-700 text-white" : "bg-white text-navy-800 ring-1 ring-line hover:bg-navy-50"}`}>{s}</Link>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+              </div>
 
-            <div className="card overflow-x-auto">
-              <h3 className="font-semibold">TOV → PSPM</h3>
-              <p className="text-xs text-slate-500">Bilangan calon. Sel berlorek = capai ETR (sekurang-kurangnya satu gred di atas TOV).</p>
-              <table className="tbl mt-3 text-center">
-                <thead><tr><th>TOV \ PSPM</th>{gradeCols.map((g) => <th key={g} className="text-center">{g}</th>)}<th className="text-center">Jumlah</th></tr></thead>
-                <tbody>
-                  {tovRows.map((tv) => {
-                    const tot = gradeCols.reduce((a, g) => a + cell(tv, g), 0);
-                    return (
-                      <tr key={tv}>
-                        <td className="font-medium">{tv}</td>
-                        {gradeCols.map((g) => {
-                          const n = cell(tv, g);
-                          const hit = etrOf(tv) >= 0 && GRADES.indexOf(g) <= etrOf(tv);
-                          return <td key={g} className={`${hit && n ? "bg-green-50 text-green-800" : ""} ${n ? "" : "text-slate-300"}`}>{n || "·"}</td>;
-                        })}
-                        <td className="text-slate-500">{tot}</td>
+              <div className="grid gap-6 xl:grid-cols-2">
+                <Card title="Pensyarah mengikut nilai tambah"
+                  hint={`Skor pelajar vs TOV ditolak purata subjek (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
+                  <DivergingBars rows={lecturers.map((l) => ({
+                    label: l.visible ? l.code : (lecLabel.get(l.staff_id) ?? "").replace("Pensyarah ", "P"),
+                    value: Number(l.score ?? 0) - subMean,
+                    highlight: user.role !== "lecturer" || l.staff_id === user.id,
+                  }))} />
+                  <details className="mt-3 text-sm">
+                    <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
+                    <div className="mt-2 overflow-x-auto">
+                      <table className="tbl">
+                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">ETR</th><th className="num">Skor</th></tr></thead>
+                        <tbody>{lecturers.map((l) => (
+                          <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
+                            <td className={l.visible ? "" : "text-muted"}>{lecLabel.get(l.staff_id)}</td>
+                            <td className="num">{l.classes}</td><td className="num">{l.n}</td><td className="num">{fmt.n2(l.ng)}</td>
+                            <td className="num">{fmt.n0(l.pct_etr)}%</td><td className="num font-semibold">{fmt.sign(l.score)}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  </details>
+                </Card>
+
+                <div className="grid gap-6">
+                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai ETR.">
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
+                        <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{gradeCols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>
+                        <tbody>{tovRows.map((tv) => (
+                          <tr key={tv}>
+                            <td className="text-left font-semibold text-navy-900">{tv}</td>
+                            {gradeCols.map((g) => {
+                              const n = cell(tv, g);
+                              const hit = etrIdx(tv) >= 0 && GRADES.indexOf(g) <= etrIdx(tv);
+                              const a = n ? 0.12 + 0.88 * (n / matMax) : 0;
+                              return (
+                                <td key={g} className={`h-9 min-w-9 rounded-md ${hit && n ? "ring-2 ring-inset ring-kgold" : ""}`}
+                                  style={{ background: n ? `rgba(44,54,145,${a})` : "#f5f6fa", color: a > 0.5 ? "#fff" : "#1a1f3d" }}>{n || ""}</td>
+                              );
+                            })}
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                    </div>
+                  </Card>
+                  <Card title="Band pencapaian">
+                    <BandSpread rows={subRows.map((s) => ({ label: SHORT[s.aliran_label], counts: s.bands ?? {} }))} />
+                  </Card>
+                </div>
+              </div>
+
+              <Card title="Kelas" className="mt-6">
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="tbl">
+                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">ETR</th><th className="num">Skor vs TOV</th></tr></thead>
+                    <tbody>{classes.map((c) => (
+                      <tr key={c.class + c.aliran_label}>
+                        <td className="font-semibold text-navy-900">{c.class}</td><td className="text-muted">{SHORT[c.aliran_label]}</td>
+                        <td className="text-xs">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? (l.visible ? l.code : "—")).join(", ")}</td>
+                        <td className="num">{c.n}</td><td className="num">{fmt.n2(c.ng)}</td><td className="num">{fmt.n1(c.pct_a)}</td>
+                        <td className="num">{fmt.n0(c.pct_etr)}%</td><td className="num font-semibold">{fmt.sign(c.score)}</td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="card overflow-x-auto">
-            <h3 className="font-semibold">Kelas</h3>
-            <table className="tbl mt-3">
-              <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="text-right">Calon</th><th className="text-right">NG</th>
-                <th className="text-right">% A</th><th className="text-right">Capai ETR</th><th className="text-right">Skor vs TOV</th></tr></thead>
-              <tbody>
-                {classes.map((c) => (
-                  <tr key={c.class + c.aliran_label}>
-                    <td className="font-medium">{c.class}</td>
-                    <td className="text-slate-500">{c.aliran_label}</td>
-                    <td className="text-xs">{(c.lecturers ?? []).map((l) => lecLabels.get(l.id) ?? (l.visible ? l.code : "—")).join(", ")}</td>
-                    <td className="text-right">{c.n}</td>
-                    <td className="text-right">{f2(c.ng)}</td>
-                    <td className="text-right">{f1(c.pct_a)}</td>
-                    <td className="text-right">{f1(c.pct_etr)}</td>
-                    <td className="text-right font-medium">{sign(c.score === null ? null : Number(c.score))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <div className="-mx-5 divide-y divide-line md:hidden">
+                  {classes.map((c) => (
+                    <div key={c.class + c.aliran_label} className="px-5 py-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} calon</span></p>
+                        <p className="font-semibold tabular-nums">{fmt.sign(c.score)}</p>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}%</p>
+                      <p className="mt-0.5 truncate text-xs text-muted">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? "—").join(", ")}</p>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </section>
+          )}
+          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. ETR = satu gred di atas TOV. Skor vs TOV = NG PSPM − NG TOV.</p>
         </>
       )}
-      <p className="text-xs text-slate-400">
-        NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. ETR = satu gred di atas TOV.
-        Skor vs TOV = NG PSPM − NG TOV; band A* ≥ 0.67, A ≥ 0.33, B ≥ 0, C ≥ −0.33, D di bawahnya.
-      </p>
-    </div>
+    </>
   );
 }

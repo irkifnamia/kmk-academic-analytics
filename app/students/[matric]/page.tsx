@@ -3,10 +3,21 @@ import { notFound } from "next/navigation";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { studentScope } from "@/lib/students";
+import { Card, PrintHeader, Stat, fmt, Orbit } from "@/components/ui";
+import { SubjectJourney, PrintButton } from "@/components/charts";
+import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
-const f2 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
-const sign = (v: unknown) => (v === null || v === undefined ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}`);
+
+export async function generateMetadata({ params }: { params: Promise<{ matric: string }> }) {
+  return { title: `Profil ${decodeURIComponent((await params).matric)}` };
+}
+
+function GradePill({ g }: { g: string | null }) {
+  if (!g) return <span className="text-muted">—</span>;
+  const dark = ["A", "A-", "C", "C-", "D+", "D", "F"].includes(g);
+  return <span className="inline-flex min-w-9 justify-center rounded-md px-1.5 py-0.5 text-xs font-bold" style={{ background: GRADE_COLOR[g], color: dark ? "#fff" : "#1a1f3d" }}>{g}</span>;
+}
 
 export default async function StudentProfile({
   params, searchParams,
@@ -23,64 +34,130 @@ export default async function StudentProfile({
      join aliran a on a.code = e.aliran
      where s.matric = $2 and ${scope.sql}`, [session, decodeURIComponent(matric), ...scope.params]);
   if (!s) notFound();
+  const ses34 = s.label === "SES-3|4";
+  const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
 
-  const terms = await q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null }>(
-    `select term, pngs, pngk, catatan1, catatan2 from student_term where session = $1 and matric = $2 order by term`, [session, s.matric]);
+  const terms = await q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null; rank: number; of: number; avg_aliran: string }>(
+    `select st.term, st.pngs, st.pngk, st.catatan1, st.catatan2,
+            (select count(*) + 1 from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
+              where x.session = st.session and x.term = st.term and y.aliran = $3 and x.pngk > st.pngk)::int rank,
+            (select count(*) from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
+              where x.session = st.session and x.term = st.term and y.aliran = $3)::int "of",
+            (select avg(x.pngs) from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
+              where x.session = st.session and x.term = st.term and y.aliran = $3) avg_aliran
+     from student_term st where st.session = $1 and st.matric = $2 order by st.term`, [session, s.matric, s.aliran]);
 
   const subjects = await q<{
     subject: string; unit: string | null; spm_subject: string | null; spm_grade: string | null; tov: string | null; etr: string | null;
-    g1: string | null; g2: string | null; s1: string | null; s2: string | null; b1: string | null; b2: string | null;
+    tov_ng: string | null; etr_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
+    s1: string | null; s2: string | null; b1: string | null; b2: string | null; c1: string | null; c2: string | null;
   }>(
     `select v.subject, max(v.unit) unit, max(t.spm_subject) spm_subject, max(t.spm_grade) spm_grade,
-            max(v.tov_grade) tov, max(v.etr_grade) etr,
+            max(v.tov_grade) tov, max(v.etr_grade) etr, max(v.tov_ng) tov_ng, max(v.etr_ng) etr_ng,
             max(v.grade) filter (where v.term = 1) g1, max(v.grade) filter (where v.term = 2) g2,
+            max(v.ng) filter (where v.term = 1) ng1, max(v.ng) filter (where v.term = 2) ng2,
             max(v.score) filter (where v.term = 1) s1, max(v.score) filter (where v.term = 2) s2,
-            max(v.band) filter (where v.term = 1) b1, max(v.band) filter (where v.term = 2) b2
+            max(v.band) filter (where v.term = 1) b1, max(v.band) filter (where v.term = 2) b2,
+            (select avg(x.ng) from v_result x where x.session = v.session and x.term = 1 and x.class = max(v.class) filter (where v.term = 1) and x.subject = v.subject) c1,
+            (select avg(x.ng) from v_result x where x.session = v.session and x.term = 2 and x.class = max(v.class) filter (where v.term = 2) and x.subject = v.subject) c2
      from v_result v left join v_tov t on t.matric = v.matric and t.subject = v.subject
-     where v.session = $1 and v.matric = $2 group by v.subject order by v.subject`, [session, s.matric]);
+     where v.session = $1 and v.matric = $2 group by v.session, v.subject order by v.subject`, [session, s.matric]);
+
+  const last = terms.at(-1);
+  const lastTerm = last?.term ?? 1;
+  const finalNg = (r: (typeof subjects)[number]) => Number(lastTerm === 2 ? r.ng2 ?? r.ng1 : r.ng1);
+  const reached = subjects.filter((r) => r.etr_ng !== null && finalNg(r) >= Number(r.etr_ng));
+  const below = subjects.filter((r) => r.etr_ng !== null && finalNg(r) < Number(r.etr_ng));
+  const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
 
   return (
-    <div className="space-y-6">
-      <Link href={`/students?session=${encodeURIComponent(session)}`} className="text-sm text-brand hover:underline">← Analisis pelajar</Link>
-      <div className="card">
-        <h1 className="text-xl font-semibold">{s.name}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          <span className="font-mono">{s.matric}</span> · {s.gender === "L" ? "Lelaki" : s.gender === "P" ? "Perempuan" : "—"} ·
-          {" "}{s.aliran} {s.jurusan} ({s.label}) · Kelas {s.class1}{s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""} · Sesi {session}
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {terms.map((t) => (
-            <div key={t.term} className="rounded-lg bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">{s.label === "SES-3|4" ? (t.term === 1 ? "Semester III" : "Semester IV") : (t.term === 1 ? "Semester I" : "Semester II")}</p>
-              <p className="mt-1"><span className="text-2xl font-semibold text-brand">{f2(t.pngs)}</span> <span className="text-sm text-slate-500">PNGS · PNGK {f2(t.pngk)}</span></p>
-              <p className="mt-1 text-xs text-slate-500">{[t.catatan1, t.catatan2].filter(Boolean).join(" · ")}</p>
+    <>
+      <PrintHeader title="Profil pelajar" sub={`Sesi ${session} · Dijana ${genAt} oleh ${user.code}`} />
+
+      <div className="no-print mb-4 flex items-center justify-between gap-3">
+        <Link href={`/students?session=${encodeURIComponent(session)}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pelajar</Link>
+        <PrintButton />
+      </div>
+
+      <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
+        <p className="text-xs text-navy-100/80 print:text-muted">Profil pelajar · Sesi {session}</p>
+        <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{s.name}</h1>
+        <Orbit />
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          {[s.matric, s.gender === "L" ? "Lelaki" : s.gender === "P" ? "Perempuan" : null, `${s.aliran} ${s.jurusan}`, s.label,
+            `Kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""}`].filter(Boolean).map((x) => (
+            <span key={x} className="chip bg-white/10 text-white print:bg-navy-50 print:text-navy-900">{x}</span>
+          ))}
+        </div>
+      </section>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
+        {terms.map((t) => (
+          <Stat key={t.term} label={`PNGS ${semName(t.term)}`} value={fmt.n2(t.pngs)} sub={`purata aliran ${fmt.n2(t.avg_aliran)}`} />
+        ))}
+        <Stat label="PNGK" value={fmt.n2(last?.pngk)} sub={last ? `kedudukan ${last.rank} / ${last.of} dalam ${s.aliran}` : undefined} />
+        <Stat label="Capai ETR" value={`${reached.length} / ${reached.length + below.length}`} sub="subjek, keputusan terkini" tone={below.length ? "neg" : undefined} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr] print:mt-4 print:grid-cols-2 print:gap-4">
+        <Card title="Perjalanan gred" hint="Nilai gred setiap subjek: TOV (SPM) ke PSPM">
+          <SubjectJourney labels={["TOV", `PSPM ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(2).replace("Sem ", "")}`]}
+            rows={subjects.map((r) => ({ subject: r.subject, tov: r.tov_ng === null ? null : Number(r.tov_ng), p1: r.ng1 === null ? null : Number(r.ng1), p2: r.ng2 === null ? null : Number(r.ng2) }))} />
+        </Card>
+        <Card title="Ringkasan">
+          <ul className="space-y-3 text-sm">
+            <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600" />
+              <span>{reached.length ? <>Mencapai ETR dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Belum mencapai ETR dalam mana-mana subjek."}</span></li>
+            {below.length > 0 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kred-600" />
+              <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${r.etr})`).join(", ")}</b>.</span></li>}
+            {terms.length === 2 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kgold-ink" />
+              <span>PNGS {Number(terms[1].pngs) >= Number(terms[0].pngs) ? "meningkat" : "menurun"} dari {fmt.n2(terms[0].pngs)} ke {fmt.n2(terms[1].pngs)} ({fmt.sign(Number(terms[1].pngs) - Number(terms[0].pngs))}).</span></li>}
+            {terms.map((t) => [t.catatan1, t.catatan2].filter(Boolean).length > 0 && (
+              <li key={t.term} className="flex gap-3 text-muted"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-line" />
+                <span>{semName(t.term)}: {[t.catatan1, t.catatan2].filter(Boolean).join(" · ")}</span></li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <Card className="mt-6" title="Keputusan subjek" hint="ETR = satu gred di atas TOV. Skor = NG PSPM − NG TOV. Purata kelas untuk perbandingan.">
+        <div className="hidden overflow-x-auto md:block print:block">
+          <table className="tbl">
+            <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">ETR</th>
+              <th className="text-center">PSPM {semName(1).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Purata kelas</th>
+              <th className="text-center">PSPM {semName(2).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Purata kelas</th></tr></thead>
+            <tbody>{subjects.map((r) => (
+              <tr key={r.subject}>
+                <td><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span></td>
+                <td className="text-xs text-muted">{r.spm_subject ? `${r.spm_subject}: ${r.spm_grade}` : "tiada"}</td>
+                <td className="text-center"><GradePill g={r.tov} /></td><td className="text-center text-xs font-semibold text-muted">{r.etr ?? "—"}</td>
+                <td className="text-center"><GradePill g={r.g1} /></td>
+                <td className="num text-xs">{fmt.sign(r.s1)} {r.b1 && <span className="ml-1 rounded px-1 text-[10px] font-bold text-white" style={{ background: BAND_COLOR[r.b1] }}>{r.b1}</span>}</td>
+                <td className="num text-xs text-muted">{fmt.n2(r.c1)}</td>
+                <td className="text-center"><GradePill g={r.g2} /></td>
+                <td className="num text-xs">{fmt.sign(r.s2)} {r.b2 && <span className="ml-1 rounded px-1 text-[10px] font-bold text-white" style={{ background: BAND_COLOR[r.b2] }}>{r.b2}</span>}</td>
+                <td className="num text-xs text-muted">{fmt.n2(r.c2)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <div className="-mx-5 divide-y divide-line md:hidden print:hidden">
+          {subjects.map((r) => (
+            <div key={r.subject} className="px-5 py-3">
+              <div className="flex items-center justify-between">
+                <p><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span></p>
+                <p className="text-xs text-muted">TOV <GradePill g={r.tov} /> · ETR {r.etr ?? "—"}</p>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p></div>
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(2).replace("Sem ", "")}</p><p className="mt-1"><GradePill g={r.g2} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s2)}</span></p></div>
+              </div>
             </div>
           ))}
         </div>
-      </div>
+      </Card>
 
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Keputusan subjek</h2>
-        <table className="tbl mt-3">
-          <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">ETR</th>
-            <th className="text-center">PSPM {s.label === "SES-3|4" ? "III" : "I"}</th><th className="text-right">Skor</th>
-            <th className="text-center">PSPM {s.label === "SES-3|4" ? "IV" : "II"}</th><th className="text-right">Skor</th></tr></thead>
-          <tbody>
-            {subjects.map((r) => (
-              <tr key={r.subject}>
-                <td className="font-medium">{r.subject} <span className="text-xs text-slate-400">{r.unit}</span></td>
-                <td className="text-xs text-slate-500">{r.spm_subject ? `${r.spm_subject}: ${r.spm_grade}` : "tiada"}</td>
-                <td className="text-center">{r.tov ?? "—"}</td>
-                <td className="text-center text-slate-500">{r.etr ?? "—"}</td>
-                <td className="text-center font-medium">{r.g1 ?? "—"}</td>
-                <td className="text-right text-xs">{sign(r.s1)} {r.b1 && <span className="text-slate-400">({r.b1})</span>}</td>
-                <td className="text-center font-medium">{r.g2 ?? "—"}</td>
-                <td className="text-right text-xs">{sign(r.s2)} {r.b2 && <span className="text-slate-400">({r.b2})</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <p className="print-only mt-6 text-[10px] text-muted">Dokumen sulit untuk kegunaan warga kerja Kolej Matrikulasi Kedah sahaja.</p>
+    </>
   );
 }

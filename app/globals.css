@@ -1,17 +1,84 @@
 @import "tailwindcss";
 
+/* KMK palette, taken from the college logo */
 @theme {
-  --color-brand: #0f4c5c;
-  --color-brand-soft: #e6f0f2;
-  --color-accent: #e36414;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-950: #141a4d;
+  --color-navy-900: #1b2266;
+  --color-navy-800: #232c80;
+  --color-navy-700: #2c3691;   /* logo blue */
+  --color-navy-600: #3b47b0;   /* chart navy */
+  --color-navy-100: #e6e8f6;
+  --color-navy-50: #f3f4fb;
+  --color-kred-600: #e0242b;   /* logo red */
+  --color-kred-700: #b3151b;
+  --color-kred-50: #fdecec;
+  --color-kgold: #ffe500;      /* logo yellow: on navy only */
+  --color-kgold-ink: #8a6a00;  /* gold that reads on white */
+  --color-paper: #f5f6fa;
+  --color-ink: #1a1f3d;
+  --color-muted: #5d6482;
+  --color-line: #e2e5ef;
+
+  /* keep old names working */
+  --color-brand: #2c3691;
+  --color-brand-soft: #e6e8f6;
+  --color-accent: #e0242b;
+
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
-body { @apply bg-slate-50 text-slate-800 antialiased; }
-.card { @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm; }
-.btn { @apply inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50; }
-.btn-ghost { @apply inline-flex items-center rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100; }
-.input { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-paper text-ink antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
+:focus-visible { outline: 2px solid var(--color-navy-600); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@layer components {
+/* Surfaces */
+.card { @apply rounded-2xl border border-line bg-white p-5; }
+.card-tight { @apply rounded-2xl border border-line bg-white; }
+.section-title { @apply text-base font-semibold text-navy-900; }
+.hint { @apply text-xs text-muted; }
+
+/* Page heading: title with the logo's yellow orbit beneath */
+.page-title { @apply text-2xl font-bold tracking-tight text-navy-900 sm:text-[1.75rem]; }
+.orbit { display: block; height: 10px; width: 120px; margin-top: 6px; }
+
+/* Controls */
+.btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-navy-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy-800 disabled:opacity-50; }
+.btn-ghost { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-medium text-navy-800 transition hover:bg-navy-50 disabled:opacity-50; }
+.input { @apply min-h-10 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-navy-600 focus:outline-none focus:ring-2 focus:ring-navy-600/15; }
+select.input { @apply pr-8; }
+.chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium; }
+
+/* Tables */
 .tbl { @apply w-full text-sm; }
-.tbl th { @apply border-b border-slate-200 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
-.tbl td { @apply border-b border-slate-100 px-3 py-2; }
+.tbl th { @apply border-b border-line bg-navy-50/60 px-3 py-2.5 text-left text-xs font-semibold text-muted; }
+.tbl td { @apply border-b border-line/70 px-3 py-2.5; }
+.tbl tbody tr:hover td { @apply bg-navy-50/40; }
+.num { @apply text-right tabular-nums; }
+
+/* Stat tiles */
+.stat { @apply rounded-2xl border border-line bg-white p-4; }
+.stat-label { @apply text-xs font-medium text-muted; }
+.stat-value { @apply mt-1 text-2xl font-bold tracking-tight text-navy-900 tabular-nums; }
+.stat-sub { @apply mt-0.5 text-xs text-muted; }
+
+/* Value colours */
+.pos { @apply text-navy-600; }
+.neg { @apply text-kred-600; }
+
+}
+
+/* Print: A4 profile reports */
+.print-only { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print, nav, header, aside { display: none !important; }
+  .print-only { display: block !important; }
+  main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .card, .stat, .card-tight { border-color: #d5d9e6 !important; break-inside: avoid; padding: 12px !important; }
+  body { font-size: 12px; }
+  .print-break { break-before: page; }
+  a { color: inherit !important; text-decoration: none !important; }
+}

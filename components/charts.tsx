@@ -1,0 +1,217 @@
+"use client";
+import {
+  Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from "recharts";
+
+import { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR } from "./palette";
+export { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR };
+const INK = "#5d6482", GRID = "#e2e5ef";
+const tick = { fill: INK, fontSize: 11 };
+const tooltipStyle = { borderRadius: 12, border: "1px solid #e2e5ef", boxShadow: "0 8px 24px rgba(27,34,102,.08)", fontSize: 12 };
+
+function Swatches({ items }: { items: { label: string; color: string }[] }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      {items.map((i) => (
+        <span key={i.label} className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: i.color }} />{i.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 100% stacked horizontal bars: grade spread per row. */
+export function GradeSpread({ rows, height }: { rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number }) {
+  const used = GRADES.filter((g) => rows.some((r) => r.counts[g]));
+  const data = rows.map((r) => ({ label: r.label, total: r.total, ...Object.fromEntries(used.map((g) => [g, (100 * (r.counts[g] ?? 0)) / (r.total || 1)])) }));
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 30)}>
+        <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={6}>
+          <XAxis type="number" domain={[0, 100]} hide />
+          <YAxis type="category" dataKey="label" width={92} tick={tick} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, n]} cursor={{ fill: "#f3f4fb" }} />
+          {used.map((g, i) => (
+            <Bar key={g} dataKey={g} stackId="s" fill={GRADE_COLOR[g]} stroke="#fff" strokeWidth={1}
+              radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={false} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <Swatches items={used.map((g) => ({ label: g, color: GRADE_COLOR[g] }))} />
+    </div>
+  );
+}
+
+/** KMK vs BMKPM NG per subject: horizontal pairs, readable on phones. */
+export function CompareBars({ rows }: { rows: { label: string; kmk: number | null; bmkpm: number | null }[] }) {
+  const min = Math.max(0, Math.floor((Math.min(...rows.flatMap((r) => [r.kmk ?? 4, r.bmkpm ?? 4])) - 0.1) * 10) / 10);
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={rows.length * 30 + 30}>
+        <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 36, top: 4, bottom: 4 }} barGap={1} barCategoryGap={5}>
+          <CartesianGrid horizontal={false} stroke={GRID} />
+          <XAxis type="number" domain={[min, 4]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
+          <YAxis type="category" dataKey="label" width={84} tick={tick} axisLine={false} tickLine={false} interval={0} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? "NG KMK" : "NG BMKPM"]} cursor={{ fill: "#f3f4fb" }} />
+          <Bar dataKey="kmk" fill="#3b47b0" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+            <LabelList dataKey="kmk" position="right" formatter={(v) => Number(v).toFixed(2)} style={{ fill: INK, fontSize: 10 }} />
+          </Bar>
+          <Bar dataKey="bmkpm" fill="#b9bed3" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+      <Swatches items={[{ label: "NG KMK", color: "#3b47b0" }, { label: "NG BMKPM (purata nasional)", color: "#b9bed3" }]} />
+    </div>
+  );
+}
+
+/** Horizontal bars around zero: navy above, red below. */
+export function DivergingBars({ rows, unit = "", height }: { rows: { label: string; value: number; highlight?: boolean }[]; unit?: string; height?: number }) {
+  const max = Math.max(0.1, ...rows.map((r) => Math.abs(r.value)));
+  return (
+    <ResponsiveContainer width="100%" height={height ?? Math.max(140, rows.length * 24 + 30)}>
+      <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={4}>
+        <XAxis type="number" domain={[-max, max]} hide />
+        <YAxis type="category" dataKey="label" width={112} tick={tick} axisLine={false} tickLine={false} />
+        <ReferenceLine x={0} stroke="#9aa0bb" />
+        <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}${unit}`, "Beza"]} cursor={{ fill: "#f3f4fb" }} />
+        <Bar dataKey="value" radius={4} isAnimationActive={false}>
+          {rows.map((r, i) => <Cell key={i} fill={r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
+          <LabelList dataKey="value" content={(p) => {
+            const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
+            const v = Number(value);
+            if (Math.abs(v) < max * 0.18) return null;
+            const end = x + width;               // for negative bars width < 0, so end is the left tip
+            const tx = v >= 0 ? end - 4 : end + 4;
+            return <text x={tx} y={y + height / 2 + 3.5} textAnchor={v >= 0 ? "end" : "start"} fill="#fff" fontSize={10} fontWeight={600}>{`${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`}</text>;
+          }} />
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Simple vertical histogram; bins below a threshold turn red. */
+export function Histogram({ bins }: { bins: { label: string; n: number; alert?: boolean }[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={bins} margin={{ left: -18, right: 4, top: 18, bottom: 0 }} barCategoryGap={4}>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
+        <YAxis tick={tick} axisLine={false} tickLine={false} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} formatter={(v) => [v, "Pelajar"]} cursor={{ fill: "#f3f4fb" }} />
+        <Bar dataKey="n" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          {bins.map((b, i) => <Cell key={i} fill={b.alert ? "#e0242b" : "#3b47b0"} />)}
+          <LabelList dataKey="n" position="top" style={{ fill: INK, fontSize: 10 }} />
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Grouped vertical bars for a few named series (e.g. PNGS Sem I vs II per aliran). */
+export function GroupedBars({ rows, series, domain }: {
+  rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number];
+}) {
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={240}>
+        <BarChart data={rows} margin={{ left: -12, right: 8, top: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
+          <CartesianGrid vertical={false} stroke={GRID} />
+          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} interval={0} />
+          <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
+          {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
+        </BarChart>
+      </ResponsiveContainer>
+      <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />
+    </div>
+  );
+}
+
+/** Line chart over ordered points (semesters / sessions). */
+export function TrendLines({ rows, series, domain, pct }: {
+  rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number]; pct?: boolean;
+}) {
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={200}>
+        <LineChart data={rows} margin={{ left: -12, right: 16, top: 12, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={GRID} />
+          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} />
+          <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => (pct ? `${Math.round(v)}%` : Number(v).toFixed(2))} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : pct ? `${Number(v).toFixed(1)}%` : Number(v).toFixed(2), series.find((s) => s.key === n)?.label ?? n]} />
+          {series.map((s) => (
+            <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={2} dot={{ r: 4, fill: s.color, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+      {series.length > 1 && <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />}
+    </div>
+  );
+}
+
+/** Band split (A*..D) as one 100% bar per row. */
+export function BandSpread({ rows }: { rows: { label: string; counts: Record<string, number> }[] }) {
+  const data = rows.map((r) => {
+    const t = BANDS.reduce((a, b) => a + (r.counts[b] ?? 0), 0) || 1;
+    return { label: r.label, ...Object.fromEntries(BANDS.map((b) => [b, (100 * (r.counts[b] ?? 0)) / t])) };
+  });
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={rows.length * 36 + 20}>
+        <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={8}>
+          <XAxis type="number" domain={[0, 100]} hide />
+          <YAxis type="category" dataKey="label" width={80} tick={tick} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, `Band ${n}`]} cursor={{ fill: "#f3f4fb" }} />
+          {BANDS.map((b, i) => (
+            <Bar key={b} dataKey={b} stackId="b" fill={BAND_COLOR[b]} stroke="#fff" strokeWidth={1}
+              radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={false}>
+              <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 8 ? `${Math.round(Number(v))}%` : "")}
+                style={{ fill: b === "B" ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <Swatches items={[
+        { label: "A* ≥ +0.67", color: BAND_COLOR["A*"] }, { label: "A ≥ +0.33", color: BAND_COLOR.A },
+        { label: "B ≥ 0", color: BAND_COLOR.B }, { label: "C ≥ −0.33", color: BAND_COLOR.C }, { label: "D", color: BAND_COLOR.D },
+      ]} />
+    </div>
+  );
+}
+
+/** Student profile: TOV → PSPM I → PSPM II per subject on the NG scale. */
+export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov: number | null; p1: number | null; p2: number | null }[]; labels: [string, string, string] }) {
+  const pts = labels.map((l, i) => ({ label: l, ...Object.fromEntries(rows.map((r) => [r.subject, [r.tov, r.p1, r.p2][i]])) }));
+  const colors = ["#3b47b0", "#c99000", "#e0242b", "#1b2266", "#6e79cc"];
+  return (
+    <div>
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={pts} margin={{ left: -12, right: 24, top: 12, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={GRID} />
+          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
+          <YAxis domain={[1.5, 4]} ticks={[2, 2.67, 3, 3.33, 3.67, 4]} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => Number(v).toFixed(2)} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n]} />
+          {rows.map((r, i) => (
+            <Line key={r.subject} dataKey={r.subject} stroke={colors[i % colors.length]} strokeWidth={2}
+              dot={{ r: 4, fill: colors[i % colors.length], stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+          ))}
+          <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function PrintButton({ label = "Simpan PDF" }: { label?: string }) {
+  return (
+    <button type="button" onClick={() => window.print()} className="btn no-print">
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
+      </svg>
+      {label}
+    </button>
+  );
+}

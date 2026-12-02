@@ -1,8 +1,12 @@
+import Image from "next/image";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { USER_COOKIE, signUser, pwVersionOf } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
+import { Orbit } from "@/components/ui";
+
+export const metadata = { title: "Log masuk" };
 
 async function login(formData: FormData) {
   "use server";
@@ -11,7 +15,6 @@ async function login(formData: FormData) {
   const rows = await q<{ id: number; password_hash: string | null }>(
     `select id, password_hash from staff where upper(code) = $1 and active`, [code]);
   const u = rows[0];
-  // Initial password is the IC number; accept it typed with or without dashes.
   const ok = u && ((await verifyPassword(pw, u.password_hash)) || (await verifyPassword(pw.replace(/-/g, ""), u.password_hash)));
   if (!ok) redirect("/login?e=1");
   (await cookies()).set(USER_COOKIE, await signUser(u.id, await pwVersionOf(u.password_hash)), {
@@ -23,20 +26,45 @@ async function login(formData: FormData) {
 export default async function Login({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   const { e } = await searchParams;
   return (
-    <div className="mx-auto mt-24 max-w-sm card">
-      <h1 className="text-xl font-semibold text-brand">KMK Academic Analytics</h1>
-      <p className="mt-1 text-sm text-slate-500">Untuk warga kerja KMK sahaja.</p>
-      <form action={login} className="mt-5 space-y-3">
-        <label className="block text-sm">Kod pengguna
-          <input name="code" autoFocus autoComplete="username" className="input mt-1 uppercase" placeholder="cth. AFJ" />
-        </label>
-        <label className="block text-sm">Kata laluan
-          <input name="password" type="password" autoComplete="current-password" className="input mt-1" />
-        </label>
-        <p className="text-xs text-slate-400">Kata laluan pertama ialah nombor kad pengenalan anda.</p>
-        {e && <p className="text-sm text-red-600">Kod pengguna atau kata laluan tidak betul.</p>}
-        <button className="btn w-full">Log masuk</button>
-      </form>
+    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative hidden overflow-hidden bg-navy-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <svg className="pointer-events-none absolute -right-56 -top-40 h-[560px] w-[560px] opacity-25" viewBox="0 0 400 400" aria-hidden>
+          <ellipse cx="200" cy="200" rx="120" ry="190" transform="rotate(25 200 200)" fill="none" stroke="#ffe500" strokeWidth="3" />
+          <ellipse cx="200" cy="200" rx="170" ry="70" transform="rotate(-35 200 200)" fill="none" stroke="#e0242b" strokeWidth="2" />
+        </svg>
+        <div className="flex items-center gap-3">
+          <span className="rounded-full bg-white p-1.5"><Image src="/kmk-logo.png" alt="" width={48} height={48} priority /></span>
+          <span className="text-sm font-semibold text-navy-100">Kolej Matrikulasi Kedah</span>
+        </div>
+        <div className="relative max-w-md">
+          <h1 className="text-4xl font-bold leading-tight">Analisis akademik untuk setiap kelas, subjek dan pelajar.</h1>
+          <p className="mt-4 text-navy-100/80">Keputusan PSPM berbanding TOV dan purata nasional, dalam satu tempat untuk warga kerja KMK.</p>
+        </div>
+        <p className="text-xs text-navy-100/60">Kualiti Menjana Kecemerlangan</p>
+      </section>
+
+      <section className="flex items-center justify-center bg-paper px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
+            <Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={88} height={88} priority className="lg:hidden" />
+            <h2 className="mt-4 text-2xl font-bold text-navy-900 lg:mt-0">Log masuk</h2>
+            <Orbit />
+            <p className="mt-2 text-sm text-muted">Gunakan kod pengguna anda (cth. AFJ).</p>
+          </div>
+          <form action={login} className="space-y-4">
+            <label className="block text-sm font-medium text-navy-900">Kod pengguna
+              <input name="code" autoFocus autoComplete="username" autoCapitalize="characters" className="input mt-1.5 uppercase" placeholder="AFJ" />
+            </label>
+            <label className="block text-sm font-medium text-navy-900">Kata laluan
+              <input name="password" type="password" autoComplete="current-password" className="input mt-1.5" />
+            </label>
+            <p className="text-xs text-muted">Kata laluan pertama ialah nombor kad pengenalan anda.</p>
+            {e && <p className="rounded-xl bg-kred-50 px-3 py-2 text-sm text-kred-700">Kod pengguna atau kata laluan tidak betul.</p>}
+            <button className="btn w-full">Log masuk</button>
+          </form>
+          <p className="mt-10 text-center text-xs text-muted lg:text-left">Untuk warga kerja KMK sahaja.</p>
+        </div>
+      </section>
     </div>
   );
 }

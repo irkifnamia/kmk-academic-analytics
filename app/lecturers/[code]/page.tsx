@@ -3,12 +3,16 @@ import { notFound } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
+const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
+import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
+import { GradeSpread, DivergingBars, BandSpread, PrintButton } from "@/components/charts";
+import { GRADE_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
-const GRADES = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
-const f2 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(2));
-const f1 = (v: unknown) => (v === null || v === undefined ? "—" : Number(v).toFixed(1));
-const sign = (v: unknown) => (v === null || v === undefined ? "—" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}`);
+
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
+  return { title: `Profil ${decodeURIComponent((await params).code).toUpperCase()}` };
+}
 
 export default async function LecturerDetail({
   params, searchParams,
@@ -25,7 +29,6 @@ export default async function LecturerDetail({
     `select st.id, st.code, st.name, st.unit, st.role from staff st where st.code = $1 and ${scope.sql}`, [code, ...scope.params]);
   if (!me) notFound();
 
-  // Summary per term with rank among lecturers of the same main subject
   const summary = await q<{ term: number; n: number; classes: number; ng: string; pct_etr: string; score: string; beza: string; rank: number; of: number; subject: string }>(
     `with ${LECTURER_RESULTS_CTE},
      per as (select staff_id, term, subject, count(*) n, count(distinct class) classes, avg(ng) ng,
@@ -38,15 +41,25 @@ export default async function LecturerDetail({
 
   const classes = await q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
-    score: string; subject_mean: string; beza: string; grades: Record<string, number>;
+    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bands: Record<string, number>;
   }>(
     `with ${LECTURER_RESULTS_CTE}
      select class, subject, aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
             avg(score) score, max(subject_mean) subject_mean, avg(beza) beza,
             (select jsonb_object_agg(grade, c) from (select grade, count(*) c from lr x
-               where x.staff_id = $3 and x.class = lr.class and x.subject = lr.subject group by grade) g) grades
+               where x.staff_id = $3 and x.class = lr.class and x.subject = lr.subject group by grade) g) grades,
+            (select jsonb_object_agg(band, c) from (select band, count(*) c from lr x
+               where x.staff_id = $3 and x.class = lr.class and x.subject = lr.subject and band is not null group by band) b) bands
      from lr where staff_id = $3 group by class, subject, aliran_label order by subject, class`, [session, term, me.id]);
+
+  // Same-unit and college comparison for context
+  const [cmp] = await q<{ unit_beza: string | null; unit_etr: string | null; all_etr: string | null }>(
+    `with ${LECTURER_RESULTS_CTE}
+     select avg(lr.beza) filter (where st.unit = $3) unit_beza,
+            100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where st.unit = $3 and lr.etr_ng is not null) unit_etr,
+            100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) all_etr
+     from lr join staff st on st.id = lr.staff_id`, [session, term, me.unit]);
 
   const belowEtr = await q<{ matric: string; student_name: string; class: string; subject: string; tov_grade: string; etr_grade: string; grade: string }>(
     `with ${LECTURER_RESULTS_CTE}
@@ -54,83 +67,109 @@ export default async function LecturerDetail({
      where staff_id = $3 and etr_ng is not null and ng < etr_ng order by class, ng, student_name`, [session, term, me.id]);
 
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
+  const cur = summary.filter((s) => s.term === term);
+  const curN = cur.reduce((a, s) => a + s.n, 0);
+  const curBeza = curN ? cur.reduce((a, s) => a + Number(s.beza) * s.n, 0) / curN : null;
+  const curEtr = curN ? cur.reduce((a, s) => a + Number(s.pct_etr) * s.n, 0) / curN : null;
+  const bandTotals: Record<string, number> = {};
+  for (const c of classes) for (const [b, n] of Object.entries(c.bands ?? {})) bandTotals[b] = (bandTotals[b] ?? 0) + n;
+  const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
+  const isSelf = user.id === me.id;
 
   return (
-    <div className="space-y-6">
-      {user.role !== "lecturer" && <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm text-brand hover:underline">← Analisis pensyarah</Link>}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold"><span className="font-mono">{me.code}</span> · {me.name}</h1>
-          <p className="mt-1 text-sm text-slate-500">{ROLE_LABEL[me.role]} · Unit {me.unit ?? "—"} · Sesi {session}</p>
+    <>
+      <PrintHeader title="Profil pensyarah" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
+
+      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+        {user.role !== "lecturer" ? <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link> : <span />}
+        <div className="flex items-center gap-2">
+          <Filters>
+            <input type="hidden" name="session" value={session} />
+            <select name="t" defaultValue={String(term)} className="input">
+              <option value="1">{termName(1)}</option>{hasT2 && <option value="2">{termName(2)}</option>}
+            </select>
+          </Filters>
+          <PrintButton />
         </div>
-        <form className="flex gap-2">
-          <input type="hidden" name="session" value={session} />
-          <select name="t" defaultValue={String(term)} className="input w-auto py-1.5">
-            <option value="1">{termName(1)}</option>
-            {hasT2 && <option value="2">{termName(2)}</option>}
-          </select>
-          <button className="btn-ghost">Tukar</button>
-        </form>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {summary.map((s) => (
-          <div key={`${s.term}${s.subject}`} className={`card ${s.term === term ? "ring-2 ring-brand/30" : ""}`}>
-            <p className="text-xs uppercase tracking-wide text-slate-500">{termName(s.term)} · Subjek {s.subject}</p>
-            <div className="mt-2 grid grid-cols-3 gap-3 text-sm">
-              <div><p className="text-2xl font-semibold text-brand">{sign(s.beza)}</p><p className="text-xs text-slate-500">beza vs purata subjek</p></div>
-              <div><p className="text-2xl font-semibold">{s.rank}<span className="text-base text-slate-400"> / {s.of}</span></p><p className="text-xs text-slate-500">kedudukan dalam subjek</p></div>
-              <div><p className="text-2xl font-semibold">{f1(s.pct_etr)}%</p><p className="text-xs text-slate-500">capai ETR</p></div>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">{s.classes} kelas · {s.n} calon · NG {f2(s.ng)} · skor vs TOV {sign(s.score)}</p>
+      <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
+        <p className="text-xs text-navy-100/80 print:text-muted">{isSelf ? "Prestasi saya" : "Profil pensyarah"} · Sesi {session}</p>
+        <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{me.name}</h1>
+        <Orbit />
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, termName(term)].filter(Boolean).map((x) => (
+            <span key={x} className="chip bg-white/10 text-white print:bg-navy-50 print:text-navy-900">{x}</span>
+          ))}
+        </div>
+      </section>
+
+      {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
+            <Stat label="Beza vs purata subjek" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `purata unit ${fmt.sign(cmp.unit_beza)}` : undefined}
+              tone={curBeza !== null && curBeza <= -0.05 ? "neg" : undefined} />
+            <Stat label="Kedudukan" value={cur.map((s) => `${s.rank}/${s.of}`).join(" · ")} sub={`dalam subjek ${cur.map((s) => s.subject).join(", ")}`} />
+            <Stat label="Capai ETR" value={fmt.pct(curEtr)} sub={`unit ${fmt.n0(cmp?.unit_etr)}% · kolej ${fmt.n0(cmp?.all_etr)}%`} />
+            <Stat label="Kelas · calon" value={`${cur.reduce((a, s) => a + s.classes, 0)} · ${curN}`} sub={`NG ${fmt.n2(cur.reduce((a, s) => a + Number(s.ng) * s.n, 0) / curN)}`} />
           </div>
-        ))}
-        {!summary.length && <p className="text-sm text-slate-400">Tiada keputusan bagi kelas pensyarah ini.</p>}
-      </div>
 
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Kelas — {termName(term)}</h2>
-        <table className="tbl mt-3">
-          <thead><tr><th>Kelas</th><th>Subjek</th><th>Program</th><th className="text-right">Calon</th><th>Taburan gred</th>
-            <th className="text-right">NG</th><th className="text-right">% A</th><th className="text-right">Capai ETR</th>
-            <th className="text-right">Skor vs TOV</th><th className="text-right">Purata subjek</th><th className="text-right">Beza</th></tr></thead>
-          <tbody>
-            {classes.map((c) => {
-              const b = Number(c.beza);
-              return (
-                <tr key={c.class + c.subject}>
-                  <td className="font-medium">{c.class}</td><td>{c.subject}</td><td className="text-slate-500">{c.aliran_label}</td>
-                  <td className="text-right">{c.n}</td>
-                  <td className="text-xs text-slate-500">{GRADES.filter((g) => c.grades?.[g]).map((g) => `${g}:${c.grades[g]}`).join(" ")}</td>
-                  <td className="text-right">{f2(c.ng)}</td><td className="text-right">{f1(c.pct_a)}</td>
-                  <td className="text-right">{f1(c.pct_etr)}</td><td className="text-right">{sign(c.score)}</td>
-                  <td className="text-right text-slate-500">{sign(c.subject_mean)}</td>
-                  <td className={`text-right font-medium ${b >= 0.05 ? "text-green-700" : b <= -0.05 ? "text-red-600" : ""}`}>{sign(c.beza)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
+            <Card title="Beza setiap kelas" hint="Nilai tambah kelas berbanding purata subjek yang sama">
+              <DivergingBars rows={classes.map((c) => ({ label: `${c.class} ${SHORT[c.aliran_label]}`, value: Number(c.beza ?? 0) }))} />
+            </Card>
+            <Card title="Taburan gred setiap kelas">
+              <GradeSpread rows={classes.map((c) => ({ label: `${c.class} ${SHORT[c.aliran_label]}`, total: c.n, counts: c.grades ?? {} }))} />
+            </Card>
+          </div>
 
-      <div className="card overflow-x-auto">
-        <h2 className="font-semibold">Pelajar belum capai ETR ({belowEtr.length})</h2>
-        <p className="text-xs text-slate-500">Gred PSPM di bawah ETR (TOV + 1 gred) dalam kelas pensyarah ini.</p>
-        <table className="tbl mt-3">
-          <thead><tr><th>Nama</th><th>Kelas</th><th>Subjek</th><th className="text-center">TOV</th><th className="text-center">ETR</th><th className="text-center">Gred</th></tr></thead>
-          <tbody>
-            {belowEtr.map((s) => (
-              <tr key={s.matric + s.subject}>
-                <td><Link href={`/students/${s.matric}?session=${encodeURIComponent(session)}`} className="text-brand hover:underline">{s.student_name}</Link></td>
-                <td>{s.class}</td><td>{s.subject}</td>
-                <td className="text-center">{s.tov_grade}</td><td className="text-center text-slate-500">{s.etr_grade}</td>
-                <td className="text-center font-medium text-accent">{s.grade}</td>
-              </tr>
-            ))}
-            {!belowEtr.length && <tr><td colSpan={6} className="text-slate-400">Semua pelajar mencapai ETR. 🎉</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.4fr] print:mt-4 print:grid-cols-2 print:gap-4">
+            <Card title="Band pencapaian pelajar">
+              <BandSpread rows={[{ label: "Semua kelas", counts: bandTotals }]} />
+              {summary.length > cur.length && (
+                <div className="mt-4 border-t border-line pt-3 text-sm">
+                  <p className="hint mb-2">Semua semester</p>
+                  {summary.map((s) => (
+                    <p key={`${s.term}${s.subject}`} className="flex justify-between py-0.5">
+                      <span className="text-muted">{termName(s.term)} · {s.subject}</span>
+                      <span className="tabular-nums"><span className={fmt.tone(s.beza)}>{fmt.sign(s.beza)}</span> <span className="text-muted">· {s.rank}/{s.of}</span></span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </Card>
+            <Card title="Kelas">
+              <div className="-mx-5 divide-y divide-line">
+                {classes.map((c) => (
+                  <div key={c.class + c.subject} className="px-5 py-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
+                      <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</p>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor {fmt.sign(c.score)} (subjek {fmt.sign(c.subject_mean)})</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <Card className="mt-6 print:mt-4" title={`Pelajar belum capai ETR (${belowEtr.length})`} hint="Gred PSPM di bawah ETR (TOV + 1 gred). Senarai susulan untuk kelas ini.">
+            {!belowEtr.length ? <p className="text-sm text-muted">Semua pelajar mencapai ETR.</p> : (
+              <div className="-mx-5 divide-y divide-line">
+                {belowEtr.map((s) => (
+                  <Link key={s.matric + s.subject} href={`/students/${s.matric}?session=${encodeURIComponent(session)}`}
+                    className="grid grid-cols-[1fr_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
+                    <span className="min-w-0"><span className="block truncate font-medium text-navy-900">{s.student_name}</span>
+                      <span className="text-xs text-muted">{s.class} · {s.subject} · TOV {s.tov_grade} · sasaran {s.etr_grade}</span></span>
+                    <span className="rounded-md px-2 py-0.5 text-xs font-bold text-white" style={{ background: GRADE_COLOR[s.grade] ?? "#e0242b" }}>{s.grade}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+      <p className="print-only mt-6 text-[10px] text-muted">Dokumen sulit untuk kegunaan warga kerja Kolej Matrikulasi Kedah sahaja.</p>
+    </>
   );
 }

@@ -1,12 +1,14 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 import { currentUser, ROLE_LABEL } from "@/lib/session";
+import Shell from "./Shell";
 
 export const metadata: Metadata = {
-  title: "KMK Academic Analytics",
-  description: "Hub analisis akademik Kolej Matrikulasi Kedah",
+  title: { default: "KMK Analytics", template: "%s · KMK Analytics" },
+  description: "Analisis akademik Kolej Matrikulasi Kedah",
 };
+export const viewport: Viewport = { themeColor: "#1b2266", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let user = null;
@@ -14,42 +16,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ms">
       <body className="min-h-screen">
-        {user && (
-          <header className="border-b border-slate-200 bg-white">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-6 py-3">
-              <Link href="/" className="font-semibold text-brand">KMK Academic Analytics</Link>
-              <nav className="flex gap-4 text-sm text-slate-600">
-                <Link href="/" className="hover:text-brand">Ringkasan</Link>
-                <Link href="/exam" className="hover:text-brand">Peperiksaan</Link>
-                <Link href="/students" className="hover:text-brand">Pelajar</Link>
-                <Link href="/lecturers" className="hover:text-brand">{user.role === "lecturer" ? "Prestasi saya" : "Pensyarah"}</Link>
-                <Link href="/trends" className="hover:text-brand">Trend</Link>
-                {user.role === "admin" && (
-                  <>
-                    <Link href="/admin/data" className="hover:text-brand">Data</Link>
-                    <Link href="/admin/users" className="hover:text-brand">Pengguna</Link>
-                  </>
-                )}
-              </nav>
-              <div className="ml-auto flex items-center gap-3 text-sm">
-                <span className="text-slate-600">
-                  {user.code} · {user.name} · <span className="text-slate-400">{ROLE_LABEL[user.role]}</span>
-                </span>
-                <Link href="/password" className="btn-ghost">Kata laluan</Link>
-                <a href="/logout" className="btn-ghost">Log keluar</a>
-              </div>
-            </div>
-          </header>
-        )}
-        {user?.password_is_initial && (
-          <div className="border-b border-amber-200 bg-amber-50 text-sm text-amber-800">
-            <div className="mx-auto max-w-6xl px-6 py-2">
-              Anda masih menggunakan nombor KP sebagai kata laluan.{" "}
-              <Link href="/password" className="underline">Tukar kata laluan</Link> (pilihan).
-            </div>
-          </div>
-        )}
-        <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial }}>
+          {children}
+        </Shell>
       </body>
     </html>
   );
