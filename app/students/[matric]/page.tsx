@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { studentScope } from "@/lib/students";
-import { Card, PrintHeader, Stat, fmt, Orbit } from "@/components/ui";
+import { Card, PrintHeader, Stat, fmt } from "@/components/ui";
 import { SubjectJourney, PrintButton } from "@/components/charts";
 import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
@@ -98,19 +98,15 @@ export default async function StudentProfile({
 
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         <Link href={`/students?session=${encodeURIComponent(session)}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pelajar</Link>
-        <PrintButton />
+        <PrintButton ghost label="Download profil" className="min-h-9 py-1.5" />
       </div>
 
-      <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
-        <p className="text-xs text-navy-100/80 print:text-muted">Profil pelajar · Sesi {session}</p>
-        <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{s.name}</h1>
-        <Orbit straight />
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+      <section className="rounded-2xl bg-navy-900 px-4 py-3.5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
+        <h1 className="text-lg font-bold leading-snug sm:text-3xl print:text-2xl print:text-navy-900">{s.name}</h1>
+        <p className="mt-1 text-xs text-navy-100/80 sm:mt-2 sm:text-sm print:text-muted">
           {[s.matric, s.gender === "L" ? "Lelaki" : s.gender === "P" ? "Perempuan" : null, `${s.aliran} ${s.jurusan}`, s.label,
-            `Kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""}`].filter(Boolean).map((x) => (
-            <span key={x} className="chip bg-white/10 text-white print:bg-navy-50 print:text-navy-900">{x}</span>
-          ))}
-        </div>
+            `Kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""}`, `Sesi ${session}`].filter(Boolean).join(" · ")}
+        </p>
       </section>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">

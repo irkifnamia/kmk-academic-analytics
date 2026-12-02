@@ -6,7 +6,7 @@ import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Orbit, Empty, fmt } from "@/components/ui";
+import { Card, PrintHeader, Stat, Empty, fmt } from "@/components/ui";
 import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 import { StudentResults, etrOk, type StudentRow } from "./StudentResults";
@@ -107,7 +107,6 @@ export default async function LecturerDetail({
   const curBeza = curN ? cur.reduce((a, s) => a + Number(s.beza) * s.n, 0) / curN : null;
   const curEtr = curN ? cur.reduce((a, s) => a + Number(s.pct_etr) * s.n, 0) / curN : null;
   const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
-  const isSelf = user.id === me.id;
 
   return (
     <>
@@ -124,29 +123,25 @@ export default async function LecturerDetail({
             )))}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost px-2 text-center leading-tight sm:px-3">
+            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:px-3 sm:text-sm">
               <DownloadIcon />Download slip pencapaian</Link>
-            <PrintButton label="Download profil" className="px-2 leading-tight sm:px-4" />
+            <PrintButton ghost label="Download profil" className="min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:px-3 sm:text-sm" />
           </div>
         </div>
       </div>
 
-      <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
-        <p className="text-xs text-navy-100/80 print:text-muted">{isSelf ? "Prestasi" : "Profil pensyarah"} · Sesi {session}</p>
-        <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{me.name}</h1>
-        <Orbit straight />
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, termName(term)].filter(Boolean).map((x) => (
-            <span key={x} className="chip bg-white/10 text-white print:bg-navy-50 print:text-navy-900">{x}</span>
-          ))}
-        </div>
+      <section className="rounded-2xl bg-navy-900 px-4 py-3.5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
+        <h1 className="text-lg font-bold leading-snug sm:text-3xl print:text-2xl print:text-navy-900">{me.name}</h1>
+        <p className="mt-1 text-xs text-navy-100/80 sm:mt-2 sm:text-sm print:text-muted">
+          {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, `Sesi ${session}`].filter(Boolean).join(" · ")}
+        </p>
       </section>
 
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
             <Stat label="Beza vs min subjek" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `min unit ${fmt.sign(cmp.unit_beza)}` : undefined}
-              tone={curBeza !== null && curBeza <= -0.05 ? "neg" : undefined} />
+              tone={fmt.dir(curBeza) === "neg" ? "neg" : undefined} />
             <Stat label="Kedudukan" value={cur.map((s) => `${s.rank}/${s.of}`).join(" · ")} sub={`dalam subjek ${cur.map((s) => s.subject).join(", ")}`} />
             <Stat label="Capai ETR" value={fmt.pct(curEtr)} sub={`unit ${fmt.n0(cmp?.unit_etr)}% · kolej ${fmt.n0(cmp?.all_etr)}%`} />
             <Stat label="Kelas · calon" value={`${cur.reduce((a, s) => a + s.classes, 0)} · ${curN}`} sub={`NG ${fmt.n2(cur.reduce((a, s) => a + Number(s.ng) * s.n, 0) / curN)}`} />

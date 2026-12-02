@@ -8,6 +8,8 @@ import { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR } from "./palette";
 export { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR };
 const INK = "#5d6482", GRID = "#e2e5ef";
 /** Recharts wraps axis labels at spaces; no-break spaces keep "K1T1 · SES 3|4" on one line. */
+/** Within ±0.05 of zero (after rounding): drawn grey, "about the same as the mean". */
+const near = (v: number) => Math.abs(Math.round(v * 100) / 100) <= 0.05;
 const nb = (t: string) => t.replace(/ /g, "\u00a0");
 const LIGHT_GRADES = new Set(["B", "B-"]);
 const tick = { fill: INK, fontSize: 11 };
@@ -84,14 +86,14 @@ export function DivergingBars({ rows, unit = "", height }: { rows: { label: stri
         <ReferenceLine x={0} stroke="#9aa0bb" />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}${unit}`, "Beza"]} cursor={{ fill: "#f3f4fb" }} />
         <Bar dataKey="value" radius={4} isAnimationActive={false} minPointSize={2}>
-          {rows.map((r, i) => <Cell key={i} fill={r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
+          {rows.map((r, i) => <Cell key={i} fill={near(r.value) ? "#b9bed3" : r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
           <LabelList dataKey="value" content={(p) => {
             const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
             const v = Number(value);
             const neg = v < 0;
             const tip = neg ? Math.min(x, x + width) : Math.max(x, x + width);
             return <text x={neg ? tip - 5 : tip + 5} y={y + height / 2 + 4} textAnchor={neg ? "end" : "start"}
-              fill={Math.abs(v) < 0.005 ? INK : neg ? "#b51c22" : "#1b2266"} fontSize={11} fontWeight={700}>
+              fill={near(v) ? INK : neg ? "#b51c22" : "#1b2266"} fontSize={11} fontWeight={700}>
               {`${neg ? "−" : "+"}${Math.abs(v).toFixed(2)}`}</text>;
           }} />
         </Bar>
@@ -218,9 +220,9 @@ export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov:
   );
 }
 
-export function PrintButton({ label = "Simpan PDF", className = "" }: { label?: string; className?: string }) {
+export function PrintButton({ label = "Simpan PDF", className = "", ghost = false }: { label?: string; className?: string; ghost?: boolean }) {
   return (
-    <button type="button" onClick={() => window.print()} className={`btn no-print ${className}`}>
+    <button type="button" onClick={() => window.print()} className={`${ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
       </svg>

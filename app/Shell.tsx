@@ -87,9 +87,9 @@ export default function Shell({ user, children }: { user: U | null; children: Re
 
       {user.viewedBy && (
         <div className="no-print bg-kgold text-navy-950">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm sm:px-8">
-            <p className="min-w-0"><span className="font-semibold">Paparan sebagai {user.name}</span> <span className="text-navy-900/70">· {user.code} · {user.roleLabel}</span></p>
-            <form method="post" action="/viewas/stop"><button className="rounded-full bg-navy-900 px-3 py-1 text-xs font-semibold text-white">Kembali ke admin ({user.viewedBy})</button></form>
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 text-xs sm:px-8 sm:text-sm">
+            <p className="min-w-0 truncate"><span className="font-semibold">Paparan: {user.name}</span> <span className="text-navy-900/70">({user.code} · {user.roleLabel})</span></p>
+            <form method="post" action="/viewas/stop" className="shrink-0"><button className="rounded-full bg-navy-900 px-3 py-1 text-xs font-semibold text-white">Kembali<span className="hidden sm:inline"> ke admin ({user.viewedBy})</span></button></form>
           </div>
         </div>
       )}

@@ -53,7 +53,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
 
   const bandTotals: Record<string, number> = {};
   for (const r of rows) for (const [b, n] of Object.entries(r.bands ?? {})) bandTotals[b] = (bandTotals[b] ?? 0) + n;
-  const up = rows.filter((r) => Number(r.beza) >= 0.05).length, down = rows.filter((r) => Number(r.beza) <= -0.05).length;
+  const up = rows.filter((r) => fmt.dir(r.beza) === "pos").length, down = rows.filter((r) => fmt.dir(r.beza) === "neg").length;
 
   return (
     <>
@@ -77,8 +77,8 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
-            <Stat label="Atas min" value={up} sub="beza ≥ +0.05" />
-            <Stat label="Bawah min" value={down} sub="beza ≤ −0.05" tone={down ? "neg" : undefined} />
+            <Stat label="Atas min" value={up} sub="beza melebihi +0.05" />
+            <Stat label="Bawah min" value={down} sub="beza kurang daripada −0.05" tone={down ? "neg" : undefined} />
             <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
           </div>
 

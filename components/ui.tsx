@@ -81,6 +81,19 @@ export const fmt = {
   n0: (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Math.round(Number(v)).toString()),
   n1: (v: unknown) => (v === null || v === undefined || v === "" ? "—" : Number(v).toFixed(1)),
   pct: (v: unknown) => (v === null || v === undefined || v === "" ? "—" : `${Number(v).toFixed(1)}%`),
-  sign: (v: unknown) => (v === null || v === undefined || v === "" ? "—" : `${Number(v) >= 0 ? "+" : "−"}${Math.abs(Number(v)).toFixed(2)}`),
-  tone: (v: unknown, eps = 0.05) => (v === null || v === undefined ? "" : Number(v) >= eps ? "pos font-semibold" : Number(v) <= -eps ? "neg font-semibold" : ""),
+  sign: (v: unknown) => {
+    if (v === null || v === undefined || v === "") return "—";
+    const r = Math.round(Number(v) * 100) / 100; // no "−0.00": a value that rounds to zero is ±0.00
+    return r === 0 ? "±0.00" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(2)}`;
+  },
+  /** Direction of a difference; within ±0.05 (after rounding to 2 dp) counts as "flat" = about the same as the mean. */
+  dir: (v: unknown, eps = 0.05): "pos" | "neg" | "flat" | null => {
+    if (v === null || v === undefined || v === "") return null;
+    const r = Math.round(Number(v) * 100) / 100;
+    return r > eps ? "pos" : r < -eps ? "neg" : "flat";
+  },
+  tone: (v: unknown, eps = 0.05) => {
+    const d = fmt.dir(v, eps);
+    return d === "pos" ? "pos font-semibold" : d === "neg" ? "neg font-semibold" : "";
+  },
 };
