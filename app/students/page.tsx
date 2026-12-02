@@ -128,7 +128,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </select>
         </Filters>
       </PageHeader>
-      {user.role === "lecturer" && <ScopeNote className="mb-4">Statistik dan carta di halaman ini merangkumi semua pelajar kolej (tanpa nama). Nama pelajar, carian dan senarai hanya untuk kelas yang anda ajar.</ScopeNote>}
+      {user.role === "lecturer" && <ScopeNote className="mb-4">Statistik merangkumi seluruh kolej. Nama pelajar hanya untuk kelas yang anda ajar.</ScopeNote>}
 
       <form className="mb-6 flex gap-2">
         {Object.entries(keep).map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
@@ -159,7 +159,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       </div>
 
       <Card className="mt-6" title={search ? `Hasil carian "${search}"` : `Pelajar perlu perhatian (${attention.length}${attention.length === 200 ? "+" : ""})`}
-        hint={search ? undefined : `PNGS di bawah ${risk.toFixed(2)}, atau PNGS menurun 0.30 atau lebih dari Sem I ke Sem II.${user.role === "lecturer" ? " Hanya pelajar dalam kelas anda." : ""}`}
+        hint={search ? undefined : `PNGS di bawah ${risk.toFixed(2)}, atau PNGS menurun 0.30 atau lebih dari Sem I ke Sem II.`}
         action={!search ? (
           <form className="no-print flex items-center gap-2">
             {Object.entries({ ...keep, r: "" }).filter(([k2]) => k2 !== "r").map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
@@ -168,7 +168,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </form>
         ) : undefined}>
         {!attention.length ? <Empty>{user.role === "lecturer"
-          ? (search ? `Tiada padanan "${search}" dalam kelas anda. Carian pensyarah hanya merangkumi pelajar dalam kelas yang diajar.` : "Tiada pelajar dalam kelas anda yang perlu perhatian.")
+          ? (search ? `Tiada padanan "${search}" dalam kelas anda.` : "Tiada pelajar dalam kelas anda yang perlu perhatian.")
           : "Tiada pelajar dalam senarai ini."}</Empty> : (
           <>
             <div className="hidden overflow-x-auto md:block">

@@ -4,9 +4,8 @@ import type { Role } from "./session";
 export const STAFF_SCOPE_TEXT: Record<Role, string> = {
   admin: "Admin boleh melihat semua pensyarah.",
   management: "Pengurusan boleh melihat semua pensyarah.",
-  ketua_jabatan: "Ketua Jabatan hanya boleh melihat profil pensyarah dalam unit di bawah jabatannya.",
-  ketua_unit: "Ketua Unit hanya boleh melihat profil pensyarah dalam unitnya.",
-  lecturer: "Pensyarah hanya boleh melihat profil sendiri. Pensyarah lain dipaparkan tanpa nama dalam analisis.",
+  ketua_jabatan: "Ketua Jabatan hanya boleh melihat pensyarah dalam jabatannya.",
+  ketua_unit: "Ketua Unit hanya boleh melihat pensyarah dalam unitnya.",
+  lecturer: "Pensyarah hanya boleh melihat profil sendiri.",
 };
-export const STUDENT_SCOPE_TEXT =
-  "Pensyarah hanya boleh melihat nama dan keputusan pelajar dalam kelas yang diajar pada sesi ini. Statistik keseluruhan kolej (tanpa nama) tetap boleh dilihat di Ringkasan, Peperiksaan dan Pelajar.";
+export const STUDENT_SCOPE_TEXT = "Pensyarah hanya boleh melihat pelajar dalam kelas yang diajar.";

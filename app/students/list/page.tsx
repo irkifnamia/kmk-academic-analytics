@@ -5,7 +5,6 @@ import { studentScope, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";
 import { listHref, type ListFilter } from "@/lib/links";
 import { Card, PrintHeader, Empty, ScopeNote, fmt } from "@/components/ui";
-import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { PrintButton } from "@/components/charts";
 import { GRADES, BANDS } from "@/components/palette";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
@@ -177,22 +176,24 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      {user.role === "lecturer" && (
+      {isLect && (statsHidden || n < nAll || staffDropped) && (
         <ScopeNote className="mb-4">
           {statsHidden
-            ? <>Kumpulan ini terlalu kecil ({nAll} pelajar, kurang daripada {MIN_GROUP}) untuk dipaparkan statistiknya tanpa mendedahkan keputusan individu. Nama dan keputusan hanya dipaparkan untuk pelajar dalam kelas yang anda ajar.</>
+            ? <>Kumpulan terlalu kecil (bawah {MIN_GROUP} pelajar), jadi statistik tidak dipaparkan.</>
             : !teachesClass
-            ? <>Statistik di bawah merangkumi semua {nAll} pelajar. Anda tidak mengajar kelas <b>{f.class}</b> pada {termName}, jadi nama dan keputusan individu pelajar tidak dipaparkan.</>
+            ? <>Anda tidak mengajar kelas <b>{f.class}</b>, jadi nama pelajar tidak dipaparkan.</>
+            : n === 0
+            ? <>Tiada pelajar anda dalam kumpulan ini, jadi nama pelajar tidak dipaparkan.</>
             : n < nAll
-            ? <>Statistik merangkumi semua {nAll} pelajar. Senarai nama hanya menunjukkan {n} pelajar dalam kelas yang anda ajar.</>
-            : <>Senarai ini hanya mengandungi pelajar dalam kelas yang anda ajar.</>}
-          {staffDropped && <> Penapis pensyarah {staffDropped} tidak digunakan kerana anda hanya boleh melihat data anda sendiri.</>}
+            ? <>Nama dipaparkan untuk {n} pelajar anda sahaja.</>
+            : null}
+          {staffDropped && <> Penapis pensyarah {staffDropped} tidak digunakan.</>}
         </ScopeNote>
       )}
-      {user.role !== "lecturer" && staffDropped && <ScopeNote className="mb-4">Penapis pensyarah {staffDropped} tidak digunakan kerana pensyarah itu di luar skop anda. {STAFF_SCOPE_TEXT[user.role]}</ScopeNote>}
+      {!isLect && staffDropped && <ScopeNote className="mb-4">Penapis pensyarah {staffDropped} tidak digunakan kerana di luar skop anda.</ScopeNote>}
 
       {!statsHidden && <div className="mb-4 grid grid-cols-3 gap-3">
-        <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{nAll}</p>{isLect && n > 0 && n < nAll && <p className="stat-sub">{n} pelajar anda</p>}</div>
+        <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{nAll}</p></div>
         {f.sub ? (
           <>
             <div className="stat"><p className="stat-label">Min NG {f.sub}</p><p className="stat-value">{fmt.n2(meanNg)}</p></div>
@@ -206,9 +207,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         )}
       </div>}
 
-      {!n ? <Empty>{user.role === "lecturer"
-        ? (nAll ? "Senarai nama tidak dipaparkan kerana tiada pelajar ini dalam kelas yang anda ajar." : "Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.")
-        : "Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis."}</Empty> : f.sub ? (
+      {!n ? (nAll && isLect ? null : <Empty>Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.</Empty>) : f.sub ? (
         <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status ETR berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
         </Card>

@@ -55,7 +55,7 @@ export default async function StudentProfile({
     if (!exists) notFound();
     return (
       <Restricted title="Profil pelajar tidak dapat dipaparkan" back={{ href: "/students", label: "Kembali ke Pelajar" }}>
-        Pelajar ini tidak berada dalam mana-mana kelas yang anda ajar pada sesi {session}. {STUDENT_SCOPE_TEXT}
+        {STUDENT_SCOPE_TEXT}
       </Restricted>
     );
   }
