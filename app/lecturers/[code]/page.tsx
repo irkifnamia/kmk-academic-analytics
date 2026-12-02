@@ -7,7 +7,8 @@ import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Empty, fmt, Go } from "@/components/ui";
+import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted } from "@/components/ui";
+import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
@@ -40,7 +41,15 @@ export default async function LecturerDetail({
   const scope = staffScope(user, "st", 2);
   const [me] = await q<{ id: number; code: string; name: string; unit: string | null; role: Role }>(
     `select st.id, st.code, st.name, st.unit, st.role from staff st where st.code = $1 and ${scope.sql}`, [code, ...scope.params]);
-  if (!me) notFound();
+  if (!me) {
+    const [exists] = await q<{ name: string }>(`select name from staff where code = $1 and active`, [code]);
+    if (!exists) notFound();
+    return (
+      <Restricted title="Profil pensyarah tidak dapat dipaparkan" back={{ href: user.role === "lecturer" ? `/lecturers/${user.code}` : "/lecturers", label: user.role === "lecturer" ? "Lihat profil saya" : "Kembali ke Pensyarah" }}>
+        {STAFF_SCOPE_TEXT[user.role]}
+      </Restricted>
+    );
+  }
 
   const summaryP = q<{ term: number; n: number; classes: number; ng: string; pct_etr: string; score: string; beza: string; rank: number; of: number; subject: string }>(
     `with ${LECTURER_RESULTS_CTE},

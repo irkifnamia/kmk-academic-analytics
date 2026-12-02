@@ -77,6 +77,34 @@ export function PrintHeader({ title, sub }: { title: string; sub: string }) {
   );
 }
 
+/** Short note explaining that what the user sees is limited by their role (why a list is short or empty). */
+export function ScopeNote({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`no-print flex gap-2.5 rounded-xl border border-navy-100 bg-navy-50/60 px-3.5 py-2.5 text-xs leading-relaxed text-navy-900 sm:text-sm ${className}`}>
+      <svg viewBox="0 0 24 24" className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" strokeLinecap="round" />
+      </svg>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+/** Full-page explanation when a profile exists but is outside the user's view. */
+export function Restricted({ title, children, back }: { title: string; children: React.ReactNode; back: { href: string; label: string } }) {
+  return (
+    <div className="mx-auto max-w-lg rounded-2xl border border-line bg-white p-6 text-center sm:p-8">
+      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-navy-50 text-navy-700">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        </svg>
+      </div>
+      <h1 className="mt-4 text-lg font-bold text-navy-900">{title}</h1>
+      <div className="mt-2 text-sm leading-relaxed text-muted">{children}</div>
+      <a href={back.href} className="btn-ghost mt-5">{back.label}</a>
+    </div>
+  );
+}
+
 export function Empty({ children }: { children: React.ReactNode }) {
   return <div className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-sm text-muted">{children}</div>;
 }

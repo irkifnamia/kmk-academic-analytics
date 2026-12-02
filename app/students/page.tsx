@@ -4,7 +4,7 @@ import { q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
 import { studentScope, PNGS_BINS } from "@/lib/students";
-import { PageHeader, Stat, Card, Empty, Filters, fmt, Go } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, fmt, Go, ScopeNote } from "@/components/ui";
 import { Histogram, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 
@@ -128,6 +128,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </select>
         </Filters>
       </PageHeader>
+      {user.role === "lecturer" && <ScopeNote className="mb-4">Statistik dan carta di halaman ini merangkumi semua pelajar kolej (tanpa nama). Nama pelajar, carian dan senarai hanya untuk kelas yang anda ajar.</ScopeNote>}
 
       <form className="mb-6 flex gap-2">
         {Object.entries(keep).map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
@@ -166,7 +167,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             <input id="r" name="r" defaultValue={risk.toFixed(2)} inputMode="decimal" className="input w-20 py-1" />
           </form>
         ) : undefined}>
-        {!attention.length ? <Empty>Tiada pelajar dalam senarai ini.</Empty> : (
+        {!attention.length ? <Empty>{user.role === "lecturer"
+          ? (search ? `Tiada padanan "${search}" dalam kelas anda. Carian pensyarah hanya merangkumi pelajar dalam kelas yang diajar.` : "Tiada pelajar dalam kelas anda yang perlu perhatian.")
+          : "Tiada pelajar dalam senarai ini."}</Empty> : (
           <>
             <div className="hidden overflow-x-auto md:block">
               <table className="tbl">

@@ -4,7 +4,8 @@ import { q } from "@/lib/db";
 import { requireUser, staffScope, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { PrintButton } from "@/components/charts";
-import { Empty } from "@/components/ui";
+import { Empty, Restricted } from "@/components/ui";
+import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { OfficialSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,15 @@ export default async function LecturerSlip({
   const scope = staffScope(user, "st", 2);
   const [me] = await q<{ id: number; code: string; name: string }>(
     `select st.id, st.code, st.name from staff st where st.code = $1 and ${scope.sql}`, [code, ...scope.params]);
-  if (!me) notFound();
+  if (!me) {
+    const [exists] = await q<{ name: string }>(`select name from staff where code = $1 and active`, [code]);
+    if (!exists) notFound();
+    return (
+      <Restricted title="Profil pensyarah tidak dapat dipaparkan" back={{ href: user.role === "lecturer" ? `/lecturers/${user.code}` : "/lecturers", label: user.role === "lecturer" ? "Lihat profil saya" : "Kembali ke Pensyarah" }}>
+        {STAFF_SCOPE_TEXT[user.role]}
+      </Restricted>
+    );
+  }
 
   const [rows, bands, scale] = await Promise.all([
     q<SlipRow>(`select subject, paper, unit, class, aliran_label, tov_grade, etr_grade, grade, tov_ng, etr_ng, ng

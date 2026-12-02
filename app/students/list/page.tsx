@@ -4,7 +4,8 @@ import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { studentScope, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";
 import { listHref, type ListFilter } from "@/lib/links";
-import { Card, PrintHeader, Empty, fmt } from "@/components/ui";
+import { Card, PrintHeader, Empty, ScopeNote, fmt } from "@/components/ui";
+import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { PrintButton } from "@/components/charts";
 import { GRADES, BANDS } from "@/components/palette";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
@@ -47,12 +48,15 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     staff: "",
   };
   // A lecturer filter only applies to lecturers this user may see by name
-  let staffName = "";
+  let staffName = "", staffDropped = "";
   if (sp.staff) {
     const sc = staffScope(user, "st", 2);
     const [st] = await q<{ code: string; name: string }>(`select st.code, st.name from staff st where st.code = $1 and ${sc.sql}`, [sp.staff.toUpperCase(), ...sc.params]);
-    if (st) { f.staff = st.code; staffName = st.name; }
+    if (st) { f.staff = st.code; staffName = st.name; } else staffDropped = sp.staff.toUpperCase();
   }
+  // For a lecturer filtering by a class they do not teach this semester, say so plainly
+  const teachesClass = user.role !== "lecturer" || !f.class ? true : (await q(
+    `select 1 from teaching where session = $1 and term = $2 and class = $3 and staff_id = $4 limit 1`, [session, t, f.class, user.id])).length > 0;
 
   // Shared WHERE over enrolment e / aliran a for the selected semester, plus this user's student scope
   const P: unknown[] = [session, t];
@@ -163,6 +167,16 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         </div>
       )}
 
+      {user.role === "lecturer" && (
+        <ScopeNote className="mb-4">
+          {!teachesClass
+            ? <>Anda tidak mengajar kelas <b>{f.class}</b> pada {termName}, jadi nama pelajar tidak dipaparkan. Statistik kelas ini (tanpa nama) boleh dilihat di Pelajar dan Peperiksaan.</>
+            : <>Senarai ini hanya mengandungi pelajar dalam kelas yang anda ajar.</>}
+          {staffDropped && <> Penapis pensyarah {staffDropped} tidak digunakan kerana anda hanya boleh melihat data anda sendiri.</>}
+        </ScopeNote>
+      )}
+      {user.role !== "lecturer" && staffDropped && <ScopeNote className="mb-4">Penapis pensyarah {staffDropped} tidak digunakan kerana pensyarah itu di luar skop anda. {STAFF_SCOPE_TEXT[user.role]}</ScopeNote>}
+
       <div className="mb-4 grid grid-cols-3 gap-3">
         <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{n}</p></div>
         {f.sub ? (
@@ -178,7 +192,9 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      {!n ? <Empty>Tiada pelajar untuk pilihan ini.</Empty> : f.sub ? (
+      {!n ? <Empty>{user.role === "lecturer"
+        ? (!teachesClass ? `Tiada pelajar anda dalam kelas ${f.class} pada ${termName}. Cuba semester lain, atau buang penapis kelas.` : "Tiada pelajar anda untuk pilihan ini. Cuba semester lain, atau buang satu penapis.")
+        : "Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis."}</Empty> : f.sub ? (
         <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status ETR berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
         </Card>

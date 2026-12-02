@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { studentScope } from "@/lib/students";
-import { Card, PrintHeader, Stat, fmt } from "@/components/ui";
+import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
+import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";
 import { SubjectJourney, PrintButton } from "@/components/charts";
 import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
@@ -46,7 +47,18 @@ export default async function StudentProfile({
      from student s join enrolment e on e.matric = s.matric and e.session = $1 and e.term = 1
      join aliran a on a.code = e.aliran
      where s.matric = $2 and ${scope.sql}`, [session, decodeURIComponent(matric), ...scope.params]);
-  if (!s) notFound();
+  if (!s) {
+    // Exists but outside a lecturer's classes: explain instead of a bare "not found"
+    const [exists] = user.role === "lecturer"
+      ? await q<{ name: string }>(`select s.name from student s join enrolment e on e.matric = s.matric and e.session = $1 where s.matric = $2 limit 1`, [session, decodeURIComponent(matric)])
+      : [];
+    if (!exists) notFound();
+    return (
+      <Restricted title="Profil pelajar tidak dapat dipaparkan" back={{ href: "/students", label: "Kembali ke Pelajar" }}>
+        Pelajar ini tidak berada dalam mana-mana kelas yang anda ajar pada sesi {session}. {STUDENT_SCOPE_TEXT}
+      </Restricted>
+    );
+  }
   const ses34 = s.label === "SES-3|4";
   const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
 
