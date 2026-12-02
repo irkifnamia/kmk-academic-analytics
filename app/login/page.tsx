@@ -34,7 +34,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </svg>
         <div className="flex items-center gap-3">
           <span className="rounded-full bg-white p-1.5"><Image src="/kmk-logo.png" alt="" width={48} height={48} priority /></span>
-          <span className="text-sm font-semibold text-navy-100">Kolej Matrikulasi Kedah</span>
+          <span className="leading-tight">
+            <span className="block text-base font-bold text-white">KMK Academic Analytics</span>
+            <span className="block text-sm text-navy-100/80">Kolej Matrikulasi Kedah</span>
+          </span>
         </div>
         <div className="relative max-w-md">
           <h1 className="text-4xl font-bold leading-tight">Analisis akademik untuk setiap kelas, subjek dan pelajar.</h1>
@@ -47,6 +50,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
             <Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={88} height={88} priority className="lg:hidden" />
+            <p className="mt-3 text-sm font-bold text-navy-700 lg:hidden">KMK Academic Analytics</p>
             <h2 className="mt-4 text-2xl font-bold text-navy-900 lg:mt-0">Log masuk</h2>
             <Orbit />
             <p className="mt-2 text-sm text-muted">Gunakan kod pengguna anda (cth. AFJ).</p>

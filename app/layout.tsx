@@ -5,7 +5,7 @@ import { currentUser, ROLE_LABEL } from "@/lib/session";
 import Shell from "./Shell";
 
 export const metadata: Metadata = {
-  title: { default: "KMK Analytics", template: "%s · KMK Analytics" },
+  title: { default: "KMK Academic Analytics", template: "%s · KMK Academic Analytics" },
   description: "Analisis akademik Kolej Matrikulasi Kedah",
 };
 export const viewport: Viewport = { themeColor: "#1b2266", width: "device-width", initialScale: 1 };

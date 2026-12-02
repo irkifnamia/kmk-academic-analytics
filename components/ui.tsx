@@ -68,7 +68,7 @@ export function PrintHeader({ title, sub }: { title: string; sub: string }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={56} height={56} loading="eager" decoding="sync" style={{ width: 56, height: 56 }} />
         <div>
-          <p className="text-xs font-semibold text-navy-700">KOLEJ MATRIKULASI KEDAH · Analisis Akademik</p>
+          <p className="text-xs font-semibold text-navy-700">KOLEJ MATRIKULASI KEDAH · KMK Academic Analytics</p>
           <p className="text-xl font-bold text-navy-900">{title}</p>
           <p className="text-xs text-muted">{sub}</p>
         </div>

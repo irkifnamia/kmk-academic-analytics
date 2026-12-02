@@ -55,7 +55,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
         <Link href="/" className="flex items-center gap-3 px-2">
           <span className="rounded-full bg-white p-1"><Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={40} height={40} priority /></span>
           <span className="leading-tight">
-            <span className="block text-sm font-bold text-white">KMK Analytics</span>
+            <span className="block text-sm font-bold text-white">KMK Academic Analytics</span>
             <span className="block text-xs text-navy-100/70">Kolej Matrikulasi Kedah</span>
           </span>
         </Link>
@@ -80,7 +80,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden">
         <Image src="/kmk-logo.png" alt="Logo KMK" width={32} height={32} priority />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-sm font-bold text-navy-900">KMK Analytics</p>
+          <p className="text-sm font-bold text-navy-900">KMK Academic Analytics</p>
           <p className="truncate text-xs text-muted">{user.code} · {user.roleLabel}</p>
         </div>
       </header>
