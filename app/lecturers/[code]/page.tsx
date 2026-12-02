@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
+import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
@@ -21,7 +22,7 @@ export default async function LecturerDetail({
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const hasT2 = (await q<{ n: number }>(`select count(*)::int n from result where session = $1 and exam = 'PSPM2'`, [session]))[0].n > 0;
+  const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 
   const scope = staffScope(user, "st", 2);
@@ -29,7 +30,7 @@ export default async function LecturerDetail({
     `select st.id, st.code, st.name, st.unit, st.role from staff st where st.code = $1 and ${scope.sql}`, [code, ...scope.params]);
   if (!me) notFound();
 
-  const summary = await q<{ term: number; n: number; classes: number; ng: string; pct_etr: string; score: string; beza: string; rank: number; of: number; subject: string }>(
+  const summaryP = q<{ term: number; n: number; classes: number; ng: string; pct_etr: string; score: string; beza: string; rank: number; of: number; subject: string }>(
     `with ${LECTURER_RESULTS_CTE},
      per as (select staff_id, term, subject, count(*) n, count(distinct class) classes, avg(ng) ng,
                     100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr, avg(score) score, avg(beza) beza
@@ -39,7 +40,7 @@ export default async function LecturerDetail({
      select term, subject, n::int, classes::int, ng, pct_etr, score, beza, rank::int, "of"::int
      from ranked where staff_id = $3 order by term, subject`, [session, 0, me.id]);
 
-  const classes = await q<{
+  const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
     score: string; subject_mean: string; beza: string; grades: Record<string, number>; bands: Record<string, number>;
   }>(
@@ -54,18 +55,19 @@ export default async function LecturerDetail({
      from lr where staff_id = $3 group by class, subject, aliran_label order by subject, class`, [session, term, me.id]);
 
   // Same-unit and college comparison for context
-  const [cmp] = await q<{ unit_beza: string | null; unit_etr: string | null; all_etr: string | null }>(
+  const cmpP = q<{ unit_beza: string | null; unit_etr: string | null; all_etr: string | null }>(
     `with ${LECTURER_RESULTS_CTE}
      select avg(lr.beza) filter (where st.unit = $3) unit_beza,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where st.unit = $3 and lr.etr_ng is not null) unit_etr,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) all_etr
      from lr join staff st on st.id = lr.staff_id`, [session, term, me.unit]);
 
-  const belowEtr = await q<{ matric: string; student_name: string; class: string; subject: string; tov_grade: string; etr_grade: string; grade: string }>(
+  const belowEtrP = q<{ matric: string; student_name: string; class: string; subject: string; tov_grade: string; etr_grade: string; grade: string }>(
     `with ${LECTURER_RESULTS_CTE}
      select matric, student_name, class, subject, tov_grade, etr_grade, grade from lr
      where staff_id = $3 and etr_ng is not null and ng < etr_ng order by class, ng, student_name`, [session, term, me.id]);
 
+  const [summary, classes, [cmp], belowEtr] = await Promise.all([summaryP, classesP, cmpP, belowEtrP]);
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
   const cur = summary.filter((s) => s.term === term);
   const curN = cur.reduce((a, s) => a + s.n, 0);

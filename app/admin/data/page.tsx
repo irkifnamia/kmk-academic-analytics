@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { q } from "@/lib/db";
 import { DATASETS } from "@/lib/importers/datasets";
 import DatasetCard from "./DatasetCard";
+import { REFRESH_SQL } from "@/lib/lecturers";
 
 import { Orbit } from "@/components/ui";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ async function copyTeaching(formData: FormData) {
     `with ins as (insert into teaching(session, term, class, subject, staff_id)
                   select session, 2, class, subject, staff_id from teaching where session = $1 and term = 1
                   returning 1) select count(*)::int n from ins`, [s]);
+  for (const sql of REFRESH_SQL) await q(sql);
   await q(`insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1,'mengajar','(salin Sem 1 → Sem 2)',$2,$3,'{}')`,
     [s, u.code, r[0].n]);
   revalidatePath("/admin/data");

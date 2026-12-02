@@ -37,7 +37,7 @@ export default async function StudentProfile({
   const ses34 = s.label === "SES-3|4";
   const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
 
-  const terms = await q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null; rank: number; of: number; avg_aliran: string }>(
+  const termsP = q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null; rank: number; of: number; avg_aliran: string }>(
     `select st.term, st.pngs, st.pngk, st.catatan1, st.catatan2,
             (select count(*) + 1 from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
               where x.session = st.session and x.term = st.term and y.aliran = $3 and x.pngk > st.pngk)::int rank,
@@ -47,7 +47,7 @@ export default async function StudentProfile({
               where x.session = st.session and x.term = st.term and y.aliran = $3) avg_aliran
      from student_term st where st.session = $1 and st.matric = $2 order by st.term`, [session, s.matric, s.aliran]);
 
-  const subjects = await q<{
+  const subjectsP = q<{
     subject: string; unit: string | null; spm_subject: string | null; spm_grade: string | null; tov: string | null; etr: string | null;
     tov_ng: string | null; etr_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
     s1: string | null; s2: string | null; b1: string | null; b2: string | null; c1: string | null; c2: string | null;
@@ -63,6 +63,7 @@ export default async function StudentProfile({
      from v_result v left join v_tov t on t.matric = v.matric and t.subject = v.subject
      where v.session = $1 and v.matric = $2 group by v.session, v.subject order by v.subject`, [session, s.matric]);
 
+  const [terms, subjects] = await Promise.all([termsP, subjectsP]);
   const last = terms.at(-1);
   const lastTerm = last?.term ?? 1;
   const finalNg = (r: (typeof subjects)[number]) => Number(lastTerm === 2 ? r.ng2 ?? r.ng1 : r.ng1);

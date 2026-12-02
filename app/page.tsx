@@ -5,6 +5,7 @@ import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
 import { CompareBars, BandSpread, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
+import { sessionMeta } from "@/lib/meta";
 
 export const dynamic = "force-dynamic";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
@@ -12,8 +13,8 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 export default async function Home({ searchParams }: { searchParams: Promise<{ session?: string; t?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
-  const session = sp.session ?? (await currentSession()) ?? sessions[0];
+  const session = sp.session ?? (await currentSession()) ?? "";
+  const { sessions, hasT2 } = await sessionMeta(session);
 
   if (!session) {
     return (
@@ -27,10 +28,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     );
   }
 
-  const hasT2 = (await q<{ n: number }>(`select count(*)::int n from result where session = $1 and exam = 'PSPM2'`, [session]))[0].n > 0;
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 
-  const [k] = await q<Record<string, string>>(
+  const kP = q<Record<string, string>>(
     `select (select count(distinct matric) from enrolment where session = $1) students,
             (select count(distinct e.matric) from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and a.programme = 'SDS') sds,
             (select count(distinct e.matric) from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and a.programme = 'SES') ses,
@@ -40,28 +40,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             (select 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) from v_result where session = $1 and term = $2) etr,
             (select avg(score) from v_result where session = $1 and term = $2) score`, [session, term]);
 
-  const subjects = await q<{ subject: string; aliran_label: string; kmk: string; bmkpm: string | null }>(
+  const subjectsP = q<{ subject: string; aliran_label: string; kmk: string; bmkpm: string | null }>(
     `select v.subject, v.aliran_label, avg(v.ng) kmk, max(b.ng_bmkpm) bmkpm from v_result v
      left join benchmark b on b.session = v.session and b.term = v.term and b.aliran_label = v.aliran_label and b.subject = v.subject
      where v.session = $1 and v.term = $2 group by v.subject, v.aliran_label order by v.aliran_label, v.subject`, [session, term]);
 
-  const bands = await q<{ term: number; band: string; n: number }>(
+  const bandsP = q<{ term: number; band: string; n: number }>(
     `select term, band, count(*)::int n from v_result where session = $1 and band is not null group by 1, 2`, [session]);
 
-  const progs = await q<{ label: string; t1: string | null; t2: string | null }>(
+  const progsP = q<{ label: string; t1: string | null; t2: string | null }>(
     `select a.label, avg(st.pngs) filter (where st.term = 1) t1, avg(st.pngs) filter (where st.term = 2) t2
      from student_term st join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric
      join aliran a on a.code = e.aliran where st.session = $1 group by a.label order by a.label`, [session]);
 
   // A lecturer sees their own snapshot first
-  const mine = user.role === "lecturer"
-    ? (await q<{ n: number; classes: number; beza: string; etr: string; score: string }>(
+  const mineP = user.role === "lecturer"
+    ? (q<{ n: number; classes: number; beza: string; etr: string; score: string }>(
         `with ${LECTURER_RESULTS_CTE}
          select count(*)::int n, count(distinct class)::int classes, avg(beza) beza, avg(score) score,
                 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) etr
-         from lr where staff_id = $3`, [session, term, user.id]))[0]
-    : null;
+         from lr where staff_id = $3`, [session, term, user.id]))
+    : Promise.resolve([]);
 
+  const [[k], subjects, bands, progs, [mine]] = await Promise.all([kP, subjectsP, bandsP, progsP, mineP]);
   const termLabel = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const worst = [...subjects].filter((s) => s.bmkpm !== null).sort((a, b) => (Number(a.kmk) - Number(a.bmkpm)) - (Number(b.kmk) - Number(b.bmkpm)))[0];
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
+import { sessionMeta } from "@/lib/meta";
 import { studentScope, PNGS_BINS } from "@/lib/students";
 import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
 import { Histogram, GroupedBars } from "@/components/charts";
@@ -18,8 +19,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
-  const hasT2 = (await q<{ n: number }>(`select count(*)::int n from student_term where session = $1 and term = 2`, [session]))[0].n > 0;
+  const meta = await sessionMeta(session);
+  const sessions = meta.sessions;
+  const hasT2 = meta.hasStudentT2;
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const prog = PROGS.includes(sp.prog ?? "") ? sp.prog! : "";
   const aliranList = await q<{ code: string; jurusan: string; label: string }>(`select code, jurusan, label from aliran order by code`);
@@ -36,7 +38,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     join student s on s.matric = st.matric`;
   const P = [session, term, prog, aliran, g];
 
-  const [k] = await q<Record<string, string>>(
+  const kP = q<Record<string, string>>(
     `select count(*) n, avg(st.pngs) pngs, avg(st.pngk) pngk,
             100.0 * avg((st.pngs >= 4)::int) pct4, 100.0 * avg((st.pngs >= 3.5)::int) pct35,
             count(*) filter (where st.pngs < $6) risk,
@@ -44,23 +46,27 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             avg(st.pngs) filter (where s.gender = 'L') pngs_l, avg(st.pngs) filter (where s.gender = 'P') pngs_p
      ${from} where ${filt}`, [...P, risk]);
 
-  const dist = await q<{ bin: number; n: number }>(
+  const distP = q<{ bin: number; n: number }>(
     `select width_bucket(st.pngs, array[2, 2.5, 3, 3.25, 3.5, 3.75, 4]) bin, count(*)::int n ${from} where ${filt} group by 1`, P);
 
-  const byAliran = await q<{
+  const byAliranP = q<{
     aliran: string; jurusan: string; label: string; n: number; p1: string | null; p2: string | null; pngk: string | null;
     pct4: string; risk: number; pl: string | null; pp: string | null;
   }>(
-    `select e.aliran, a.jurusan, a.label, count(*)::int n,
-            (select avg(pngs) from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
-              where x.session = $1 and x.term = 1 and y.aliran = e.aliran) p1,
-            (select avg(pngs) from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
-              where x.session = $1 and x.term = 2 and y.aliran = e.aliran) p2,
-            avg(st.pngk) pngk, 100.0 * avg((st.pngs >= 4)::int) pct4, count(*) filter (where st.pngs < $6)::int risk,
-            avg(st.pngs) filter (where s.gender = 'L') pl, avg(st.pngs) filter (where s.gender = 'P') pp
-     ${from} where ${filt} group by e.aliran, a.jurusan, a.label order by e.aliran`, [...P, risk]);
+    // one pass over both terms; per-term figures via filtered aggregates
+    `select e.aliran, a.jurusan, a.label, (count(*) filter (where st.term = $2))::int n,
+            avg(st.pngs) filter (where st.term = 1) p1, avg(st.pngs) filter (where st.term = 2) p2,
+            avg(st.pngk) filter (where st.term = $2) pngk, 100.0 * avg((st.pngs >= 4)::int) filter (where st.term = $2) pct4,
+            (count(*) filter (where st.term = $2 and st.pngs < $6))::int risk,
+            avg(st.pngs) filter (where st.term = $2 and s.gender = 'L') pl, avg(st.pngs) filter (where st.term = $2 and s.gender = 'P') pp
+     from student_term st
+     join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric
+     join aliran a on a.code = e.aliran
+     join student s on s.matric = st.matric
+     where st.session = $1 and ($3 = '' or a.label = $3) and ($4 = '' or e.aliran = $4) and ($5 = '' or s.gender = $5)
+     group by e.aliran, a.jurusan, a.label having count(*) filter (where st.term = $2) > 0 order by e.aliran`, [...P, risk]);
 
-  const byClass = await q<{
+  const byClassP = q<{
     class: string; n: number; pngs: string; pngk: string; pct4: string; risk: number; mix: Record<string, { n: number; pngs: number }>;
   }>(
     `select e.class, count(*)::int n, avg(st.pngs) pngs, avg(st.pngk) pngk, 100.0 * avg((st.pngs >= 4)::int) pct4,
@@ -74,7 +80,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
   // Students needing attention (names scoped)
   const scope = studentScope(user, 7);
-  const attention = await q<{
+  const attentionP = q<{
     matric: string; name: string; class: string; aliran: string; pngs1: string | null; pngs2: string | null; pngk: string | null;
     weak: string | null; reason: string;
   }>(
@@ -93,6 +99,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
      where $8 <> '' or pngs < $6 or (pngs2 - pngs1) <= -0.3
      order by pngs, name limit 200`, [...P, risk, ...scope.params, search]);
 
+  const [[k], dist, byAliran, byClass, attention] = await Promise.all([kP, distP, byAliranP, byClassP, attentionP]);
   const link = (p: Partial<Search>) =>
     `/students?${new URLSearchParams({ session, t: String(term), prog, aliran, g, r: String(risk), ...p } as Record<string, string>)}`;
 

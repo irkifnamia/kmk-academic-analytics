@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
+import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 import { PageHeader, Card, Stat, Filters, Empty, fmt } from "@/components/ui";
 import { DivergingBars, BandSpread } from "@/components/charts";
@@ -15,8 +16,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
   if (user.role === "lecturer") redirect(`/lecturers/${user.code}`);
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
-  const hasT2 = (await q<{ n: number }>(`select count(*)::int n from result where session = $1 and exam = 'PSPM2'`, [session]))[0].n > 0;
+  const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 
   const scope = staffScope(user, "st", 4);
@@ -25,7 +25,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     scope.params)).map((r) => r.code);
   const unit = units.includes(sp.unit ?? "") ? sp.unit! : "";
 
-  const unitRows = await q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string }>(
+  const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string }>(
     `with ${LECTURER_RESULTS_CTE}
      select st.unit, count(distinct st.id)::int lecturers, count(*)::int n, avg(lr.ng) ng,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr, avg(lr.score) score, avg(lr.beza) beza
@@ -33,7 +33,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      where ${scope.sql} and ($3 = '' or st.unit = $3)
      group by st.unit order by st.unit`, [session, term, unit, ...scope.params]);
 
-  const rows = await q<{
+  const rowsP = q<{
     code: string; name: string; unit: string; role: Role; subjects: string; classes: number; n: number;
     ng: string; pct_a: string; pct_etr: string; score: string; beza: string; bands: Record<string, number> | null;
   }>(
@@ -48,6 +48,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      where ${scope.sql} and ($3 = '' or st.unit = $3)
      group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params]);
 
+  const [unitRows, rows] = await Promise.all([unitRowsP, rowsP]);
   const qs = (p: Partial<Search>) => new URLSearchParams({ session, t: String(term), unit, ...p } as Record<string, string>).toString();
 
   const bandTotals: Record<string, number> = {};

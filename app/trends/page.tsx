@@ -17,38 +17,39 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   const session = sp.session ?? (await currentSession()) ?? "";
   const sessions = (await q<{ code: string }>(`select code from academic_session order by code`)).map((r) => r.code);
 
-  const series = await q<{ session: string; term: number; pngs: string; pct4: string; ng: string | null; pct_etr: string | null }>(
+  const seriesP = q<{ session: string; term: number; pngs: string; pct4: string; ng: string | null; pct_etr: string | null }>(
     `select st.session, st.term, avg(st.pngs) pngs, 100.0 * avg((st.pngs >= 4)::int) pct4,
             (select avg(ng) from v_result v where v.session = st.session and v.term = st.term) ng,
             (select 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) from v_result v where v.session = st.session and v.term = st.term) pct_etr
      from student_term st group by st.session, st.term order by st.session, st.term`);
-  const byProg = await q<{ session: string; term: number; label: string; pngs: string }>(
+  const byProgP = q<{ session: string; term: number; label: string; pngs: string }>(
     `select st.session, st.term, a.label, avg(st.pngs) pngs from student_term st
      join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric join aliran a on a.code = e.aliran
      group by 1, 2, 3 order by 1, 2`);
-  const pt = (s: { session: string; term: number }) => `${sessions.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
-  const points = [...new Set(series.map(pt))];
-  const progRows = points.map((p) => ({
-    label: p, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, (() => { const r = byProg.find((b) => pt(b) === p && b.label === l); return r ? Number(r.pngs) : null; })()])),
-  }));
 
-  const subj = await q<{ subject: string; aliran_label: string; ng1: string | null; ng2: string | null; etr1: string | null; etr2: string | null }>(
+  const subjP = q<{ subject: string; aliran_label: string; ng1: string | null; ng2: string | null; etr1: string | null; etr2: string | null }>(
     `select subject, aliran_label,
             avg(ng) filter (where term = 1) ng1, avg(ng) filter (where term = 2) ng2,
             100.0 * avg((ng >= etr_ng)::int) filter (where term = 1 and etr_ng is not null) etr1,
             100.0 * avg((ng >= etr_ng)::int) filter (where term = 2 and etr_ng is not null) etr2
      from v_result where session = $1 group by subject, aliran_label order by aliran_label, subject`, [session]);
 
-  const across = await q<{ subject: string; aliran_label: string; session: string; ng: string }>(
+  const acrossP = q<{ subject: string; aliran_label: string; session: string; ng: string }>(
     `select subject, aliran_label, session, avg(ng) ng from v_result
      where term = 2 or not exists (select 1 from result r where r.session = v_result.session and r.exam = 'PSPM2')
      group by subject, aliran_label, session`);
-  const acrossKeys = [...new Set(across.map((a) => `${a.aliran_label}|${a.subject}`))].sort();
 
-  const move = await q<{ b1: number; b2: number; n: number }>(
+  const moveP = q<{ b1: number; b2: number; n: number }>(
     `select ${bandSql("a.pngs")} b1, ${bandSql("b.pngs")} b2, count(*)::int n
      from student_term a join student_term b on b.session = a.session and b.matric = a.matric and b.term = 2
      where a.session = $1 and a.term = 1 group by 1, 2`, [session]);
+  const [series, byProg, subj, across, move] = await Promise.all([seriesP, byProgP, subjP, acrossP, moveP]);
+  const pt = (s: { session: string; term: number }) => `${sessions.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
+  const points = [...new Set(series.map(pt))];
+  const progRows = points.map((p) => ({
+    label: p, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, (() => { const r = byProg.find((b) => pt(b) === p && b.label === l); return r ? Number(r.pngs) : null; })()])),
+  }));
+  const acrossKeys = [...new Set(across.map((a) => `${a.aliran_label}|${a.subject}`))].sort();
   const mv = (i: number, j: number) => move.find((m) => m.b1 === i && m.b2 === j)?.n ?? 0;
   const mvMax = Math.max(1, ...move.map((m) => m.n));
   const up = move.filter((m) => m.b2 > m.b1).reduce((a, m) => a + m.n, 0);

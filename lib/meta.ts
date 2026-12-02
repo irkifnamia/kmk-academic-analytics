@@ -1,0 +1,14 @@
+import "server-only";
+import { cache } from "react";
+import { q } from "./db";
+
+/** Sessions list and which exams exist for a session, fetched together and cached per request. */
+export const sessionMeta = cache(async (session: string) => {
+  const [sessions, flags] = await Promise.all([
+    q<{ code: string }>(`select code from academic_session order by code desc`),
+    q<{ t2: boolean; st2: boolean }>(
+      `select exists (select 1 from result where session = $1 and exam = 'PSPM2') t2,
+              exists (select 1 from student_term where session = $1 and term = 2) st2`, [session]),
+  ]);
+  return { sessions: sessions.map((r) => r.code), hasT2: flags[0].t2, hasStudentT2: flags[0].st2 };
+});

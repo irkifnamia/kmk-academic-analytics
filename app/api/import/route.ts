@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/session";
 import { tx } from "@/lib/db";
 import { readWorkbook } from "@/lib/importers/excel";
 import { datasetByKey } from "@/lib/importers/datasets";
+import { REFRESH_SQL } from "@/lib/lecturers";
 
 export const maxDuration = 60;
 
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
     if (!commit) return NextResponse.json({ summary: parsed.summary, warnings: parsed.warnings });
     const saved = await tx(async (c) => {
       const out = await ds.commit(c, parsed.data, session);
+      // Re-compute the stored analytics (TOV, ETR, score, band) so pages stay fast
+      for (const sql of REFRESH_SQL) await c.query(sql);
       await c.query(
         `insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1,$2,$3,$4,$5,$6)`,
         [ds.perSession ? session : null, ds.key, file.name, user.code,

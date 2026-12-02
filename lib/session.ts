@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { USER_COOKIE, readUserCookie, pwVersionOf } from "./auth";
@@ -15,7 +16,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   ketua_unit: "Ketua Unit", lecturer: "Pensyarah",
 };
 
-export async function currentUser(): Promise<User | null> {
+export const currentUser = cache(async function currentUser(): Promise<User | null> {
   const c = await readUserCookie((await cookies()).get(USER_COOKIE)?.value);
   if (!c) return null;
   const rows = await q<User & { password_hash: string | null }>(
@@ -25,7 +26,7 @@ export async function currentUser(): Promise<User | null> {
   if (!u || (await pwVersionOf(u.password_hash)) !== c.pwVersion) return null;
   const { password_hash: _ignored, ...user } = u;
   return user;
-}
+});
 
 export async function requireUser(roles?: Role[]): Promise<User> {
   const u = await currentUser();
@@ -53,8 +54,8 @@ export function staffScope(u: User, alias = "st", firstParam = 1): { sql: string
   }
 }
 
-export async function currentSession(): Promise<string | null> {
+export const currentSession = cache(async function currentSession(): Promise<string | null> {
   const r = await q<{ code: string }>(
     `select code from academic_session order by is_current desc, code desc limit 1`);
   return r[0]?.code ?? null;
-}
+});

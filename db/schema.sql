@@ -146,7 +146,8 @@ from spm_result sr
 join tov_map tm on tm.spm_subject = sr.spm_subject
 join spm_grade_map g on g.spm_grade = sr.grade;
 
-create or replace view v_result as
+-- Live definition; v_result itself is a materialized copy refreshed after each import (fast pages)
+create or replace view v_result_live as
 select
   r.session, r.exam,
   case r.exam when 'PSPM1' then 1 else 2 end as term,
@@ -170,6 +171,23 @@ left join grade_scale g  on g.grade = r.grade
 left join v_tov t        on t.matric = r.matric and t.subject = r.subject
 left join grade_scale gt on gt.grade = t.grade
 left join grade_scale ge on ge.point = least(gt.point + 1, 10);
+
+drop materialized view if exists v_result cascade;
+create materialized view v_result as select * from v_result_live;
+create unique index if not exists v_result_pk on v_result (session, exam, matric, subject);
+create index if not exists v_result_stsub on v_result (session, term, subject, aliran_label);
+create index if not exists v_result_class on v_result (session, term, class, subject);
+create index if not exists v_result_matric on v_result (session, matric);
+
+-- Lecturer results with value added ("beza") vs the mean of the same subject + programme + term; refreshed with v_result
+create materialized view v_lecturer as
+select v.*, tc.staff_id, m.ms as subject_mean, v.score - m.ms as beza
+from v_result v
+join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
+join (select session, term, subject, aliran_label, avg(score) ms from v_result group by 1, 2, 3, 4) m
+  on m.session = v.session and m.term = v.term and m.subject = v.subject and m.aliran_label = v.aliran_label;
+create index if not exists v_lecturer_staff on v_lecturer (session, term, staff_id);
+create index if not exists v_lecturer_sub on v_lecturer (session, term, subject);
 
 create or replace view v_lecturer_result as
 select v.*, st.id as staff_id, st.code as staff_code, st.name as staff_name, st.unit as staff_unit

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { q } from "@/lib/db";
+import { sessionMeta } from "@/lib/meta";
 import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
 import { GradeSpread, DivergingBars, BandSpread } from "@/components/charts";
 import { GRADES } from "@/components/palette";
@@ -16,19 +17,18 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
-  const hasT2 = (await q<{ n: number }>(`select count(*)::int n from result where session = $1 and exam = 'PSPM2'`, [session]))[0].n > 0;
+  const { sessions, hasT2 } = await sessionMeta(session);
   const t = hasT2 && sp.t !== "1" ? 2 : 1;
   const prog = PROGS.includes(sp.prog ?? "") ? sp.prog! : "";
   const base = [session, t, prog];
 
-  const [k] = await q<Record<string, string>>(
+  const kP = q<Record<string, string>>(
     `select count(*) n, count(distinct matric) students, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
             100.0 * avg((ng >= 3.67)::int) pct_am, 100.0 * avg((ng >= 2)::int) pct_pass, avg(score) score,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr
      from v_result where session = $1 and term = $2 and ($3 = '' or aliran_label = $3)`, base);
 
-  const subjects = await q<{
+  const subjectsP = q<{
     aliran_label: string; subject: string; unit: string; n: number; ng: string; score: string | null;
     pct_a: string; pct_etr: string | null; grades: Record<string, number>; bands: Record<string, number>; bmkpm: string | null;
   }>(
@@ -46,11 +46,12 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
      group by v.session, v.term, v.aliran_label, v.subject, v.unit
      order by v.aliran_label, v.unit, v.subject`, base);
 
+  const [[k], subjects] = await Promise.all([kP, subjectsP]);
   const subjectList = [...new Set(subjects.map((s) => s.subject))].sort();
   const sub = subjectList.includes(sp.sub ?? "") ? sp.sub! : subjectList[0] ?? "";
   const scope = staffScope(user, "st", 5);
 
-  const classes = await q<{
+  const classesP = q<{
     class: string; aliran_label: string; n: number; ng: string; pct_a: string; score: string | null; pct_etr: string | null;
     lecturers: { id: number; name: string; code: string; visible: boolean }[] | null;
   }>(
@@ -64,7 +65,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
      group by v.session, v.term, v.class, v.aliran_label, v.subject
      order by avg(v.score) desc nulls last, v.class`, [...base, sub, ...scope.params]);
 
-  const lecturers = await q<{ staff_id: number; name: string; code: string; visible: boolean; classes: number; n: number; ng: string; score: string | null; pct_etr: string | null }>(
+  const lecturersP = q<{ staff_id: number; name: string; code: string; visible: boolean; classes: number; n: number; ng: string; score: string | null; pct_etr: string | null }>(
     `select st.id staff_id, st.name, st.code, ${scope.sql} visible, count(distinct v.class)::int classes, count(*)::int n,
             avg(v.ng) ng, avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr
      from v_result v
@@ -73,9 +74,10 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
      where v.session = $1 and v.term = $2 and ($3 = '' or v.aliran_label = $3) and v.subject = $4
      group by st.id order by avg(v.score) desc nulls last`, [...base, sub, ...scope.params]);
 
-  const matrix = await q<{ tov: string; grade: string; n: number }>(
+  const matrixP = q<{ tov: string; grade: string; n: number }>(
     `select coalesce(tov_grade, '—') tov, grade, count(*)::int n from v_result
      where session = $1 and term = $2 and ($3 = '' or aliran_label = $3) and subject = $4 group by 1, 2`, [...base, sub]);
+  const [classes, lecturers, matrix] = await Promise.all([classesP, lecturersP, matrixP]);
   const tovRows = GRADES.filter((g) => matrix.some((m) => m.tov === g)).concat(matrix.some((m) => m.tov === "—") ? ["—"] : []);
   const gradeCols = GRADES.filter((g) => matrix.some((m) => m.grade === g));
   const cell = (tov: string, g: string) => matrix.find((m) => m.tov === tov && m.grade === g)?.n ?? 0;
