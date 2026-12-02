@@ -30,7 +30,7 @@ function DownloadIcon() {
 
 export default async function LecturerDetail({
   params, searchParams,
-}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string }> }) {
+}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; sys?: string }> }) {
   const user = await requireUser();
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
@@ -107,13 +107,31 @@ export default async function LecturerDetail({
      group by 1, 2, 3, 4, 5 order by m.subject, m.class, m.aliran_label, m.student_name`, [session, term, me.id]);
 
   // TOV × PSPM grade matrix for both semesters (all of this lecturer's classes)
-  const matrixP = q<{ term: number; tov: string | null; grade: string; n: number }>(
+  const matrixP = q<{ term: number; aliran_label: string; tov: string | null; grade: string; n: number }>(
     `with ${LECTURER_RESULTS_CTE}
-     select term, tov_grade tov, grade, count(*)::int n from lr
-     where staff_id = $3 and grade is not null group by 1, 2, 3`, [session, 0, me.id]);
+     select term, aliran_label, tov_grade tov, grade, count(*)::int n from lr
+     where staff_id = $3 and grade is not null group by 1, 2, 3, 4`, [session, 0, me.id]);
 
-  const [summary, classes, [cmp], students, matrix, slip, bands, scale] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP]);
-  const mx: MatrixCell[][] = [1, 2].map((t) => matrix.filter((m) => m.term === t));
+  const [summary, classesAll, [cmp], studentsAll, matrixAll, slipAll, bands, scale] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP]);
+  // System filter (SDS / SES / Keseluruhan) applied to everything below the name card
+  const sysOf = (label: string) => (label.startsWith("SDS") ? "SDS" : "SES");
+  const sysHas = new Set(classesAll.map((c) => sysOf(c.aliran_label)));
+  const sys = (sp.sys === "SDS" || sp.sys === "SES") && sysHas.has(sp.sys) ? sp.sys : "";
+  const inSys = (label: string) => !sys || sysOf(label) === sys;
+  const classes = classesAll.filter((c) => inSys(c.aliran_label));
+  const students = studentsAll.filter((r) => inSys(r.aliran_label));
+  const slip = slipAll.filter((r) => inSys(r.aliran_label));
+  const matrix = matrixAll.filter((m) => inSys(m.aliran_label));
+  // matrix rows may now repeat a (tov, grade) pair across programmes; merge them
+  const mx: MatrixCell[][] = [1, 2].map((t) => {
+    const m = new Map<string, MatrixCell>();
+    for (const c of matrix.filter((x) => x.term === t)) {
+      const k = `${c.tov}|${c.grade}`;
+      const prev = m.get(k);
+      m.set(k, { tov: c.tov, grade: c.grade, n: (prev?.n ?? 0) + c.n });
+    }
+    return [...m.values()];
+  });
   const mxAxis = matrixAxis(mx);
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
   const cur = summary.filter((s) => s.term === term);
@@ -124,7 +142,7 @@ export default async function LecturerDetail({
 
   return (
     <>
-      <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
+      <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)}${sys ? ` · ${sys}` : ""} · Dijana ${genAt} oleh ${user.code}`} />
 
       <div className="no-print mb-4 flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
         {user.role !== "lecturer" && <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link>}
@@ -132,7 +150,7 @@ export default async function LecturerDetail({
           {/* Semester: two-way switch instead of a dropdown (one tap, nothing hidden) */}
           <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
             {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
-              <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}`} scroll={false}
+              <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}${sys ? `&sys=${sys}` : ""}`} scroll={false}
                 className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
             )))}
           </div>
@@ -152,6 +170,21 @@ export default async function LecturerDetail({
           {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, `Sesi ${session}`].filter(Boolean).join(" · ")}
         </p>
       </section>
+
+      {classesAll.length > 0 && (
+        <div className="no-print mt-4 grid grid-cols-3 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid sm:min-w-80">
+          {([["SDS", "SDS"], ["SES", "SES"], ["", "Keseluruhan"]] as const).map(([k, label]) => {
+            const ok = !k || sysHas.has(k);
+            const on = sys === k;
+            return ok ? (
+              <Link key={label} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${term}${k ? `&sys=${k}` : ""}`} scroll={false}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium ${on ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{label}</Link>
+            ) : (
+              <span key={label} title={`Tiada kelas ${label} pada ${termName(term)}`} className="cursor-not-allowed rounded-lg px-3 py-1.5 text-center font-medium text-muted/40">{label}</span>
+            );
+          })}
+        </div>
+      )}
 
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
