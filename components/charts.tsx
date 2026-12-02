@@ -80,13 +80,18 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
  * Bar colour = which comparison; value text turns red when clearly below (more than 0.05).
  * A row marked strong (e.g. "Keseluruhan") gets a bold label.
  */
-export function BenchmarkBars({ rows, labelWidth = 132 }: {
-  rows: { label: string; kmk: number | null; bmkpm: number | null; strong?: boolean; detail?: string[] }[]; labelWidth?: number;
+type BenchSeries = { key: string; name: string; color: string };
+const BENCH_DEFAULT: BenchSeries[] = [{ key: "kmk", name: "vs min KMK", color: "#3b47b0" }, { key: "bmkpm", name: "vs min BMKPM", color: "#c99000" }];
+
+export function BenchmarkBars({ rows, labelWidth = 132, series = BENCH_DEFAULT }: {
+  rows: ({ label: string; strong?: boolean; detail?: string[] } & Record<string, unknown>)[]; labelWidth?: number; series?: BenchSeries[];
 }) {
-  const vals = rows.flatMap((r) => [r.kmk, r.bmkpm]).filter((v): v is number => v !== null);
+  const SER = series;
+  const vals = rows.flatMap((r) => SER.map((s) => r[s.key])).filter((v): v is number => typeof v === "number");
   const lim = Math.max(0.1, ...vals.map(Math.abs)) * 1.9;
   const data = rows.map((r) => ({ ...r, label: nb(r.label) }));
-  const SER = [{ key: "kmk", name: "vs min KMK", color: "#3b47b0" }, { key: "bmkpm", name: "vs min BMKPM", color: "#c99000" }] as const;
+  // All values at or above zero (e.g. lonjakan): start the axis at zero instead of leaving an empty left half
+  const domain: [number, number] = vals.some((v) => v < 0) ? [-lim, lim] : [0, Math.max(0.1, ...vals) * 1.35];
   const valueLabel = (p: unknown) => {
     const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number | null };
     if (value === null || value === undefined) return null;
@@ -101,7 +106,7 @@ export function BenchmarkBars({ rows, labelWidth = 132 }: {
       </div>
       <ResponsiveContainer width="100%" height={rows.length * 46 + 12}>
         <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 2, bottom: 2 }} barCategoryGap={10} barGap={2}>
-          <XAxis type="number" domain={[-lim, lim]} hide />
+          <XAxis type="number" domain={domain} hide />
           <YAxis type="category" dataKey="label" width={labelWidth} axisLine={false} tickLine={false} interval={0}
             tick={(p: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) => {
               const label = String(p.payload?.value ?? "");

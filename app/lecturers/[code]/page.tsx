@@ -164,8 +164,8 @@ export default async function LecturerDetail({
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="NG kelas berbanding min KMK dan BMKPM"
-              hint="NG PSPM kelas tolak min NG subjek dan program yang sama: biru = min KMK, emas = min BMKPM (nasional).">
+            <Card title="Prestasi min"
+              hint="Min NG PSPM kelas tolak min NG subjek dan program yang sama: biru = KMK, emas = BMKPM (nasional).">
               <BenchmarkBars rows={[
                 ...classes.map((c) => {
                   const p = SHORT[c.aliran_label] ?? c.aliran_label;
@@ -191,6 +191,24 @@ export default async function LecturerDetail({
                     detail: [`${n} calon, ${classes.length} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
                 })()] : []),
               ]} />
+            </Card>
+            <Card title="Prestasi lonjakan"
+              hint="Lonjakan = min (NG PSPM − NG TOV). Kelas berbanding lonjakan semua pelajar KMK bagi subjek dan program yang sama.">
+              <BenchmarkBars series={[{ key: "kelas", name: "Lonjakan kelas", color: "#3b47b0" }, { key: "kmk", name: "Lonjakan KMK", color: "#9aa0bb" }]}
+                rows={[
+                  ...classes.map((c) => ({
+                    label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`,
+                    kelas: c.score === null ? null : Number(c.score), kmk: c.subject_mean === null ? null : Number(c.subject_mean),
+                    detail: [`${c.n} calon`, `Lonjakan kelas ${fmt.sign(c.score)}`, `Lonjakan KMK ${fmt.sign(c.subject_mean)}`, `Beza ${fmt.sign(c.beza)}`],
+                  })),
+                  ...(classes.length > 1 ? [(() => {
+                    const n = classes.reduce((a, c) => a + c.n, 0);
+                    const w = (f: (c: typeof classes[number]) => string | null) => classes.reduce((a, c) => a + Number(f(c) ?? 0) * c.n, 0) / n;
+                    const k = w((c) => c.score), m = w((c) => c.subject_mean);
+                    return { label: "Keseluruhan", strong: true, kelas: k, kmk: m,
+                      detail: [`${n} calon, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza ${fmt.sign(k - m)}`] };
+                  })()] : []),
+                ]} />
             </Card>
             <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
               <GradeSpread labelWidth={132} rows={classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, total: c.n, counts: c.grades ?? {} }))} />
