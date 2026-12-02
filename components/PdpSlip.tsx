@@ -145,8 +145,12 @@ export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: stri
   );
 }
 
-/** Official KMK "Slip Pencapaian PdP Pensyarah" layout: black ruled tables, one subject per printed page. */
-export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; session: string }) {
+/**
+ * Official KMK slip layout: black ruled tables, one subject per printed page.
+ * "pencapaian" = TOV, Sasaran, Pencapaian + Lonjakan. "perancangan" = the planning slip: TOV and Sasaran only.
+ */
+export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: SlipData; name: string; session: string; kind?: "pencapaian" | "perancangan" }) {
+  const plan = kind === "perancangan";
   return (
     <article className="official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0">
       <div className="text-center">
@@ -154,7 +158,7 @@ export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; 
         <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={64} height={64} loading="eager" className="mx-auto h-16 w-16" />
         <p className="mt-2 text-xl tracking-wide">KOLEJ MATRIKULASI KEDAH</p>
         <p className="text-[10px] tracking-wide">KEMENTERIAN PENDIDIKAN MALAYSIA</p>
-        <h1 className="mt-2 text-2xl font-extrabold">SLIP PENCAPAIAN PdP PENSYARAH</h1>
+        <h1 className="mt-2 text-2xl font-extrabold">SLIP {plan ? "PERANCANGAN" : "PENCAPAIAN"} PdP PENSYARAH</h1>
       </div>
 
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
@@ -164,7 +168,7 @@ export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; 
         <dd className="flex gap-16"><span>{d.semesters.join(" / ")}</span><span>Sesi: <span className="ml-3">{session}</span></span></dd>
       </dl>
 
-      {d.tables.map((t) => (
+      {d.tables.filter((t) => !plan || t.title !== "PENCAPAIAN").map((t) => (
         <section key={t.title} className="mt-6">
           <p className="text-sm font-bold">{t.title}</p>
           <table className="official w-full table-fixed text-center text-sm tabular-nums">
@@ -183,6 +187,16 @@ export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; 
         </section>
       ))}
 
+      {plan ? (
+        <table className="official mt-8 w-full text-center text-sm">
+          <tbody>
+            <tr><td rowSpan={3} className="w-[34%]">MIN KESELURUHAN</td><td>TOV</td><td>SASARAN</td></tr>
+            <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td></tr>
+            <tr className="font-bold"><td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td></tr>
+            <tr><td>INTERPRETASI</td><td className="font-bold">{d.iTov}</td><td className="font-bold">{d.iEtr}</td></tr>
+          </tbody>
+        </table>
+      ) : (
       <table className="official mt-8 w-full text-center text-sm">
         <tbody>
           <tr><td rowSpan={3} className="w-[22%]">MIN KESELURUHAN</td><td>TOV</td><td>SASARAN</td><td>PENCAPAIAN</td><td>LONJAKAN</td></tr>
@@ -191,6 +205,7 @@ export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; 
           <tr><td>INTERPRETASI</td><td className="font-bold">{d.iTov}</td><td className="font-bold">{d.iEtr}</td><td className="font-bold">{d.iAct}</td><td className="font-bold">{d.band?.label ?? "—"}</td></tr>
         </tbody>
       </table>
+      )}
     </article>
   );
 }

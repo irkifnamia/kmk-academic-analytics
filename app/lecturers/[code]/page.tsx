@@ -133,9 +133,11 @@ export default async function LecturerDetail({
             )))}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}&kind=perancangan`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:px-3 sm:text-sm">
+              <DownloadIcon />Download slip perancangan</Link>
             <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost min-h-9 px-2 py-1.5 text-center text-[13px] leading-tight sm:px-3 sm:text-sm">
               <DownloadIcon />Download slip pencapaian</Link>
-            <PrintButton ghost label="Download profil" className="min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:px-3 sm:text-sm" />
+            <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:px-3 sm:text-sm" />
           </div>
         </div>
       </div>

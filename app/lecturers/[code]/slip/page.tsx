@@ -17,13 +17,14 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 /** Official KMK "Slip Pencapaian PdP Pensyarah", one page per subject, ready to print. */
 export default async function LecturerSlip({
   params, searchParams,
-}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string }> }) {
+}: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; kind?: string }> }) {
   const user = await requireUser();
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
 
   const scope = staffScope(user, "st", 2);
   const [me] = await q<{ id: number; code: string; name: string }>(
@@ -39,8 +40,21 @@ export default async function LecturerSlip({
   }
 
   const [rows, bands, scale] = await Promise.all([
-    q<SlipRow>(`select subject, paper, unit, class, aliran_label, tov_grade, etr_grade, grade, tov_ng, etr_ng, ng
-                from v_lecturer where session = $1 and term = $2 and staff_id = $3 order by subject, class`, [session, term, me.id]),
+    kind === "pencapaian"
+      ? q<SlipRow>(`select subject, paper, unit, class, aliran_label, tov_grade, etr_grade, grade, tov_ng, etr_ng, ng
+                  from v_lecturer where session = $1 and term = $2 and staff_id = $3 order by subject, class`, [session, term, me.id])
+      // Planning slip: from class lists and SPM grades, so it works before any PSPM result exists
+      : q<SlipRow>(`select tc.subject, (select min(p.code) from paper p where p.subject = tc.subject and p.term = tc.term) paper, sub.unit,
+                         e.class, a.label aliran_label, tv.grade tov_grade, ge.grade etr_grade, null::text grade,
+                         gt.ng tov_ng, ge.ng etr_ng, null::numeric ng
+                  from teaching tc
+                  join enrolment e on e.session = tc.session and e.term = tc.term and e.class = tc.class
+                  join aliran a on a.code = e.aliran
+                  join subject sub on sub.code = tc.subject and sub.counted
+                  left join v_tov tv on tv.matric = e.matric and tv.subject = tc.subject
+                  left join grade_scale gt on gt.grade = tv.grade
+                  left join grade_scale ge on ge.point = least(gt.point + 1, 10)
+                  where tc.session = $1 and tc.term = $2 and tc.staff_id = $3 order by tc.subject, e.class`, [session, term, me.id]),
     q<Band>(`select min_score::float8 min_score, code, label from achievement_band`),
     q<Scale>(`select grade, ng::float8 ng from grade_scale`),
   ]);
@@ -54,17 +68,17 @@ export default async function LecturerSlip({
         <div className="flex items-center gap-2">
           <div className="flex rounded-full border border-line bg-white p-0.5 text-sm">
             {[1, ...(hasT2 ? [2] : [])].map((t) => (
-              <Link key={t} href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${t}`}
+              <Link key={t} href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${t}&kind=${kind}`}
                 className={`rounded-full px-3 py-1 ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>
             ))}
           </div>
-          <PrintButton label="Download slip pencapaian" />
+          <PrintButton label={`Download slip ${kind}`} />
         </div>
       </div>
-      {!slips.length ? <Empty>Tiada keputusan bagi kelas pensyarah ini untuk semester ini.</Empty> : (
+      {!slips.length ? <Empty>{kind === "perancangan" ? "Tiada kelas diajar oleh pensyarah ini untuk semester ini." : "Tiada keputusan PSPM bagi kelas pensyarah ini untuk semester ini."}</Empty> : (
         <div className="overflow-x-auto rounded-2xl border border-line bg-white print:overflow-visible print:rounded-none print:border-0">
           <div className="min-w-[680px] print:min-w-0">
-            {slips.map((d) => <OfficialSlip key={d.subject} d={d} name={me.name} session={session} />)}
+            {slips.map((d) => <OfficialSlip key={d.subject} d={d} name={me.name} session={session} kind={kind} />)}
           </div>
         </div>
       )}
