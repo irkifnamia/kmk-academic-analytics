@@ -9,7 +9,7 @@ import { parsePspm, genderOf, type PspmParse } from "./pspm";
 import { hashPassword, normaliseIc } from "../password";
 
 export type DatasetKey =
-  | "pelajar" | "spm" | "pensyarah" | "mengajar" | "pspm1" | "pspm2" | "bmkpm" | "rujukan";
+  | "pelajar" | "spm" | "pensyarah" | "mengajar" | "pspm1" | "pspm2" | "bmkpm" | "rujukan" | "item";
 
 export type Parsed = { summary: Record<string, unknown>; warnings: string[]; data: unknown };
 
@@ -432,7 +432,75 @@ const rujukan: Dataset = {
   },
 };
 
-export const DATASETS: Dataset[] = [pelajar, spm, pensyarah, mengajar, pspmDataset(1), pspmDataset(2), bmkpm, rujukan];
+
+// ───────── 9. SKOR ITEM (internal tests, for item analysis) ─────────
+type ItemData = { name: string; subject: string; term: number;
+  items: { no: number; max: number; topic: string | null }[]; scores: { matric: string; no: number; mark: number }[] };
+const itemScores: Dataset = {
+  key: "item", perSession: true,
+  title: "Markah item (ujian dalaman)",
+  help: "Markah setiap soalan bagi satu ujian, untuk analisis item. Satu fail = satu ujian. Muat naik semula ujian bernama sama akan menggantikannya.",
+  template: {
+    sheet: "MARKAH",
+    columns: ["NO MATRIK", "S1", "S2", "S3"],
+    example: [["MS2618100001", 2, 4, 1.5]],
+    notes: [
+      "Helaian MAKLUMAT: NAMA PENILAIAN (cth. Ujian 1 SM015), KOD SUBJEK (cth. SM), SEM (1 atau 2).",
+      "Helaian ITEM: NO SOALAN (1, 2, 3…), MARKAH PENUH, TOPIK (pilihan).",
+      "Helaian MARKAH: NO MATRIK dan satu lajur bagi setiap soalan (S1, S2… atau 1, 2…). Sel kosong = 0.",
+    ],
+  },
+  async parse(book) {
+    const info = findTable(book, { name: ["NAMA PENILAIAN", "NAMA UJIAN"], subject: ["KOD SUBJEK", "SUBJEK"], sem: ["SEM", "SEMESTER"] },
+      ["name", "subject", "sem"], /MAKLUMAT/i);
+    const itemT = findTable(book, { no: ["NO SOALAN", "SOALAN", "ITEM"], max: ["MARKAH PENUH", "MAX"], topic: ["TOPIK", "TOPIC"] },
+      ["no", "max"], /ITEM/i);
+    const marks = findTable(book, { matric: ["NO MATRIK", "MATRIC ID"] }, ["matric"], /MARKAH/i);
+    const w: string[] = [];
+    if (!info?.rows[0] || !itemT || !marks) return { summary: {}, warnings: ["Perlu tiga helaian: MAKLUMAT, ITEM dan MARKAH (muat turun templat)."], data: null };
+    const i0 = info.rows[0];
+    const subject = up(i0.subject).slice(0, 2);
+    if (!(await knownSet(`select code from subject`)).has(subject)) w.push(`Kod subjek ${subject} tidak dikenali.`);
+    const items = itemT.rows.map((r) => ({ no: Number(String(r.no).replace(/\D/g, "")), max: Number(r.max), topic: (r.topic ?? "").trim() || null }))
+      .filter((r) => r.no > 0 && r.max > 0);
+    const students = await knownSet(`select matric as code from student`);
+    const scores: ItemData["scores"] = [];
+    let unknown = 0, over = 0;
+    for (const r of marks.rows) {
+      const matric = up(r.matric);
+      if (!matric) continue;
+      if (!students.has(matric)) { unknown++; continue; }
+      for (const it of items) {
+        const v = r[`S${it.no}`] ?? r[`Q${it.no}`] ?? r[String(it.no)] ?? null;
+        let mark = Number(v ?? 0) || 0;
+        if (mark > it.max) { over++; mark = it.max; }
+        scores.push({ matric, no: it.no, mark });
+      }
+    }
+    if (unknown) w.push(`${unknown} no. matrik tidak dikenali diabaikan.`);
+    if (over) w.push(`${over} markah melebihi markah penuh dan dihadkan.`);
+    const data: ItemData = { name: (i0.name ?? "").trim(), subject, term: Number(i0.sem) === 2 || Number(i0.sem) === 4 ? 2 : 1, items, scores };
+    return { summary: { Penilaian: data.name, Subjek: subject, Soalan: items.length, Pelajar: new Set(scores.map((s) => s.matric)).size,
+      "Jumlah markah penuh": items.reduce((a, b) => a + b.max, 0) }, warnings: w, data };
+  },
+  async commit(c, d, session) {
+    const data = d as ItemData;
+    if (!data?.items.length) throw new Error("Tiada soalan.");
+    const { rows: [a] } = await c.query<{ id: number }>(
+      `insert into assessment(session, name, subject, term) values ($1,$2,$3,$4)
+       on conflict (session, name) do update set subject = excluded.subject, term = excluded.term returning id`,
+      [session, data.name, data.subject, data.term]);
+    await c.query(`delete from assessment_item where assessment_id = $1`, [a.id]);
+    await c.query(`delete from item_score where assessment_id = $1`, [a.id]);
+    await c.query(`insert into assessment_item select $1, * from unnest($2::int[], $3::numeric[], $4::text[])`,
+      [a.id, col(data.items, "no"), col(data.items, "max"), col(data.items, "topic")]);
+    await chunked(c, `insert into item_score select $4, * from unnest($1::text[], $2::int[], $3::numeric[])`,
+      [col(data.scores, "matric"), col(data.scores, "no"), col(data.scores, "mark")], [a.id]);
+    return { Soalan: data.items.length, Markah: data.scores.length };
+  },
+};
+
+export const DATASETS: Dataset[] = [pelajar, spm, pensyarah, mengajar, pspmDataset(1), pspmDataset(2), bmkpm, itemScores, rujukan];
 export const datasetByKey = (k: string) => DATASETS.find((d) => d.key === k);
 
 /** Current values of the reference tables, used to pre-fill the Rujukan template. */

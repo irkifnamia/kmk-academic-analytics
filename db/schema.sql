@@ -181,3 +181,27 @@ join staff st on st.id = tc.staff_id;
 create index if not exists result_matric_idx on result (matric);
 create index if not exists enrolment_class_idx on enrolment (session, term, class);
 create index if not exists teaching_class_idx on teaching (session, term, class, subject);
+
+-- ───────────── Item analysis (internal tests) ─────────────
+create table if not exists assessment (
+  id        serial primary key,
+  session   text not null references academic_session(code) on delete cascade,
+  name      text not null,
+  subject   text not null references subject(code),
+  term      int  not null check (term in (1,2)),
+  unique (session, name)
+);
+create table if not exists assessment_item (
+  assessment_id int not null references assessment(id) on delete cascade,
+  item_no  int not null,
+  max_mark numeric(6,2) not null,
+  topic    text,
+  primary key (assessment_id, item_no)
+);
+create table if not exists item_score (
+  assessment_id int not null references assessment(id) on delete cascade,
+  matric   text not null references student(matric) on delete cascade,
+  item_no  int not null,
+  mark     numeric(6,2) not null,
+  primary key (assessment_id, matric, item_no)
+);

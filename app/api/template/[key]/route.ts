@@ -31,6 +31,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
   } else {
     for (const r of ds.template.example) ws.addRow(r);
   }
+  if (ds.key === "item") {
+    const wi = wb.addWorksheet("MAKLUMAT");
+    head(wi, ["NAMA PENILAIAN", "KOD SUBJEK", "SEM"]);
+    wi.addRow(["Ujian 1 SM015", "SM", 1]);
+    const wt = wb.addWorksheet("ITEM");
+    head(wt, ["NO SOALAN", "MARKAH PENUH", "TOPIK"]);
+    wt.addRow([1, 2, "Nombor & set"]); wt.addRow([2, 4, "Persamaan"]); wt.addRow([3, 2, "Fungsi"]);
+  }
   const wn = wb.addWorksheet("NOTA");
   wn.addRow([`Templat: ${ds.title}`]).font = { bold: true };
   wn.addRow([ds.help]);
