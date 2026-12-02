@@ -273,22 +273,56 @@ export default async function LecturerDetail({
             </Card>
           </div>
 
-          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar.">
-            <div className="-mx-5 divide-y divide-line">
+          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar. Beza = lonjakan kelas tolak lonjakan KMK (subjek dan program sama).">
+            {/* Laptop and print: one row per class */}
+            <div className="hidden overflow-x-auto md:block print:block">
+              <table className="tbl text-sm">
+                <thead>
+                  <tr>
+                    <th>Kelas</th><th>Sistem</th><th className="num">Calon</th><th className="num">Min NG</th><th className="num">% A</th>
+                    <th className="num">Capai ETR</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {classes.map((c) => (
+                    <tr key={c.class + c.subject + c.aliran_label}>
+                      <td><Link href={listHref({ session, t: term, sub: c.subject, class: c.class, p: c.aliran_label, staff: me.code })} className="font-semibold text-navy-700 hover:underline">{c.class} · {c.subject}</Link><Go /></td>
+                      <td className="text-muted">{SHORT[c.aliran_label] ?? c.aliran_label}</td>
+                      <td className="num">{c.n}</td><td className="num font-semibold">{fmt.n2(c.ng)}</td><td className="num">{fmt.n0(c.pct_a)}%</td>
+                      <td className="num">{fmt.n0(c.pct_etr)}%</td><td className="num">{fmt.sign(c.score)}</td><td className="num text-muted">{fmt.sign(c.subject_mean)}</td>
+                      <td className={`num font-bold ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Phone: one compact card per class */}
+            <div className="-mx-5 divide-y divide-line md:hidden print:hidden">
               {classes.map((c) => (
                 <Link key={c.class + c.subject + c.aliran_label} href={listHref({ session, t: term, sub: c.subject, class: c.class, p: c.aliran_label, staff: me.code })}
-                  className="block px-5 py-3 hover:bg-navy-50 active:bg-navy-50">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
-                    <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}<Go /></p>
+                  className="block px-5 py-3 active:bg-navy-50">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="font-semibold text-navy-900">{c.class} · {c.subject}
+                      <span className="chip ml-2 bg-navy-50 px-2 py-0.5 align-middle text-[11px] text-navy-800">{SHORT[c.aliran_label] ?? c.aliran_label}</span></p>
+                    <p className="text-xs text-muted">{c.n} calon<Go /></p>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · min KMK {fmt.sign(c.subject_mean)}</p>
+                  <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+                    {([["Min NG", fmt.n2(c.ng)], ["% A", `${fmt.n0(c.pct_a)}%`], ["ETR", `${fmt.n0(c.pct_etr)}%`]] as const).map(([k, v]) => (
+                      <div key={k} className="rounded-lg bg-paper py-1.5"><p className="text-[10px] text-muted">{k}</p><p className="text-sm font-bold tabular-nums text-navy-900">{v}</p></div>
+                    ))}
+                    <div className="rounded-lg bg-paper py-1.5">
+                      <p className="text-[10px] text-muted">Lonjakan</p>
+                      <p className="text-sm font-bold tabular-nums text-navy-900">{fmt.sign(c.score)}</p>
+                      <p className={`text-[10px] font-semibold tabular-nums ${fmt.tone(c.beza) || "text-muted"}`}>{fmt.sign(c.beza)} vs KMK</p>
+                    </div>
+                  </div>
                 </Link>
               ))}
             </div>
             {summary.length > cur.length && (
               <div className="mt-4 border-t border-line pt-3 text-sm">
-                <p className="hint mb-2">Semua semester</p>
+                <p className="hint mb-2">Semua semester · beza lonjakan dan kedudukan dalam subjek</p>
                 {summary.map((s) => (
                   <p key={`${s.term}${s.subject}`} className="flex justify-between py-0.5">
                     <span className="text-muted">{termName(s.term)} · {s.subject}</span>
