@@ -10,31 +10,40 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   let user = null;
-  try { user = await currentUser(); } catch { /* gate/login pages before DB config */ }
+  try { user = await currentUser(); } catch { /* login page before DB config */ }
   return (
     <html lang="ms">
       <body className="min-h-screen">
         {user && (
           <header className="border-b border-slate-200 bg-white">
-            <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-6 py-3">
               <Link href="/" className="font-semibold text-brand">KMK Academic Analytics</Link>
               <nav className="flex gap-4 text-sm text-slate-600">
                 <Link href="/" className="hover:text-brand">Ringkasan</Link>
                 {user.role === "admin" && (
                   <>
-                    <Link href="/admin/import" className="hover:text-brand">Import data</Link>
+                    <Link href="/admin/data" className="hover:text-brand">Data</Link>
                     <Link href="/admin/users" className="hover:text-brand">Pengguna</Link>
                   </>
                 )}
               </nav>
               <div className="ml-auto flex items-center gap-3 text-sm">
                 <span className="text-slate-600">
-                  {user.name} · <span className="text-slate-400">{ROLE_LABEL[user.role]}</span>
+                  {user.code} · {user.name} · <span className="text-slate-400">{ROLE_LABEL[user.role]}</span>
                 </span>
+                <Link href="/password" className="btn-ghost">Kata laluan</Link>
                 <a href="/logout" className="btn-ghost">Log keluar</a>
               </div>
             </div>
           </header>
+        )}
+        {user?.password_is_initial && (
+          <div className="border-b border-amber-200 bg-amber-50 text-sm text-amber-800">
+            <div className="mx-auto max-w-6xl px-6 py-2">
+              Anda masih menggunakan nombor KP sebagai kata laluan.{" "}
+              <Link href="/password" className="underline">Tukar kata laluan</Link> (pilihan).
+            </div>
+          </div>
         )}
         <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
       </body>

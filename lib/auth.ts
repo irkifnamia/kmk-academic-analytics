@@ -1,5 +1,4 @@
-// Cookie signing with Web Crypto so it works in both the proxy and Node.
-export const GATE_COOKIE = "kas_gate";
+// Signed session cookie (Web Crypto, works in proxy and Node).
 export const USER_COOKIE = "kas_user";
 
 const enc = new TextEncoder();
@@ -25,22 +24,19 @@ function same(a: string, b: string) {
   return d === 0;
 }
 
-/** Gate token changes whenever ACCESS_CODE changes, so rotating the code logs everyone out. */
-export async function gateToken() {
-  return hmac(`gate:${process.env.ACCESS_CODE ?? ""}`);
+/** The token embeds a password "version" so changing the password ends other sessions. */
+export async function signUser(id: number, pwVersion: string) {
+  return `${id}.${pwVersion}.${await hmac(`user:${id}:${pwVersion}`)}`;
 }
 
-export async function checkGate(v: string | undefined) {
-  return !!v && same(v, await gateToken());
-}
-
-export async function signUser(id: number) {
-  return `${id}.${await hmac(`user:${id}`)}`;
-}
-
-export async function readUserId(v: string | undefined): Promise<number | null> {
+export async function readUserCookie(v: string | undefined): Promise<{ id: number; pwVersion: string } | null> {
   if (!v) return null;
-  const [id, sig] = v.split(".");
-  if (!id || !sig) return null;
-  return same(sig, await hmac(`user:${id}`)) ? Number(id) : null;
+  const [id, ver, sig] = v.split(".");
+  if (!id || !ver || !sig) return null;
+  return same(sig, await hmac(`user:${id}:${ver}`)) ? { id: Number(id), pwVersion: ver } : null;
+}
+
+/** Short fingerprint of the stored hash: changes whenever the password changes. */
+export async function pwVersionOf(hash: string | null) {
+  return (await hmac(`pw:${hash ?? ""}`)).slice(0, 10);
 }

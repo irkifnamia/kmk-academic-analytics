@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 
 export type Grid = (string | null)[][];
+export type Rec = Record<string, string | null>;
 
 function cellText(v: ExcelJS.CellValue): string | null {
   if (v === null || v === undefined) return null;
@@ -35,18 +36,42 @@ export async function readWorkbook(buf: ArrayBuffer): Promise<Map<string, Grid>>
   return out;
 }
 
-/** Rows as objects keyed by the header row (header row index default 0). */
-export function records(grid: Grid, headerRow = 0): Record<string, string | null>[] {
-  const header = (grid[headerRow] ?? []).map((h) => (h ?? "").trim().toUpperCase());
-  const out: Record<string, string | null>[] = [];
-  for (let i = headerRow + 1; i < grid.length; i++) {
-    const row = grid[i] ?? [];
-    if (row.every((c) => c === null || c === undefined)) continue;
-    const rec: Record<string, string | null> = {};
-    header.forEach((h, j) => {
-      if (h) rec[h] = row[j] ?? null;
-    });
-    out.push(rec);
+export const norm = (s: string | null | undefined) =>
+  (s ?? "").toUpperCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Find the first sheet + header row containing all `required` column groups.
+ * Each group is a list of accepted header spellings; returns records keyed by the
+ * first spelling of each group (canonical name), plus any other columns as-is.
+ */
+export function findTable(
+  book: Map<string, Grid>,
+  groups: Record<string, string[]>,
+  required: string[],
+  preferSheet?: RegExp,
+): { sheet: string; rows: Rec[] } | null {
+  const sheets = [...book.entries()].sort(([a], [b]) =>
+    Number(preferSheet?.test(b) ?? 0) - Number(preferSheet?.test(a) ?? 0));
+  for (const [sheet, grid] of sheets) {
+    for (let h = 0; h < Math.min(grid.length, 15); h++) {
+      const header = (grid[h] ?? []).map(norm);
+      const idx: Record<string, number> = {};
+      for (const [canon, names] of Object.entries(groups)) {
+        const i = header.findIndex((x) => names.map(norm).includes(x));
+        if (i >= 0) idx[canon] = i;
+      }
+      if (!required.every((r) => r in idx)) continue;
+      const rows: Rec[] = [];
+      for (let r = h + 1; r < grid.length; r++) {
+        const row = grid[r] ?? [];
+        if (row.every((c) => !c)) continue;
+        const rec: Rec = {};
+        header.forEach((name, j) => { if (name) rec[name] = row[j] ?? null; });
+        for (const [canon, i] of Object.entries(idx)) rec[canon] = row[i] ?? null;
+        rows.push(rec);
+      }
+      return { sheet, rows };
+    }
   }
-  return out;
+  return null;
 }

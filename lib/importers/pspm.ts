@@ -14,13 +14,23 @@ export type PspmParse = {
   kind: "pspm";
   session: string;
   sheets: { sheet: string; aliran: string; semester: number; term: number; students: number }[];
-  students: { matric: string; name: string; aliran: string }[];
+  students: { matric: string; name: string; aliran: string; gender: string | null }[];
   enrolments: { term: number; matric: string; aliran: string; class: string }[];
   papers: { code: string; subject: string; term: number; credit: number }[];
   results: { exam: "PSPM1" | "PSPM2"; matric: string; subject: string; paper: string; grade: string }[];
   terms: { term: number; matric: string; pngs: number | null; pngk: number | null; c1: string | null; c2: string | null }[];
   warnings: string[];
 };
+
+/** Gender from IC last digit (odd = L), else from BIN/BINTI in the name. The IC is not kept. */
+export function genderOf(ic: string | null | undefined, name: string): string | null {
+  const d = (ic ?? "").replace(/\D/g, "");
+  if (d.length === 12) return Number(d[11]) % 2 === 1 ? "L" : "P";
+  const n = ` ${name.toUpperCase()} `;
+  if (/ (BINTI|BT|A\/P) /.test(n)) return "P";
+  if (/ (BIN|A\/L) /.test(n)) return "L";
+  return null;
+}
 
 const PAPER_RE = /^[A-Z]{2}\d{3}$/;
 
@@ -71,6 +81,7 @@ export function parsePspm(book: Map<string, Grid>, knownAliran: Set<string>): Ps
     const header = grid[hIdx].map((h) => (h ?? "").trim().toUpperCase());
     const col = (name: string) => header.indexOf(name);
     const iM = col("NO MATRIK"), iN = col("NAMA"), iC1 = col("KELAS (SEM I)"), iC2 = col("KELAS (SEM II)");
+    const iKP = col("NO KP");
     const iP1 = col("PNGS1"), iP2 = col("PNGS2"), iK = col("PNGK");
     const iR1 = col("CATATAN1"), iR2 = col("CATATAN2");
     const paperCols = header
@@ -88,7 +99,7 @@ export function parsePspm(book: Map<string, Grid>, knownAliran: Set<string>): Ps
       if (!matric || !/^[A-Z]{2}\d+/.test(matric)) continue;
       n++;
       const name = row[iN] ?? "";
-      seenStudent.set(matric, { matric, name, aliran });
+      seenStudent.set(matric, { matric, name, aliran, gender: genderOf(iKP >= 0 ? row[iKP] : null, name) });
       if (iC1 >= 0 && row[iC1]) out.enrolments.push({ term: 1, matric, aliran, class: row[iC1]! });
       if (iC2 >= 0 && row[iC2]) out.enrolments.push({ term: 2, matric, aliran, class: row[iC2]! });
 

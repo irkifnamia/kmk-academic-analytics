@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/session";
+import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ const fmt = (v: string | number | null | undefined, d = 2) =>
 export default async function Home({ searchParams }: { searchParams: Promise<{ session?: string }> }) {
   const user = await requireUser();
   const sessions = (await q<{ code: string }>(`select code from academic_session order by code desc`)).map((r) => r.code);
-  const { session = sessions[0] } = await searchParams;
+  const { session = (await currentSession()) ?? sessions[0] } = await searchParams;
 
   if (!session) {
     return (
@@ -23,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <h1 className="text-xl font-semibold">Selamat datang</h1>
         <p className="mt-2 text-sm text-slate-500">
           Belum ada data.{" "}
-          {user.role === "admin" ? <Link className="text-brand underline" href="/admin/import">Import data sekarang</Link> : "Admin akan memuat naik data tidak lama lagi."}
+          {user.role === "admin" ? <Link className="text-brand underline" href="/admin/data">Import data sekarang</Link> : "Admin akan memuat naik data tidak lama lagi."}
         </p>
       </div>
     );
@@ -34,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
        (select count(distinct matric) from enrolment where session = $1)::int as students,
        (select count(distinct e.matric) from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and a.programme = 'SDS')::int as sds,
        (select count(distinct e.matric) from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and a.programme = 'SES')::int as ses,
-       (select count(distinct lecturer) from teaching where session = $1)::int as lecturers,
+       (select count(distinct staff_id) from teaching where session = $1)::int as lecturers,
        (select avg(pngs) from student_term where session = $1 and term = 2) as pngs2`,
     [session]);
 

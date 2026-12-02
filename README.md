@@ -8,19 +8,31 @@ Staff-only hub for student, lecturer and exam performance analysis at Kolej Matr
 | Key | Purpose |
 |---|---|
 | `DATABASE_URL` | Neon pooled connection string |
-| `ACCESS_CODE` | Shared staff access code (gate) |
-| `SESSION_SECRET` | Random string for signing cookies |
+| `SESSION_SECRET` | Random string for signing login cookies |
 
-## Data flow
-1. **Dataset induk** (`DATASET_MAD_xxxx.xlsx`): REF 1 profiles, sheet A TOV, REF 3 classes, REF 4 lecturer × class, REF 5 BMKPM benchmarks.
-2. **Keputusan PSPM** (`result_pspm_*.xlsx`, BMKPM export): one sheet per aliran.
+## Login
+Staff log in with a code (3-letter name initials, e.g. `AFJ`) and password. The first password is their IC number; changing it is optional (Kata laluan page). Passwords are stored as scrypt hashes.
 
-Upload both in *Import data* (admin). Re-uploading updates, never duplicates.
+Roles: **Admin** (everything + data), **Pengurusan** (Pengarah/TP: everything), **Ketua Jabatan** (units in own jabatan), **Ketua Unit** (own unit), **Pensyarah** (own classes; others anonymised).
+
+First admin: `npx tsx scripts/admin-sql.mts CODE "FULL NAME" IC` prints the SQL to run once.
+
+## Data (per session, admin → Data)
+Pick or create a session, then upload each dataset. Every dataset has a downloadable template; KMK's own exports (student list, lecturer-class list) and BMKPM result files are accepted as-is.
+
+| Dataset | Scope | Notes |
+|---|---|---|
+| Pelajar | session | aliran derived from system + class letter if missing; MS25.. students in H/F/K = SES Sem III |
+| Keputusan SPM | student | gives TOV through the Rujukan TOV map |
+| Pensyarah | all | creates logins; re-upload never resets passwords |
+| Pensyarah × kelas | session | W/DE/HQ ignored; "copy Sem 1 → Sem 2" button |
+| PSPM Sem I & III / II & IV | session | BMKPM workbook as received |
+| BMKPM national means | session | for KMK vs BMKPM |
+| Rujukan | all | subjects, units, jabatan, TOV map, aliran |
 
 ## Business rules
-- PNGS = credit-weighted NG of counted subjects; credit = last digit of paper code. W papers and DE are excluded.
-- TOV = SPM grade mapped via GRED-NG-POINT. ETR = one grade above TOV.
+- PNGS = credit-weighted NG of counted subjects; credit = last digit of paper code. W papers and DE excluded.
+- TOV = SPM grade (mapped subject) → PSPM scale via `spm_grade_map`. ETR = one grade above TOV.
 - Achievement score = NG PSPM − NG TOV → band A* (≥0.67), A (≥0.33), B (≥0), C (≥−0.33), D.
-- Lecturer means: *asing* = own split group (e.g. H5T4(A)), *bersama* = combined base class.
 
 Schema: `db/schema.sql`, reference data: `db/seed.sql`.

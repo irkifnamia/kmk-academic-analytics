@@ -51,6 +51,12 @@ insert into aliran (code, jurusan, programme, stage) values
  ('M034','SAINS TEKNOLOGI','SES','3|4')
 on conflict (code) do update set jurusan=excluded.jurusan, programme=excluded.programme, stage=excluded.stage;
 
--- Admin account
-insert into app_user (name, role) values ('AIMAN FIKRI BIN JAMALUDIN','admin')
-on conflict (name) do nothing;
+
+insert into tov_map (subject, spm_subject) values
+ ('SB','BIOLOGI'),('DB','BIOLOGI'),('SK','KIMIA'),('DK','KIMIA'),('SP','FIZIK'),('DP','FIZIK'),
+ ('SM','MATEMATIK TAMBAHAN'),('DM','MATEMATIK TAMBAHAN'),('SC','MATEMATIK TAMBAHAN'),('DC','MATEMATIK TAMBAHAN'),
+ ('CD','MATEMATIK TAMBAHAN'),('CP','MATEMATIK TAMBAHAN'),('CT','MATEMATIK TAMBAHAN'),
+ ('AM','MATEMATIK'),('AA','PRINSIP PERAKAUNAN'),('AE','EKONOMI'),('AP','PERNIAGAAN')
+on conflict (subject) do update set spm_subject = excluded.spm_subject;
+
+insert into academic_session (code, is_current) values ('2026/2027', true) on conflict do nothing;
