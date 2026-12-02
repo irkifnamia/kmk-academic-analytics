@@ -29,7 +29,7 @@ function Swatches({ items }: { items: { label: string; color: string }[] }) {
 }
 
 /** 100% stacked horizontal bars: grade spread per row. */
-export function GradeSpread({ rows, height }: { rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number }) {
+export function GradeSpread({ rows, height, labelWidth = 104 }: { rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number; labelWidth?: number }) {
   const used = GRADES.filter((g) => rows.some((r) => r.counts[g]));
   const data = rows.map((r) => ({ label: nb(r.label), total: r.total, ...Object.fromEntries(used.map((g) => [g, (100 * (r.counts[g] ?? 0)) / (r.total || 1)])) }));
   return (
@@ -37,7 +37,7 @@ export function GradeSpread({ rows, height }: { rows: { label: string; total: nu
       <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 30)}>
         <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={6}>
           <XAxis type="number" domain={[0, 100]} hide />
-          <YAxis type="category" dataKey="label" width={104} tick={tick} axisLine={false} tickLine={false} interval={0} />
+          <YAxis type="category" dataKey="label" width={labelWidth} tick={tick} axisLine={false} tickLine={false} interval={0} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, n]} cursor={{ fill: "#f3f4fb" }} />
           {used.map((g, i) => (
             <Bar key={g} dataKey={g} stackId="s" fill={GRADE_COLOR[g]} stroke="#fff" strokeWidth={1}
@@ -76,16 +76,28 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
 }
 
 /** Horizontal bars around zero: navy above, red below; value printed just past each bar end. */
-export function DivergingBars({ rows, unit = "", height }: { rows: { label: string; value: number; highlight?: boolean }[]; unit?: string; height?: number }) {
+export function DivergingBars({ rows, unit = "", height, labelWidth = 104 }: {
+  rows: { label: string; value: number; highlight?: boolean; detail?: string[] }[]; unit?: string; height?: number; labelWidth?: number;
+}) {
   const max = Math.max(0.1, ...rows.map((r) => Math.abs(r.value)));
-  const lim = max * 1.45; // room for the value labels on both sides
+  const lim = max * 1.9; // room for the value labels on both sides, clear of the category labels
   return (
     <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 16)}>
       <BarChart data={rows.map((r) => ({ ...r, label: nb(r.label) }))} layout="vertical" margin={{ left: 0, right: 8, top: 4, bottom: 4 }} barCategoryGap={6}>
         <XAxis type="number" domain={[-lim, lim]} hide />
-        <YAxis type="category" dataKey="label" width={104} tick={tick} axisLine={false} tickLine={false} interval={0} />
+        <YAxis type="category" dataKey="label" width={labelWidth} tick={tick} axisLine={false} tickLine={false} interval={0} />
         <ReferenceLine x={0} stroke="#9aa0bb" />
-        <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}${unit}`, "Beza"]} cursor={{ fill: "#f3f4fb" }} />
+        <Tooltip cursor={{ fill: "#f3f4fb" }} content={({ active, payload }) => {
+          if (!active || !payload?.length) return null;
+          const r = payload[0].payload as { label: string; value: number; detail?: string[] };
+          return (
+            <div style={tooltipStyle} className="px-3 py-2 text-xs">
+              <p className="font-semibold text-navy-900">{String(r.label).replace(/\u00a0/g, " ")}</p>
+              {(r.detail ?? []).map((d) => <p key={d} className="text-muted">{d}</p>)}
+              <p className="font-semibold">Beza {`${r.value >= 0 ? "+" : "−"}${Math.abs(r.value).toFixed(2)}${unit}`}</p>
+            </div>
+          );
+        }} />
         <Bar dataKey="value" radius={4} isAnimationActive={false} minPointSize={2}>
           {rows.map((r, i) => <Cell key={i} fill={near(r.value) ? "#b9bed3" : r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
           <LabelList dataKey="value" content={(p) => {

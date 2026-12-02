@@ -59,7 +59,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Analisis pensyarah"
         sub={<>{user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}. ` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}. ` : "Semua pensyarah. "}
-          Disusun ikut <b>beza</b>: nilai tambah pelajar (skor vs TOV) berbanding min subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
+          Disusun ikut <b>beza</b>: nilai tambah pelajar (NG PSPM − NG TOV) berbanding min KMK bagi subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
@@ -83,7 +83,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-            <Card title="Beza setiap pensyarah" hint="Biru = di atas min subjek, merah = di bawah.">
+            <Card title="Beza setiap pensyarah" hint="Biru = di atas min KMK subjek yang sama, merah = di bawah.">
               <DivergingBars rows={rows.map((r) => ({ label: `${r.code} ${r.subjects.split(",")[0]}`, value: Number(r.beza ?? 0) }))} />
             </Card>
             <div className="grid content-start gap-6">

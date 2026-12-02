@@ -153,7 +153,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
 
               <div className="grid gap-6 xl:grid-cols-2">
                 <Card title="Pensyarah mengikut nilai tambah"
-                  hint={`Skor pelajar vs TOV ditolak min subjek (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
+                  hint={`Skor pelajar (NG PSPM − NG TOV) tolak min KMK bagi subjek ini (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
                   <DivergingBars rows={lecturers.map((l) => ({
                     label: l.visible ? l.code : (lecLabel.get(l.staff_id) ?? "").replace("Pensyarah ", "P"),
                     value: Number(l.score ?? 0) - subMean,

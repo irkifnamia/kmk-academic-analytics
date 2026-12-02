@@ -152,7 +152,7 @@ export default async function LecturerDetail({
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
-            <Stat label="Beza vs min subjek" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `min unit ${fmt.sign(cmp.unit_beza)}` : undefined}
+            <Stat label="Beza vs min KMK" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `subjek sama · min unit ${fmt.sign(cmp.unit_beza)}` : "subjek dan program sama"}
               tone={fmt.dir(curBeza) === "neg" ? "neg" : undefined} />
             <Stat label="Kedudukan" value={cur.map((s) => `${s.rank}/${s.of}`).join(" · ")} sub={`dalam subjek ${cur.map((s) => s.subject).join(", ")}`} />
             <Stat label="Capai ETR" value={fmt.pct(curEtr)} sub={`unit ${fmt.n0(cmp?.unit_etr)}% · kolej ${fmt.n0(cmp?.all_etr)}%`} />
@@ -160,11 +160,16 @@ export default async function LecturerDetail({
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Beza setiap kelas" hint="Nilai tambah kelas berbanding min subjek yang sama">
-              <DivergingBars rows={classes.map((c) => ({ label: rowLabel(c), value: Number(c.beza ?? 0) }))} />
+            <Card title="Beza setiap kelas berbanding min KMK"
+              hint="Skor kelas (NG PSPM − NG TOV) tolak min KMK bagi subjek dan program yang sama. Tekan bar untuk butiran.">
+              <DivergingBars labelWidth={132} rows={classes.map((c) => ({
+                label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`,
+                value: Number(c.beza ?? 0),
+                detail: [`Skor kelas ${fmt.sign(c.score)}`, `Min KMK ${c.subject} ${SHORT[c.aliran_label] ?? ""} ${fmt.sign(c.subject_mean)}`],
+              }))} />
             </Card>
             <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
-              <GradeSpread rows={classes.map((c) => ({ label: rowLabel(c), total: c.n, counts: c.grades ?? {} }))} />
+              <GradeSpread labelWidth={132} rows={classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, total: c.n, counts: c.grades ?? {} }))} />
             </Card>
           </div>
 
@@ -177,7 +182,7 @@ export default async function LecturerDetail({
                     <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
                     <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}<Go /></p>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · min subjek {fmt.sign(c.subject_mean)}</p>
+                  <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · min KMK {fmt.sign(c.subject_mean)}</p>
                 </Link>
               ))}
             </div>
