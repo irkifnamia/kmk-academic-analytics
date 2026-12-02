@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/" className="font-semibold text-brand">KMK Academic Analytics</Link>
               <nav className="flex gap-4 text-sm text-slate-600">
                 <Link href="/" className="hover:text-brand">Ringkasan</Link>
+                <Link href="/exam" className="hover:text-brand">Peperiksaan</Link>
                 {user.role === "admin" && (
                   <>
                     <Link href="/admin/data" className="hover:text-brand">Data</Link>
