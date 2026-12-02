@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
-import { currentUser } from "@/lib/session";
+import { realUser } from "@/lib/session";
 import { datasetByKey, referenceRows } from "@/lib/importers/datasets";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
-  const user = await currentUser();
+  const user = await realUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "Admin sahaja." }, { status: 403 });
   const ds = datasetByKey((await params).key);
   if (!ds?.template) return NextResponse.json({ error: "Tiada templat." }, { status: 404 });

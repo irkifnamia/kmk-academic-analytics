@@ -55,7 +55,7 @@ async function add(formData: FormData) {
 }
 
 export default async function Users({ searchParams }: { searchParams: Promise<{ s?: string; e?: string; ok?: string; code?: string }> }) {
-  await requireUser(["admin"]);
+  const me = await requireUser(["admin"]);
   const { s = "", e, ok, code } = await searchParams;
   const units = (await q<{ code: string }>(`select code from unit order by code`)).map((u) => u.code);
   const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean }>(
@@ -81,7 +81,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
         <h1 className="page-title">Pengguna</h1><Orbit />
         <p className="mt-1 text-sm text-muted">
           Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, TP).
-          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri.
+          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri. Tekan <b>Lihat sebagai</b> untuk melihat laman tepat seperti pengguna itu.
         </p>
       </div>
       {ok === "add" && <p className="text-sm text-green-700">✓ Akaun dicipta. Kod log masuk: <b>{code}</b>, kata laluan pertama = NO KP.</p>}
@@ -104,7 +104,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
 
       <div className="card overflow-x-auto p-0">
         <table className="tbl">
-          <thead><tr><th>Kod</th><th>Nama</th><th>Peranan & unit</th><th>Kata laluan</th><th>Status</th></tr></thead>
+          <thead><tr><th>Kod</th><th>Nama</th><th>Peranan & unit</th><th>Kata laluan</th><th>Status</th><th>Paparan</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className={u.active ? "" : "opacity-40"}>
@@ -130,6 +130,14 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     <input type="hidden" name="id" value={u.id} />
                     <button className="text-xs text-muted underline">{u.active ? "Aktif" : "Tidak aktif"}</button>
                   </form>
+                </td>
+                <td>
+                  {u.active && u.id !== me.id && (
+                    <form method="post" action="/viewas">
+                      <input type="hidden" name="id" value={u.id} />
+                      <button className="btn-ghost whitespace-nowrap py-1 text-xs" title={`Lihat laman seperti yang dilihat oleh ${u.name}`}>Lihat sebagai</button>
+                    </form>
+                  )}
                 </td>
               </tr>
             ))}

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string };
 
 const I = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -85,7 +85,16 @@ export default function Shell({ user, children }: { user: U | null; children: Re
         </div>
       </header>
 
-      {user.initialPw && (
+      {user.viewedBy && (
+        <div className="no-print bg-kgold text-navy-950">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-sm sm:px-8">
+            <p className="min-w-0"><span className="font-semibold">Paparan sebagai {user.name}</span> <span className="text-navy-900/70">· {user.code} · {user.roleLabel}</span></p>
+            <form method="post" action="/viewas/stop"><button className="rounded-full bg-navy-900 px-3 py-1 text-xs font-semibold text-white">Kembali ke admin ({user.viewedBy})</button></form>
+          </div>
+        </div>
+      )}
+
+      {user.initialPw && !user.viewedBy && (
         <div className="no-print border-b border-amber-200 bg-amber-50 text-sm text-amber-900">
           <div className="mx-auto max-w-7xl px-4 py-2 sm:px-8">
             Anda masih menggunakan nombor KP sebagai kata laluan. <Link href="/password" className="font-semibold underline">Tukar kata laluan</Link>

@@ -1,14 +1,15 @@
 import { Orbit } from "@/components/ui";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/session";
+import { realUser } from "@/lib/session";
 import { q } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { USER_COOKIE, signUser, pwVersionOf } from "@/lib/auth";
 
 async function change(formData: FormData) {
   "use server";
-  const u = await requireUser();
+  const u = await realUser();
+  if (!u) redirect("/login");
   const cur = String(formData.get("current") ?? "");
   const next = String(formData.get("next") ?? "");
   const again = String(formData.get("again") ?? "");
@@ -32,7 +33,7 @@ const ERR: Record<string, string> = {
 };
 
 export default async function PasswordPage({ searchParams }: { searchParams: Promise<{ e?: string; ok?: string }> }) {
-  await requireUser();
+  if (!(await realUser())) redirect("/login");
   const { e, ok } = await searchParams;
   return (
     <div className="mx-auto max-w-md card">

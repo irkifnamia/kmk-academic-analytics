@@ -40,3 +40,17 @@ export async function readUserCookie(v: string | undefined): Promise<{ id: numbe
 export async function pwVersionOf(hash: string | null) {
   return (await hmac(`pw:${hash ?? ""}`)).slice(0, 10);
 }
+
+/** Admin "view as": which staff member the admin is previewing. Signed and tied to the admin's own id. */
+export const VIEW_COOKIE = "kas_viewas";
+
+export async function signViewAs(adminId: number, targetId: number) {
+  return `${targetId}.${await hmac(`view:${adminId}:${targetId}`)}`;
+}
+
+export async function readViewAs(v: string | undefined, adminId: number): Promise<number | null> {
+  if (!v) return null;
+  const [id, sig] = v.split(".");
+  if (!id || !sig) return null;
+  return same(sig, await hmac(`view:${adminId}:${id}`)) ? Number(id) : null;
+}

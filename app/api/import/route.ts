@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { currentUser } from "@/lib/session";
+import { realUser } from "@/lib/session";
 import { tx } from "@/lib/db";
 import { readWorkbook } from "@/lib/importers/excel";
 import { datasetByKey } from "@/lib/importers/datasets";
@@ -8,7 +8,7 @@ import { REFRESH_SQL } from "@/lib/lecturers";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
-  const user = await currentUser();
+  const user = await realUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "Admin sahaja." }, { status: 403 });
 
   const form = await req.formData();

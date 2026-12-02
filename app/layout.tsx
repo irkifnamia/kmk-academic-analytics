@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ms">
       <body className="min-h-screen">
-        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial }}>
+        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial, viewedBy: user.viewedBy?.code }}>
           {children}
         </Shell>
       </body>
