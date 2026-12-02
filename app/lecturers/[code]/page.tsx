@@ -85,7 +85,7 @@ export default async function LecturerDetail({
 
   return (
     <>
-      <PrintHeader title="Profil pensyarah" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
+      <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
         {user.role !== "lecturer" ? <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link> : <span />}
@@ -101,9 +101,9 @@ export default async function LecturerDetail({
       </div>
 
       <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
-        <p className="text-xs text-navy-100/80 print:text-muted">{isSelf ? "Prestasi saya" : "Profil pensyarah"} · Sesi {session}</p>
+        <p className="text-xs text-navy-100/80 print:text-muted">{isSelf ? "Prestasi" : "Profil pensyarah"} · Sesi {session}</p>
         <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{me.name}</h1>
-        <Orbit />
+        <Orbit straight />
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, termName(term)].filter(Boolean).map((x) => (
             <span key={x} className="chip bg-white/10 text-white print:bg-navy-50 print:text-navy-900">{x}</span>

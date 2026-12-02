@@ -1,10 +1,11 @@
 
 /** The logo's yellow orbit, drawn as a single arc under page titles. */
-export function Orbit({ className = "orbit" }: { className?: string }) {
+export function Orbit({ className = "orbit", straight = false }: { className?: string; straight?: boolean }) {
+  const d = straight ? "M2 5 H 118" : "M2 8 C 30 -1, 90 -1, 118 6";
   return (
     <svg viewBox="0 0 120 10" className={className} aria-hidden>
-      <path d="M2 8 C 30 -1, 90 -1, 118 6" fill="none" stroke="#ffe500" strokeWidth="3" strokeLinecap="round" />
-      <path d="M2 8 C 30 -1, 90 -1, 118 6" fill="none" stroke="#2c3691" strokeWidth="1" strokeLinecap="round" opacity=".25" />
+      <path d={d} fill="none" stroke="#ffe500" strokeWidth="3" strokeLinecap="round" />
+      <path d={d} fill="none" stroke="#2c3691" strokeWidth="1" strokeLinecap="round" opacity=".25" />
     </svg>
   );
 }

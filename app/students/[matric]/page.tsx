@@ -73,7 +73,7 @@ export default async function StudentProfile({
 
   return (
     <>
-      <PrintHeader title="Profil pelajar" sub={`Sesi ${session} · Dijana ${genAt} oleh ${user.code}`} />
+      <PrintHeader title="PROFIL PELAJAR" sub={`Sesi ${session} · Dijana ${genAt} oleh ${user.code}`} />
 
       <div className="no-print mb-4 flex items-center justify-between gap-3">
         <Link href={`/students?session=${encodeURIComponent(session)}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pelajar</Link>
@@ -83,7 +83,7 @@ export default async function StudentProfile({
       <section className="rounded-2xl bg-navy-900 p-5 text-white sm:p-6 print:bg-white print:p-0 print:text-ink">
         <p className="text-xs text-navy-100/80 print:text-muted">Profil pelajar · Sesi {session}</p>
         <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl print:text-navy-900">{s.name}</h1>
-        <Orbit />
+        <Orbit straight />
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {[s.matric, s.gender === "L" ? "Lelaki" : s.gender === "P" ? "Perempuan" : null, `${s.aliran} ${s.jurusan}`, s.label,
             `Kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""}`].filter(Boolean).map((x) => (
