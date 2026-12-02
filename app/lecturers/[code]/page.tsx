@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GRADES } from "@/components/palette";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
@@ -220,6 +221,27 @@ export default async function LecturerDetail({
               );
             })()}
           </div>
+
+          {(() => {
+            // Grade attainment across the selected classes (PSPM grade counts)
+            const tot = classes.reduce((t, c) => t + c.n, 0);
+            const cnt = (gs: string[]) => classes.reduce((t, c) => t + gs.reduce((u, g) => u + Number(c.grades?.[g] ?? 0), 0), 0);
+            const items: [string, number][] = [["% A", cnt(["A"])], ["% A−", cnt(["A-"])], ["% C+ dan ke atas", cnt(GRADES.slice(0, GRADES.indexOf("C+") + 1))]];
+            return (
+              <div className="stat mt-3">
+                <p className="stat-label">Pencapaian gred PSPM</p>
+                <div className="mt-2 grid grid-cols-3 divide-x divide-line">
+                  {items.map(([k, n]) => (
+                    <div key={k} className="px-2 text-center first:pl-0 last:pr-0">
+                      <p className="text-2xl font-bold tabular-nums text-navy-900 sm:text-3xl">{tot ? `${((100 * n) / tot).toFixed(1)}%` : "—"}</p>
+                      <p className="mt-0.5 text-xs font-medium text-navy-800">{k}</p>
+                      <p className="text-[11px] text-muted">{n} / {tot} calon</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
             <Card title="Prestasi min"
