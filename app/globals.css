@@ -33,6 +33,12 @@ body { @apply bg-paper text-ink antialiased; font-feature-settings: "tnum" 1, "c
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 @layer components {
+  /* Official-slip style table (Slip Pencapaian PdP) */
+  .slip { border-collapse: collapse; }
+  .slip th, .slip td { border: 1px solid var(--color-line); padding: 4px 3px; }
+  @media (min-width: 640px) { .slip th, .slip td { padding: 4px 6px; } }
+  .slip thead th { background: var(--color-navy-50); color: var(--color-navy-900); font-weight: 600; }
+
 /* Surfaces */
 .card { @apply rounded-2xl border border-line bg-white p-5; }
 .card-tight { @apply rounded-2xl border border-line bg-white; }

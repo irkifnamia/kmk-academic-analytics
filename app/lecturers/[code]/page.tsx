@@ -10,6 +10,7 @@ import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/component
 import { GradeSpread, DivergingBars, BandSpread, PrintButton } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
+import { PdpSlip, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,12 @@ export default async function LecturerDetail({
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) all_etr
      from lr join staff st on st.id = lr.staff_id`, [session, term, me.unit]);
 
+  const slipP = q<SlipRow>(
+    `select subject, paper, unit, class, aliran_label, tov_grade, etr_grade, grade, tov_ng, etr_ng, ng
+     from v_lecturer where session = $1 and term = $2 and staff_id = $3 order by subject, class`, [session, term, me.id]);
+  const bandsP = q<Band>(`select min_score::float8 min_score, code, label from achievement_band`);
+  const scaleP = q<Scale>(`select grade, ng::float8 ng from grade_scale`);
+
   const belowEtrP = q<{ matric: string; student_name: string; class: string; subject: string; tov_grade: string; etr_grade: string; grade: string }>(
     `with ${LECTURER_RESULTS_CTE}
      select matric, student_name, class, subject, tov_grade, etr_grade, grade from lr
@@ -79,7 +86,7 @@ export default async function LecturerDetail({
      select term, tov_grade tov, grade, count(*)::int n from lr
      where staff_id = $3 and grade is not null group by 1, 2, 3`, [session, 0, me.id]);
 
-  const [summary, classes, [cmp], belowEtr, matrix] = await Promise.all([summaryP, classesP, cmpP, belowEtrP, matrixP]);
+  const [summary, classes, [cmp], belowEtr, matrix, slip, bands, scale] = await Promise.all([summaryP, classesP, cmpP, belowEtrP, matrixP, slipP, bandsP, scaleP]);
   const mx: MatrixCell[][] = [1, 2].map((t) => matrix.filter((m) => m.term === t));
   const mxAxis = matrixAxis(mx);
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
@@ -168,6 +175,11 @@ export default async function LecturerDetail({
               </div>
             </Card>
           </div>
+
+          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="Slip pencapaian PdP"
+            hint="Bilangan calon mengikut gred bagi setiap tutoran: TOV, sasaran (ETR = TOV + 1 gred) dan pencapaian PSPM. PNG = purata nilai gred.">
+            <PdpSlip rows={slip} bands={bands} scale={scale} semester={termName(term)} />
+          </Card>
 
           <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan calon mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
             <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
