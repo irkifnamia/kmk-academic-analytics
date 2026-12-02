@@ -59,7 +59,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Analisis pensyarah"
         sub={<>{user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}. ` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}. ` : "Semua pensyarah. "}
-          Disusun ikut <b>beza</b>: nilai tambah pelajar (skor vs TOV) berbanding purata subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
+          Disusun ikut <b>beza</b>: nilai tambah pelajar (skor vs TOV) berbanding min subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
@@ -77,13 +77,13 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
-            <Stat label="Atas purata" value={up} sub="beza ≥ +0.05" />
-            <Stat label="Bawah purata" value={down} sub="beza ≤ −0.05" tone={down ? "neg" : undefined} />
+            <Stat label="Atas min" value={up} sub="beza ≥ +0.05" />
+            <Stat label="Bawah min" value={down} sub="beza ≤ −0.05" tone={down ? "neg" : undefined} />
             <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-            <Card title="Beza setiap pensyarah" hint="Biru = di atas purata subjek, merah = di bawah.">
+            <Card title="Beza setiap pensyarah" hint="Biru = di atas min subjek, merah = di bawah.">
               <DivergingBars rows={rows.map((r) => ({ label: `${r.code} ${r.subjects.split(",")[0]}`, value: Number(r.beza ?? 0) }))} />
             </Card>
             <div className="grid content-start gap-6">

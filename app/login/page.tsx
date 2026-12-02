@@ -38,7 +38,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </div>
         <div className="relative max-w-md">
           <h1 className="text-4xl font-bold leading-tight">Analisis akademik untuk setiap kelas, subjek dan pelajar.</h1>
-          <p className="mt-4 text-navy-100/80">Keputusan PSPM berbanding TOV dan purata nasional, dalam satu tempat untuk warga kerja KMK.</p>
+          <p className="mt-4 text-navy-100/80">Keputusan PSPM berbanding TOV dan min nasional, dalam satu tempat untuk warga kerja KMK.</p>
         </div>
         <p className="text-xs text-navy-100/60">Kualiti Menjana Kecemerlangan</p>
       </section>

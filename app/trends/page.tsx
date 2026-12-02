@@ -69,8 +69,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
       </PageHeader>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card title="Purata PNGS dan NG subjek">
-          <TrendLines rows={sRows} domain={[3.4, 4]} series={[{ key: "pngs", label: "Purata PNGS", color: "#3b47b0" }, { key: "ng", label: "Purata NG subjek", color: "#c99000" }]} />
+        <Card title="Min PNGS dan NG subjek">
+          <TrendLines rows={sRows} domain={[3.4, 4]} series={[{ key: "pngs", label: "Min PNGS", color: "#3b47b0" }, { key: "ng", label: "Min NG subjek", color: "#c99000" }]} />
         </Card>
         <Card title="Peratus pelajar">
           <TrendLines rows={sRows} pct domain={[0, 100]} series={[{ key: "etr", label: "Capai ETR", color: "#3b47b0" }, { key: "pct4", label: "PNGS 4.00", color: "#e0242b" }]} />

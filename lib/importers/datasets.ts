@@ -356,8 +356,8 @@ function pspmDataset(term: 1 | 2): Dataset {
 type BenchRow = { term: number; label: string; subject: string; ng: number };
 const bmkpm: Dataset = {
   key: "bmkpm", perSession: true,
-  title: "Purata nasional BMKPM",
-  help: "Nilai gred purata nasional bagi setiap subjek, untuk perbandingan KMK vs BMKPM.",
+  title: "Min nasional BMKPM",
+  help: "Min nilai gred nasional bagi setiap subjek, untuk perbandingan KMK vs BMKPM.",
   template: {
     sheet: "BMKPM",
     columns: ["SEM", "PROGRAM", "KOD SUBJEK", "NG BMKPM"],

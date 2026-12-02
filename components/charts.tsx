@@ -67,7 +67,7 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
           <Bar dataKey="bmkpm" fill="#b9bed3" radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={[{ label: "NG KMK", color: "#3b47b0" }, { label: "NG BMKPM (purata nasional)", color: "#b9bed3" }]} />
+      <Swatches items={[{ label: "NG KMK", color: "#3b47b0" }, { label: "NG BMKPM (min nasional)", color: "#b9bed3" }]} />
     </div>
   );
 }

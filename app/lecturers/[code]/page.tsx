@@ -7,10 +7,10 @@ import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
 import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
-import { GradeSpread, DivergingBars, BandSpread, PrintButton } from "@/components/charts";
+import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
-import { PdpSlip, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
+import { PdpSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
 
@@ -45,20 +45,17 @@ export default async function LecturerDetail({
 
   const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
-    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bands: Record<string, number>;
+    score: string; subject_mean: string; beza: string; grades: Record<string, number>;
   }>(
     `with ${LECTURER_RESULTS_CTE},
      me as (select * from lr where staff_id = $3),
      g as (select class, subject, aliran_label, jsonb_object_agg(grade, c) grades
-           from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3),
-     b as (select class, subject, aliran_label, jsonb_object_agg(band, c) bands
-           from (select class, subject, aliran_label, band, count(*) c from me where band is not null group by 1, 2, 3, 4) x group by 1, 2, 3)
+           from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3)
      select me.class, me.subject, me.aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
-            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades, max(b.bands::text)::jsonb bands
+            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades
      from me
      left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
-     left join b on b.class = me.class and b.subject = me.subject and b.aliran_label = me.aliran_label
      group by me.class, me.subject, me.aliran_label order by me.subject, me.class, me.aliran_label`, [session, term, me.id]);
 
   // Same-unit and college comparison for context
@@ -94,8 +91,6 @@ export default async function LecturerDetail({
   const curN = cur.reduce((a, s) => a + s.n, 0);
   const curBeza = curN ? cur.reduce((a, s) => a + Number(s.beza) * s.n, 0) / curN : null;
   const curEtr = curN ? cur.reduce((a, s) => a + Number(s.pct_etr) * s.n, 0) / curN : null;
-  const bandTotals: Record<string, number> = {};
-  for (const c of classes) for (const [b, n] of Object.entries(c.bands ?? {})) bandTotals[b] = (bandTotals[b] ?? 0) + n;
   const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
   const isSelf = user.id === me.id;
 
@@ -112,6 +107,7 @@ export default async function LecturerDetail({
               <option value="1">{termName(1)}</option>{hasT2 && <option value="2">{termName(2)}</option>}
             </select>
           </Filters>
+          <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost">Cetak slip</Link>
           <PrintButton />
         </div>
       </div>
@@ -130,7 +126,7 @@ export default async function LecturerDetail({
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
-            <Stat label="Beza vs purata subjek" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `purata unit ${fmt.sign(cmp.unit_beza)}` : undefined}
+            <Stat label="Beza vs min subjek" value={fmt.sign(curBeza)} sub={cmp?.unit_beza != null ? `min unit ${fmt.sign(cmp.unit_beza)}` : undefined}
               tone={curBeza !== null && curBeza <= -0.05 ? "neg" : undefined} />
             <Stat label="Kedudukan" value={cur.map((s) => `${s.rank}/${s.of}`).join(" · ")} sub={`dalam subjek ${cur.map((s) => s.subject).join(", ")}`} />
             <Stat label="Capai ETR" value={fmt.pct(curEtr)} sub={`unit ${fmt.n0(cmp?.unit_etr)}% · kolej ${fmt.n0(cmp?.all_etr)}%`} />
@@ -138,7 +134,7 @@ export default async function LecturerDetail({
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Beza setiap kelas" hint="Nilai tambah kelas berbanding purata subjek yang sama">
+            <Card title="Beza setiap kelas" hint="Nilai tambah kelas berbanding min subjek yang sama">
               <DivergingBars rows={classes.map((c) => ({ label: rowLabel(c), value: Number(c.beza ?? 0) }))} />
             </Card>
             <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
@@ -146,39 +142,34 @@ export default async function LecturerDetail({
             </Card>
           </div>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.4fr] print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Band pencapaian pelajar" hint="Skor = NG PSPM − NG TOV">
-              <BandSpread rows={[...classes.map((c) => ({ label: rowLabel(c), counts: c.bands ?? {} })), ...(classes.length > 1 ? [{ label: "Semua", counts: bandTotals, strong: true }] : [])]} />
-              {summary.length > cur.length && (
-                <div className="mt-4 border-t border-line pt-3 text-sm">
-                  <p className="hint mb-2">Semua semester</p>
-                  {summary.map((s) => (
-                    <p key={`${s.term}${s.subject}`} className="flex justify-between py-0.5">
-                      <span className="text-muted">{termName(s.term)} · {s.subject}</span>
-                      <span className="tabular-nums"><span className={fmt.tone(s.beza)}>{fmt.sign(s.beza)}</span> <span className="text-muted">· {s.rank}/{s.of}</span></span>
-                    </p>
-                  ))}
-                </div>
-              )}
-            </Card>
-            <Card title="Kelas">
-              <div className="-mx-5 divide-y divide-line">
-                {classes.map((c) => (
-                  <div key={c.class + c.subject} className="px-5 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
-                      <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</p>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · purata subjek {fmt.sign(c.subject_mean)}</p>
+          <Card className="mt-6 print:mt-4" title="Kelas">
+            <div className="-mx-5 divide-y divide-line">
+              {classes.map((c) => (
+                <div key={c.class + c.subject} className="px-5 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
+                    <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</p>
                   </div>
+                  <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · min subjek {fmt.sign(c.subject_mean)}</p>
+                </div>
+              ))}
+            </div>
+            {summary.length > cur.length && (
+              <div className="mt-4 border-t border-line pt-3 text-sm">
+                <p className="hint mb-2">Semua semester</p>
+                {summary.map((s) => (
+                  <p key={`${s.term}${s.subject}`} className="flex justify-between py-0.5">
+                    <span className="text-muted">{termName(s.term)} · {s.subject}</span>
+                    <span className="tabular-nums"><span className={fmt.tone(s.beza)}>{fmt.sign(s.beza)}</span> <span className="text-muted">· {s.rank}/{s.of}</span></span>
+                  </p>
                 ))}
               </div>
-            </Card>
-          </div>
+            )}
+          </Card>
 
-          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="Slip pencapaian PdP"
-            hint="Bilangan calon mengikut gred bagi setiap tutoran: TOV, sasaran (ETR = TOV + 1 gred) dan pencapaian PSPM. PNG = purata nilai gred.">
-            <PdpSlip rows={slip} bands={bands} scale={scale} semester={termName(term)} />
+          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="Slip pencapaian PdP" action={<Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost no-print py-1 text-xs">Cetak slip</Link>}
+            hint="Bilangan calon mengikut gred bagi setiap tutoran: TOV, sasaran (ETR = TOV + 1 gred) dan pencapaian PSPM. PNG = min nilai gred.">
+            <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />
           </Card>
 
           <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan calon mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">

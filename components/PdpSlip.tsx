@@ -16,104 +16,181 @@ const avg = (xs: (string | null)[]) => {
 };
 const f2 = (v: number | null) => (v === null ? "—" : v.toFixed(2));
 
-/**
- * "Slip Pencapaian PdP Pensyarah", rebuilt from the data: for each subject, grade counts per tutorial
- * class for TOV, Sasaran (ETR = TOV + 1 grade) and Pencapaian (PSPM), each with its mean NG (PNG),
- * then the overall means with their grade interpretation and the lonjakan band.
- */
-export function PdpSlip({ rows, bands, scale, semester }: { rows: SlipRow[]; bands: Band[]; scale: Scale[]; semester: string }) {
-  const bySubject = [...new Set(rows.map((r) => r.subject))];
-  // Interpretation of a mean NG = the highest grade whose NG does not exceed it (1.94 → C-, 3.93 → A-)
-  const interp = (v: number | null) => (v === null ? "—" : [...scale].sort((a, b) => b.ng - a.ng).find((s) => v + 1e-9 >= s.ng)?.grade ?? "F");
-  const band = (v: number | null) => (v === null ? null : [...bands].sort((a, b) => b.min_score - a.min_score).find((b) => v + 1e-9 >= b.min_score) ?? null);
+const SECTIONS = [
+  { title: "TOV", g: "tov_grade", ng: "tov_ng" },
+  { title: "SASARAN", g: "etr_grade", ng: "etr_ng" },
+  { title: "PENCAPAIAN", g: "grade", ng: "ng" },
+] as const;
 
+type Group = { class: string; aliran: string; label: string };
+export type SlipData = {
+  subject: string; paper: string; unit: string; n: number; semesters: number[];
+  groups: Group[];
+  /** per section: rows of { counts per grade, png } in group order */
+  tables: { title: string; rows: { counts: Record<string, number>; png: number | null }[] }[];
+  max: number; lo: number; hi: number;
+  mTov: number | null; mEtr: number | null; mAct: number | null; lonjak: number | null;
+  iTov: string; iEtr: string; iAct: string; band: Band | null;
+};
+
+/** Everything the slip shows, per subject. SES 3|4 classes sit in semester term + 2. */
+export function buildSlips(rows: SlipRow[], bands: Band[], scale: Scale[], term: number): SlipData[] {
+  // Interpretation of a mean NG = the highest grade whose NG does not exceed it (1.94 → C-, 3.93 → A-)
+  const byNg = [...scale].sort((a, b) => b.ng - a.ng);
+  const interp = (v: number | null) => (v === null ? "—" : byNg.find((s) => v + 1e-9 >= s.ng)?.grade ?? "F");
+  const byMin = [...bands].sort((a, b) => b.min_score - a.min_score);
+  const bandOf = (v: number | null) => (v === null ? null : byMin.find((b) => v + 1e-9 >= b.min_score) ?? null);
+
+  return [...new Set(rows.map((r) => r.subject))].map((subject) => {
+    const rs = rows.filter((r) => r.subject === subject);
+    const raw = [...new Map(rs.map((r) => [`${r.class}|${r.aliran_label}`, { class: r.class, aliran: r.aliran_label }])).values()]
+      .sort((a, b) => a.class.localeCompare(b.class) || a.aliran.localeCompare(b.aliran));
+    const mixed = new Set(raw.map((g) => g.aliran)).size > 1;
+    const groups = raw.map((g) => ({ ...g, label: mixed ? `${g.class} ${SHORT[g.aliran] ?? g.aliran}` : g.class }));
+    const tables = SECTIONS.map((s) => ({
+      title: s.title,
+      rows: groups.map((gr) => {
+        const mine = rs.filter((r) => r.class === gr.class && r.aliran_label === gr.aliran);
+        const counts = Object.fromEntries(GRADES.map((g) => [g, mine.filter((r) => r[s.g] === g).length]));
+        return { counts, png: avg(mine.map((r) => r[s.ng])) };
+      }),
+    }));
+    const all = tables.flatMap((t) => t.rows.flatMap((r) => Object.values(r.counts)));
+    const present = GRADES.map((g, i) => (tables.some((t) => t.rows.some((r) => r.counts[g])) ? i : -1)).filter((i) => i >= 0);
+    const withTov = rs.filter((r) => r.tov_ng !== null && r.ng !== null);
+    const a = avg(withTov.map((r) => r.ng)), t = avg(withTov.map((r) => r.tov_ng));
+    const lonjak = a !== null && t !== null ? a - t : null;
+    const mTov = avg(rs.map((r) => r.tov_ng)), mEtr = avg(rs.map((r) => r.etr_ng)), mAct = avg(rs.map((r) => r.ng));
+    return {
+      subject, paper: rs.find((r) => r.paper)?.paper ?? subject, unit: rs.find((r) => r.unit)?.unit ?? "", n: rs.length,
+      semesters: [...new Set(groups.map((g) => (g.aliran === "SES-3|4" ? term + 2 : term)))].sort(),
+      groups, tables, max: Math.max(1, ...all), lo: Math.min(...present), hi: Math.max(...present),
+      mTov, mEtr, mAct, lonjak, iTov: interp(mTov), iEtr: interp(mEtr), iAct: interp(mAct), band: bandOf(lonjak),
+    };
+  });
+}
+
+/** Density shading: navy, stronger as the count approaches the largest count in the subject's three tables. */
+function heat(n: number, max: number): React.CSSProperties | undefined {
+  if (!n) return undefined;
+  const a = 0.1 + 0.75 * (n / max);
+  return { background: `rgba(43, 54, 145, ${a.toFixed(3)})`, color: a > 0.5 ? "#fff" : "#141a4d" };
+}
+
+/** In-profile version: shaded cells, compact on phones (unused grade columns and "No" hidden). */
+export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: string }) {
   return (
     <div className="space-y-8 print:space-y-6">
-      {bySubject.map((sub) => {
-        const rs = rows.filter((r) => r.subject === sub);
-        const groups = [...new Map(rs.map((r) => [`${r.class}|${r.aliran_label}`, { class: r.class, aliran: r.aliran_label }])).values()]
-          .sort((a, b) => a.class.localeCompare(b.class) || a.aliran.localeCompare(b.aliran));
-        const showAliran = new Set(groups.map((g) => g.aliran)).size > 1;
-        const paper = rs.find((r) => r.paper)?.paper ?? sub;
-        const unit = rs.find((r) => r.unit)?.unit ?? "";
-        const sections: { title: string; g: keyof SlipRow; ng: keyof SlipRow }[] = [
-          { title: "TOV", g: "tov_grade", ng: "tov_ng" },
-          { title: "SASARAN", g: "etr_grade", ng: "etr_ng" },
-          { title: "PENCAPAIAN", g: "grade", ng: "ng" },
-        ];
-        // Official slip lists A … F. On phones, grades nobody has in any of the three tables are hidden to save width.
-        const used = GRADES;
-        const present = new Set(rs.flatMap((r) => [r.tov_grade, r.etr_grade, r.grade]).filter(Boolean) as string[]);
-        const lo = Math.min(...[...present].map((g) => GRADES.indexOf(g))), hi = Math.max(...[...present].map((g) => GRADES.indexOf(g)));
-        const col = (g: string) => (GRADES.indexOf(g) < lo || GRADES.indexOf(g) > hi ? "hidden sm:table-cell print:table-cell" : "");
-        const mTov = avg(rs.map((r) => r.tov_ng)), mEtr = avg(rs.map((r) => r.etr_ng)), mAct = avg(rs.map((r) => r.ng));
-        const withTov = rs.filter((r) => r.tov_ng !== null && r.ng !== null);
-        const lonjak = avg(withTov.map((r) => r.ng)) !== null && avg(withTov.map((r) => r.tov_ng)) !== null
-          ? avg(withTov.map((r) => r.ng))! - avg(withTov.map((r) => r.tov_ng))! : null;
-        const b = band(lonjak);
-
+      {slips.map((d) => {
+        const col = (i: number) => (i < d.lo || i > d.hi ? "hidden sm:table-cell print:table-cell" : "");
         return (
-          <div key={sub} className="break-inside-avoid">
+          <div key={d.subject} className="break-inside-avoid">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <p className="font-semibold text-navy-900">{paper} {unit}</p>
-              <p className="text-xs text-muted">{semester} · {rs.length} calon</p>
+              <p className="font-semibold text-navy-900">{d.paper} {d.unit}</p>
+              <p className="text-xs text-muted">{semester} · {d.n} calon</p>
             </div>
-
             <div className="space-y-4">
-              {sections.map((s) => (
-                <div key={s.title}>
-                  <p className="mb-1 text-xs font-bold text-navy-900">{s.title}</p>
-                  <div className="-mx-1 overflow-x-auto px-1">
-                    <table className="slip w-full text-center text-xs tabular-nums">
-                      <thead>
-                        <tr><th className="hidden w-8 sm:table-cell print:table-cell">No</th><th className="text-left">Tutoran</th>{used.map((g) => <th key={g} className={col(g)}>{g}</th>)}<th>PNG</th></tr>
-                      </thead>
-                      <tbody>
-                        {groups.map((gr, i) => {
-                          const mine = rs.filter((r) => r.class === gr.class && r.aliran_label === gr.aliran);
-                          const png = avg(mine.map((r) => r[s.ng] as string | null));
-                          return (
-                            <tr key={gr.class + gr.aliran}>
-                              <td className="hidden sm:table-cell print:table-cell">{i + 1}</td>
-                              <td className="whitespace-nowrap text-left font-medium">{gr.class}{showAliran && <span className="block font-normal text-muted sm:ml-1 sm:inline print:ml-1 print:inline">{SHORT[gr.aliran] ?? gr.aliran}</span>}</td>
-                              {used.map((g) => {
-                                const n = mine.filter((r) => r[s.g] === g).length;
-                                return <td key={g} className={`${col(g)} ${n ? "font-semibold text-navy-900" : "text-muted/60"}`}>{n}</td>;
-                              })}
-                              <td className="font-semibold">{f2(png)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+              {d.tables.map((t) => (
+                <div key={t.title}>
+                  <p className="mb-1 text-xs font-bold text-navy-900">{t.title}</p>
+                  <table className="slip w-full text-center text-xs tabular-nums">
+                    <thead>
+                      <tr><th className="hidden w-8 sm:table-cell print:table-cell">No</th><th className="text-left">Tutoran</th>
+                        {GRADES.map((g, i) => <th key={g} className={col(i)}>{g}</th>)}<th>PNG</th></tr>
+                    </thead>
+                    <tbody>
+                      {d.groups.map((gr, gi) => {
+                        const r = t.rows[gi];
+                        return (
+                          <tr key={gr.label}>
+                            <td className="hidden sm:table-cell print:table-cell">{gi + 1}</td>
+                            <td className="whitespace-nowrap text-left font-medium">{gr.class}
+                              {gr.label !== gr.class && <span className="block font-normal text-muted sm:ml-1 sm:inline print:ml-1 print:inline">{SHORT[gr.aliran] ?? gr.aliran}</span>}</td>
+                            {GRADES.map((g, i) => (
+                              <td key={g} className={`${col(i)} ${r.counts[g] ? "font-semibold" : "text-muted/50"}`} style={heat(r.counts[g], d.max)}>{r.counts[g]}</td>
+                            ))}
+                            <td className="font-semibold">{f2(r.png)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               ))}
             </div>
-
-            <div className="mt-4 overflow-x-auto">
-              <table className="slip w-full text-center text-xs">
-                <thead>
-                  <tr><th rowSpan={2} className="text-left">Min<span className="hidden sm:inline print:inline"> keseluruhan</span></th><th>TOV</th><th>Sasaran</th><th><span className="sm:hidden print:hidden">Capai</span><span className="hidden sm:inline print:inline">Pencapaian</span></th><th><span className="sm:hidden print:hidden">Lonjak</span><span className="hidden sm:inline print:inline">Lonjakan</span></th></tr>
-                  <tr className="text-[10px]"><th>Min PNG</th><th>Min PNG</th><th>Min PNG</th><th>Band</th></tr>
-                </thead>
-                <tbody>
-                  <tr className="text-sm font-bold text-navy-900 tabular-nums">
-                    <td className="text-left text-xs font-normal text-muted">Nilai</td>
-                    <td>{f2(mTov)}</td><td>{f2(mEtr)}</td><td>{f2(mAct)}</td>
-                    <td>{b?.code ?? "—"} <span className="block text-xs font-normal text-muted sm:inline print:inline">({lonjak === null ? "—" : `${lonjak >= 0 ? "+" : "−"}${Math.abs(lonjak).toFixed(2)}`})</span></td>
-                  </tr>
-                  <tr className="font-semibold">
-                    <td className="text-left text-xs font-normal text-muted">Interpretasi</td>
-                    <td>{interp(mTov)}</td><td>{interp(mEtr)}</td><td>{interp(mAct)}</td>
-                    <td className={b && b.min_score >= 0.33 ? "text-navy-700" : b && b.min_score < 0 ? "text-kred-700" : ""}>{b?.label ?? "—"}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <table className="slip mt-4 w-full text-center text-xs">
+              <thead>
+                <tr><th rowSpan={2} className="text-left">Min<span className="hidden sm:inline print:inline"> keseluruhan</span></th><th>TOV</th><th>Sasaran</th>
+                  <th><span className="sm:hidden print:hidden">Capai</span><span className="hidden sm:inline print:inline">Pencapaian</span></th>
+                  <th><span className="sm:hidden print:hidden">Lonjak</span><span className="hidden sm:inline print:inline">Lonjakan</span></th></tr>
+                <tr className="text-[10px]"><th>Min PNG</th><th>Min PNG</th><th>Min PNG</th><th>Band</th></tr>
+              </thead>
+              <tbody>
+                <tr className="text-sm font-bold text-navy-900 tabular-nums">
+                  <td className="text-left text-xs font-normal text-muted">Nilai</td>
+                  <td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td><td>{f2(d.mAct)}</td>
+                  <td>{d.band?.code ?? "—"} <span className="block text-xs font-normal text-muted sm:inline print:inline">({d.lonjak === null ? "—" : `${d.lonjak >= 0 ? "+" : "−"}${Math.abs(d.lonjak).toFixed(2)}`})</span></td>
+                </tr>
+                <tr className="font-semibold">
+                  <td className="text-left text-xs font-normal text-muted">Interpretasi</td>
+                  <td>{d.iTov}</td><td>{d.iEtr}</td><td>{d.iAct}</td>
+                  <td className={d.band && d.band.min_score >= 0.33 ? "text-navy-700" : d.band && d.band.min_score < 0 ? "text-kred-700" : ""}>{d.band?.label ?? "—"}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         );
       })}
     </div>
+  );
+}
+
+/** Official KMK "Slip Pencapaian PdP Pensyarah" layout: black ruled tables, one subject per printed page. */
+export function OfficialSlip({ d, name, session }: { d: SlipData; name: string; session: string }) {
+  return (
+    <article className="official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0">
+      <div className="text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={64} height={64} loading="eager" className="mx-auto h-16 w-16" />
+        <p className="mt-2 text-xl tracking-wide">KOLEJ MATRIKULASI KEDAH</p>
+        <p className="text-[10px] tracking-wide">KEMENTERIAN PENDIDIKAN MALAYSIA</p>
+        <h1 className="mt-2 text-2xl font-extrabold">SLIP PENCAPAIAN PdP PENSYARAH</h1>
+      </div>
+
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
+        <dt className="text-right">Nama :</dt><dd className="font-bold">{name}</dd>
+        <dt className="text-right">Kod Subjek :</dt><dd>{d.paper} {d.unit}</dd>
+        <dt className="text-right">Semester :</dt>
+        <dd className="flex gap-16"><span>{d.semesters.join(" / ")}</span><span>Sesi: <span className="ml-3">{session}</span></span></dd>
+      </dl>
+
+      {d.tables.map((t) => (
+        <section key={t.title} className="mt-6">
+          <p className="text-sm font-bold">{t.title}</p>
+          <table className="official w-full table-fixed text-center text-sm tabular-nums">
+            <colgroup><col className="w-[6%]" /><col className="w-[17%]" />{GRADES.map((g) => <col key={g} />)}<col className="w-[8%]" /></colgroup>
+            <thead><tr><th className="w-10">No</th><th>TUTORAN</th>{GRADES.map((g) => <th key={g}>{g}</th>)}<th>PNG</th></tr></thead>
+            <tbody>
+              {d.groups.map((gr, gi) => (
+                <tr key={gr.label}>
+                  <td>{gi + 1}</td><td className="whitespace-nowrap">{gr.label}</td>
+                  {GRADES.map((g) => <td key={g}>{t.rows[gi].counts[g]}</td>)}
+                  <td>{f2(t.rows[gi].png)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+
+      <table className="official mt-8 w-full text-center text-sm">
+        <tbody>
+          <tr><td rowSpan={3} className="w-[22%]">MIN KESELURUHAN</td><td>TOV</td><td>SASARAN</td><td>PENCAPAIAN</td><td>LONJAKAN</td></tr>
+          <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td><td>MIN PNG</td><td>Gred</td></tr>
+          <tr className="font-bold"><td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td><td>{f2(d.mAct)}</td><td>{d.band?.code ?? "—"}</td></tr>
+          <tr><td>INTERPRETASI</td><td className="font-bold">{d.iTov}</td><td className="font-bold">{d.iEtr}</td><td className="font-bold">{d.iAct}</td><td className="font-bold">{d.band?.label ?? "—"}</td></tr>
+        </tbody>
+      </table>
+    </article>
   );
 }

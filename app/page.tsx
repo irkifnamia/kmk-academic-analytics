@@ -81,7 +81,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <Link href="/lecturers" className="mb-6 block rounded-2xl bg-navy-900 p-5 text-white">
           <p className="text-sm text-navy-100/80">Kelas anda · {mine.classes} kelas, {mine.n} calon</p>
           <div className="mt-3 grid grid-cols-3 gap-3">
-            <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.beza)}</p><p className="text-xs text-navy-100/70">beza vs purata subjek</p></div>
+            <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.beza)}</p><p className="text-xs text-navy-100/70">beza vs min subjek</p></div>
             <div><p className="text-2xl font-bold tabular-nums">{fmt.n0(mine.etr)}%</p><p className="text-xs text-navy-100/70">capai ETR</p></div>
             <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.score)}</p><p className="text-xs text-navy-100/70">skor vs TOV</p></div>
           </div>
@@ -92,13 +92,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Pelajar" value={k.students} sub={`SDS ${k.sds} · SES ${k.ses}`} />
         <Stat label="Pensyarah" value={k.lecturers} sub="mengajar sesi ini" />
-        <Stat label="Purata PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
+        <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
         <Stat label="Capai ETR" value={`${fmt.n1(k.etr)}%`} sub="gred ≥ TOV + 1 gred" />
-        <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="purata nilai tambah" />
+        <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="min nilai tambah" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Card title="NG KMK berbanding purata nasional" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
+        <Card title="NG KMK berbanding min nasional" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
           <CompareBars rows={subjects.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, kmk: Number(s.kmk), bmkpm: s.bmkpm === null ? null : Number(s.bmkpm) }))} />
         </Card>
         <div className="grid gap-6">
@@ -108,7 +108,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
               counts: Object.fromEntries(bands.filter((b) => b.term === t).map((b) => [b.band, b.n])),
             }))} />
           </Card>
-          <Card title="Purata PNGS mengikut program">
+          <Card title="Min PNGS mengikut program">
             <GroupedBars domain={[3, 4]} rows={progs.map((p) => ({ label: SHORT[p.label] ?? p.label, t1: p.t1 === null ? null : Number(p.t1), t2: p.t2 === null ? null : Number(p.t2) }))}
               series={[{ key: "t1", label: "Sem I / III", color: PROG_COLOR["SDS-1|2"] }, { key: "t2", label: "Sem II / IV", color: PROG_COLOR["SES-1|2"] }]} />
           </Card>

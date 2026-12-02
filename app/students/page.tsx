@@ -139,15 +139,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Pelajar" value={k.n} sub={`L ${k.l} · P ${k.p}`} />
-        <Stat label="Purata PNGS" value={fmt.n2(k.pngs)} sub={term === 1 ? "Sem I / III" : "Sem II / IV"} />
-        <Stat label="Purata PNGK" value={fmt.n2(k.pngk)} sub="kumulatif" />
+        <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={term === 1 ? "Sem I / III" : "Sem II / IV"} />
+        <Stat label="Min PNGK" value={fmt.n2(k.pngk)} sub="kumulatif" />
         <Stat label="PNGS 4.00" value={fmt.pct(k.pct4)} sub="daripada pelajar" />
         <Stat label="PNGS ≥ 3.50" value={fmt.pct(k.pct35)} sub="daripada pelajar" />
         <Stat label="Perlu perhatian" value={k.risk} sub={`PNGS < ${risk.toFixed(2)}`} tone={Number(k.risk) > 0 ? "neg" : undefined} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card title="Taburan PNGS" hint={`Merah = di bawah ambang ${risk.toFixed(2)}. Purata lelaki ${fmt.n2(k.pngs_l)}, perempuan ${fmt.n2(k.pngs_p)}.`}>
+        <Card title="Taburan PNGS" hint={`Merah = di bawah ambang ${risk.toFixed(2)}. Min lelaki ${fmt.n2(k.pngs_l)}, perempuan ${fmt.n2(k.pngs_p)}.`}>
           <Histogram bins={bins} />
         </Card>
         <Card title="PNGS mengikut aliran" hint="Sem I/III berbanding Sem II/IV">

@@ -37,6 +37,10 @@ body { @apply bg-paper text-ink antialiased; font-feature-settings: "tnum" 1, "c
   .slip { border-collapse: collapse; }
   .slip th, .slip td { border: 1px solid var(--color-line); padding: 4px 3px; }
   @media (min-width: 640px) { .slip th, .slip td { padding: 4px 6px; } }
+  /* Official KMK slip: plain black ruled tables */
+  .official { border-collapse: collapse; }
+  .official th, .official td { border: 1px solid #000; padding: 2px 4px; font-weight: inherit; }
+  .official-slip + .official-slip { margin-top: 2rem; }
   .slip thead th { background: var(--color-navy-50); color: var(--color-navy-900); font-weight: 600; }
 
 /* Surfaces */
@@ -86,6 +90,8 @@ select.input { @apply pr-8; }
   .card, .stat, .card-tight { border-color: #d5d9e6 !important; break-inside: avoid; padding: 12px !important; }
   body { font-size: 12px; }
   .print-break { break-before: page; }
+  .official-slip { break-after: page; }
+  .official-slip:last-child { break-after: auto; }
   .recharts-tooltip-wrapper, .recharts-tooltip-cursor { display: none !important; }
   .print\:break-inside-auto { break-inside: auto !important; }
   a { color: inherit !important; text-decoration: none !important; }

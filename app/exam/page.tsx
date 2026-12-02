@@ -93,7 +93,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Analisis peperiksaan" sub="Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV (gred SPM) dan purata nasional BMKPM.">
+      <PageHeader title="Analisis peperiksaan" sub="Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV (gred SPM) dan min nasional BMKPM.">
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(t)} className="input">
@@ -109,7 +109,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
       {!subjects.length ? <Empty>Tiada keputusan untuk pilihan ini.</Empty> : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Stat label="Purata NG" value={fmt.n2(k.ng)} sub={`${k.students} pelajar · ${k.n} gred`} />
+            <Stat label="Min NG" value={fmt.n2(k.ng)} sub={`${k.students} pelajar · ${k.n} gred`} />
             <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" />
             <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
             <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
@@ -152,7 +152,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
 
               <div className="grid gap-6 xl:grid-cols-2">
                 <Card title="Pensyarah mengikut nilai tambah"
-                  hint={`Skor pelajar vs TOV ditolak purata subjek (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
+                  hint={`Skor pelajar vs TOV ditolak min subjek (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
                   <DivergingBars rows={lecturers.map((l) => ({
                     label: l.visible ? l.code : (lecLabel.get(l.staff_id) ?? "").replace("Pensyarah ", "P"),
                     value: Number(l.score ?? 0) - subMean,
