@@ -6,6 +6,7 @@ import { studentScope } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt, Orbit } from "@/components/ui";
 import { SubjectJourney, PrintButton } from "@/components/charts";
 import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
+import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,9 @@ export default async function StudentProfile({
   const finalNg = (r: (typeof subjects)[number]) => Number(lastTerm === 2 ? r.ng2 ?? r.ng1 : r.ng1);
   const reached = subjects.filter((r) => r.etr_ng !== null && finalNg(r) >= Number(r.etr_ng));
   const below = subjects.filter((r) => r.etr_ng !== null && finalNg(r) < Number(r.etr_ng));
+  const mx: MatrixCell[][] = (["g1", "g2"] as const).map((k) =>
+    subjects.filter((r) => r[k]).map((r) => ({ tov: r.tov, grade: r[k]!, n: 1, labels: [r.subject] })));
+  const mxAxis = matrixAxis(mx);
   const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
 
   return (
@@ -120,6 +124,12 @@ export default async function StudentProfile({
           </ul>
         </Card>
       </div>
+
+      <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Setiap subjek diletakkan mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
+        <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
+          {mx.map((cells, i) => <GradeMatrix key={i} title={`PSPM ${semName(i + 1)}`} cells={cells} axis={mxAxis} />)}
+        </div>
+      </Card>
 
       <Card className="mt-6" title="Keputusan subjek" hint="ETR = satu gred di atas TOV. Skor = NG PSPM − NG TOV. Purata kelas untuk perbandingan.">
         <div className="hidden overflow-x-auto md:block print:block">

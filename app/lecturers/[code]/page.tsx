@@ -9,6 +9,7 @@ const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · 
 import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
 import { GradeSpread, DivergingBars, BandSpread, PrintButton } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
+import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,15 @@ export default async function LecturerDetail({
      select matric, student_name, class, subject, tov_grade, etr_grade, grade from lr
      where staff_id = $3 and etr_ng is not null and ng < etr_ng order by class, ng, student_name`, [session, term, me.id]);
 
-  const [summary, classes, [cmp], belowEtr] = await Promise.all([summaryP, classesP, cmpP, belowEtrP]);
+  // TOV × PSPM grade matrix for both semesters (all of this lecturer's classes)
+  const matrixP = q<{ term: number; tov: string | null; grade: string; n: number }>(
+    `with ${LECTURER_RESULTS_CTE}
+     select term, tov_grade tov, grade, count(*)::int n from lr
+     where staff_id = $3 and grade is not null group by 1, 2, 3`, [session, 0, me.id]);
+
+  const [summary, classes, [cmp], belowEtr, matrix] = await Promise.all([summaryP, classesP, cmpP, belowEtrP, matrixP]);
+  const mx: MatrixCell[][] = [1, 2].map((t) => matrix.filter((m) => m.term === t));
+  const mxAxis = matrixAxis(mx);
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
   const cur = summary.filter((s) => s.term === term);
   const curN = cur.reduce((a, s) => a + s.n, 0);
@@ -159,6 +168,12 @@ export default async function LecturerDetail({
               </div>
             </Card>
           </div>
+
+          <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan calon mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
+            <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
+              {mx.map((cells, i) => <GradeMatrix key={i} title={termName(i + 1)} cells={cells} axis={mxAxis} />)}
+            </div>
+          </Card>
 
           <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Pelajar belum capai ETR (${belowEtr.length})`} hint="Gred PSPM di bawah ETR (TOV + 1 gred). Senarai susulan untuk kelas ini.">
             {!belowEtr.length ? <p className="text-sm text-muted">Semua pelajar mencapai ETR.</p> : (
