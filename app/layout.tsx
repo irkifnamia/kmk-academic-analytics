@@ -24,8 +24,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/students" className="hover:text-brand">Pelajar</Link>
                 <Link href="/lecturers" className="hover:text-brand">{user.role === "lecturer" ? "Prestasi saya" : "Pensyarah"}</Link>
                 <Link href="/trends" className="hover:text-brand">Trend</Link>
-                <Link href="/items" className="hover:text-brand">Analisis item</Link>
-                {(user.role === "admin" || user.role === "management") && <Link href="/assistant" className="hover:text-brand">Pembantu AI</Link>}
                 {user.role === "admin" && (
                   <>
                     <Link href="/admin/data" className="hover:text-brand">Data</Link>

@@ -54,8 +54,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
        (select count(*) from result where session = $1 and exam = 'PSPM1')::int as pspm1,
        (select count(*) from result where session = $1 and exam = 'PSPM2')::int as pspm2,
        (select count(*) from benchmark where session = $1)::int as bmkpm,
-       (select count(*) from tov_map)::int as rujukan,
-       (select count(*) from assessment where session = $1)::int as item`, [session]);
+       (select count(*) from tov_map)::int as rujukan`, [session]);
   const last = await q<{ dataset: string; at: string; by_user: string; file_name: string }>(
     `select distinct on (dataset) dataset, at, by_user, file_name from import_log
      where session = $1 or session is null order by dataset, at desc`, [session]);
@@ -63,11 +62,11 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
   const count: Record<string, string> = {
     pelajar: `${c.pelajar} pelajar`, spm: `${c.spm} gred SPM`, pensyarah: `${c.pensyarah} akaun`,
     mengajar: `Sem 1: ${c.mengajar1} · Sem 2: ${c.mengajar2}`, pspm1: `${c.pspm1} gred`, pspm2: `${c.pspm2} gred`,
-    bmkpm: `${c.bmkpm} subjek`, item: `${c.item} ujian`, rujukan: `${c.rujukan} padanan TOV`,
+    bmkpm: `${c.bmkpm} subjek`, rujukan: `${c.rujukan} padanan TOV`,
   };
   const done: Record<string, boolean> = {
     pelajar: c.pelajar > 0, spm: c.spm > 0, pensyarah: c.pensyarah > 1, mengajar: c.mengajar1 > 0,
-    pspm1: c.pspm1 > 0, pspm2: c.pspm2 > 0, bmkpm: c.bmkpm > 0, item: c.item > 0, rujukan: c.rujukan > 0,
+    pspm1: c.pspm1 > 0, pspm2: c.pspm2 > 0, bmkpm: c.bmkpm > 0, rujukan: c.rujukan > 0,
   };
 
   return (
