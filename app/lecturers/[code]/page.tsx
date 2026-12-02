@@ -9,7 +9,7 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
 import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
-import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
+import { GradeSpread, BenchmarkBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
 import { PdpSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
@@ -63,7 +63,7 @@ export default async function LecturerDetail({
 
   const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
-    score: string; subject_mean: string; beza: string; grades: Record<string, number>;
+    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bmkpm: string | null;
   }>(
     `with ${LECTURER_RESULTS_CTE},
      me as (select * from lr where staff_id = $3),
@@ -71,9 +71,11 @@ export default async function LecturerDetail({
            from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3)
      select me.class, me.subject, me.aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
-            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades
+            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades,
+            max(bm.ng_bmkpm) bmkpm
      from me
      left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
+     left join benchmark bm on bm.session = me.session and bm.term = me.term and bm.aliran_label = me.aliran_label and bm.subject = me.subject
      group by me.class, me.subject, me.aliran_label order by me.subject, me.class, me.aliran_label`, [session, term, me.id]);
 
   // Same-unit and college comparison for context
@@ -160,13 +162,28 @@ export default async function LecturerDetail({
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Beza setiap kelas berbanding min KMK"
-              hint="Skor kelas (NG PSPM − NG TOV) tolak min KMK bagi subjek dan program yang sama. Tekan bar untuk butiran.">
-              <DivergingBars labelWidth={132} rows={classes.map((c) => ({
-                label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`,
-                value: Number(c.beza ?? 0),
-                detail: [`Skor kelas ${fmt.sign(c.score)}`, `Min KMK ${c.subject} ${SHORT[c.aliran_label] ?? ""} ${fmt.sign(c.subject_mean)}`],
-              }))} />
+            <Card title="Prestasi kelas berbanding KMK dan BMKPM"
+              hint="Biru: nilai tambah (NG PSPM − NG TOV) vs min KMK. Emas: NG PSPM vs min BMKPM. Subjek dan program sama.">
+              <BenchmarkBars rows={[
+                ...classes.map((c) => {
+                  const p = SHORT[c.aliran_label] ?? c.aliran_label;
+                  const vb = c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm);
+                  return {
+                    label: `${c.class} · ${c.subject} · ${p}`, kmk: Number(c.beza ?? 0), bmkpm: vb,
+                    detail: [`${c.n} calon`, `Skor kelas ${fmt.sign(c.score)} · min KMK ${fmt.sign(c.subject_mean)} → ${fmt.sign(c.beza)}`,
+                      c.bmkpm === null ? "Tiada data BMKPM" : `NG kelas ${fmt.n2(c.ng)} · min BMKPM ${fmt.n2(c.bmkpm)} → ${fmt.sign(vb)}`],
+                  };
+                }),
+                ...(classes.length > 1 ? [(() => {
+                  const n = classes.reduce((a, c) => a + c.n, 0);
+                  const bm = classes.filter((c) => c.bmkpm !== null);
+                  const nb = bm.reduce((a, c) => a + c.n, 0);
+                  const k = classes.reduce((a, c) => a + Number(c.beza ?? 0) * c.n, 0) / n;
+                  const b = nb ? bm.reduce((a, c) => a + (Number(c.ng) - Number(c.bmkpm)) * c.n, 0) / nb : null;
+                  return { label: "Keseluruhan", strong: true, kmk: k, bmkpm: b,
+                    detail: [`${n} calon, ${classes.length} kelas`, `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
+                })()] : []),
+              ]} />
             </Card>
             <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
               <GradeSpread labelWidth={132} rows={classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, total: c.n, counts: c.grades ?? {} }))} />

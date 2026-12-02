@@ -75,6 +75,61 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
   );
 }
 
+/**
+ * Two comparisons per row around zero: vs min KMK (navy) and vs min BMKPM (gold).
+ * Bar colour = which comparison; value text turns red when clearly below (more than 0.05).
+ * A row marked strong (e.g. "Keseluruhan") gets a bold label.
+ */
+export function BenchmarkBars({ rows, labelWidth = 132 }: {
+  rows: { label: string; kmk: number | null; bmkpm: number | null; strong?: boolean; detail?: string[] }[]; labelWidth?: number;
+}) {
+  const vals = rows.flatMap((r) => [r.kmk, r.bmkpm]).filter((v): v is number => v !== null);
+  const lim = Math.max(0.1, ...vals.map(Math.abs)) * 1.9;
+  const data = rows.map((r) => ({ ...r, label: nb(r.label) }));
+  const SER = [{ key: "kmk", name: "vs min KMK", color: "#3b47b0" }, { key: "bmkpm", name: "vs min BMKPM", color: "#c99000" }] as const;
+  const valueLabel = (p: unknown) => {
+    const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number | null };
+    if (value === null || value === undefined) return null;
+    const v = Number(value), neg = v < 0, tip = neg ? Math.min(x, x + width) : Math.max(x, x + width);
+    return <text x={neg ? tip - 4 : tip + 4} y={y + height / 2 + 3.5} textAnchor={neg ? "end" : "start"}
+      fill={near(v) ? INK : neg ? "#b51c22" : "#1b2266"} fontSize={10.5} fontWeight={700}>{Math.round(v * 100) === 0 ? "±0.00" : `${neg ? "−" : "+"}${Math.abs(v).toFixed(2)}`}</text>;
+  };
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        {SER.map((s) => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</span>)}
+      </div>
+      <ResponsiveContainer width="100%" height={rows.length * 46 + 12}>
+        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 2, bottom: 2 }} barCategoryGap={10} barGap={2}>
+          <XAxis type="number" domain={[-lim, lim]} hide />
+          <YAxis type="category" dataKey="label" width={labelWidth} axisLine={false} tickLine={false} interval={0}
+            tick={(p: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) => {
+              const label = String(p.payload?.value ?? "");
+              const strong = rows.find((r) => nb(r.label) === label)?.strong;
+              return <text x={Number(p.x)} y={Number(p.y) + 4} textAnchor="end" fill={strong ? "#1b2266" : INK} fontSize={11} fontWeight={strong ? 700 : 400}>{label}</text>;
+            }} />
+          <ReferenceLine x={0} stroke="#9aa0bb" />
+          <Tooltip cursor={{ fill: "#f3f4fb" }} content={({ active, payload }) => {
+            if (!active || !payload?.length) return null;
+            const r = payload[0].payload as { label: string; detail?: string[] };
+            return (
+              <div style={tooltipStyle} className="bg-white px-3 py-2 text-xs">
+                <p className="mb-0.5 font-semibold text-navy-900">{String(r.label).replace(/\u00a0/g, " ")}</p>
+                {(r.detail ?? []).map((d) => <p key={d} className="text-muted">{d}</p>)}
+              </div>
+            );
+          }} />
+          {SER.map((s) => (
+            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={3} barSize={13} isAnimationActive={false} minPointSize={2}>
+              <LabelList dataKey={s.key} content={valueLabel} />
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
 /** Horizontal bars around zero: navy above, red below; value printed just past each bar end. */
 export function DivergingBars({ rows, unit = "", height, labelWidth = 104 }: {
   rows: { label: string; value: number; highlight?: boolean; detail?: string[] }[]; unit?: string; height?: number; labelWidth?: number;
