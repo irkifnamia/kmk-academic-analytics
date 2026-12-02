@@ -5,6 +5,7 @@ import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
+const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
 import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
 import { GradeSpread, DivergingBars, BandSpread, PrintButton } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
@@ -44,15 +45,19 @@ export default async function LecturerDetail({
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
     score: string; subject_mean: string; beza: string; grades: Record<string, number>; bands: Record<string, number>;
   }>(
-    `with ${LECTURER_RESULTS_CTE}
-     select class, subject, aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
+    `with ${LECTURER_RESULTS_CTE},
+     me as (select * from lr where staff_id = $3),
+     g as (select class, subject, aliran_label, jsonb_object_agg(grade, c) grades
+           from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3),
+     b as (select class, subject, aliran_label, jsonb_object_agg(band, c) bands
+           from (select class, subject, aliran_label, band, count(*) c from me where band is not null group by 1, 2, 3, 4) x group by 1, 2, 3)
+     select me.class, me.subject, me.aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
             100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
-            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza,
-            (select jsonb_object_agg(grade, c) from (select grade, count(*) c from lr x
-               where x.staff_id = $3 and x.class = lr.class and x.subject = lr.subject group by grade) g) grades,
-            (select jsonb_object_agg(band, c) from (select band, count(*) c from lr x
-               where x.staff_id = $3 and x.class = lr.class and x.subject = lr.subject and band is not null group by band) b) bands
-     from lr where staff_id = $3 group by class, subject, aliran_label order by subject, class`, [session, term, me.id]);
+            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades, max(b.bands::text)::jsonb bands
+     from me
+     left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
+     left join b on b.class = me.class and b.subject = me.subject and b.aliran_label = me.aliran_label
+     group by me.class, me.subject, me.aliran_label order by me.subject, me.class, me.aliran_label`, [session, term, me.id]);
 
   // Same-unit and college comparison for context
   const cmpP = q<{ unit_beza: string | null; unit_etr: string | null; all_etr: string | null }>(
@@ -118,16 +123,16 @@ export default async function LecturerDetail({
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
             <Card title="Beza setiap kelas" hint="Nilai tambah kelas berbanding purata subjek yang sama">
-              <DivergingBars rows={classes.map((c) => ({ label: `${c.class} ${SHORT[c.aliran_label]}`, value: Number(c.beza ?? 0) }))} />
+              <DivergingBars rows={classes.map((c) => ({ label: rowLabel(c), value: Number(c.beza ?? 0) }))} />
             </Card>
-            <Card title="Taburan gred setiap kelas">
-              <GradeSpread rows={classes.map((c) => ({ label: `${c.class} ${SHORT[c.aliran_label]}`, total: c.n, counts: c.grades ?? {} }))} />
+            <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
+              <GradeSpread rows={classes.map((c) => ({ label: rowLabel(c), total: c.n, counts: c.grades ?? {} }))} />
             </Card>
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.4fr] print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Band pencapaian pelajar">
-              <BandSpread rows={[{ label: "Semua kelas", counts: bandTotals }]} />
+            <Card title="Band pencapaian pelajar" hint="Skor = NG PSPM − NG TOV">
+              <BandSpread rows={[...classes.map((c) => ({ label: rowLabel(c), counts: c.bands ?? {} })), ...(classes.length > 1 ? [{ label: "Semua", counts: bandTotals, strong: true }] : [])]} />
               {summary.length > cur.length && (
                 <div className="mt-4 border-t border-line pt-3 text-sm">
                   <p className="hint mb-2">Semua semester</p>
@@ -148,14 +153,14 @@ export default async function LecturerDetail({
                       <p className="font-semibold text-navy-900">{c.class} · {c.subject} <span className="text-xs font-normal text-muted">{c.aliran_label} · {c.n} calon</span></p>
                       <p className={`font-bold tabular-nums ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</p>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor {fmt.sign(c.score)} (subjek {fmt.sign(c.subject_mean)})</p>
+                    <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}% · skor kelas {fmt.sign(c.score)} · purata subjek {fmt.sign(c.subject_mean)}</p>
                   </div>
                 ))}
               </div>
             </Card>
           </div>
 
-          <Card className="mt-6 print:mt-4" title={`Pelajar belum capai ETR (${belowEtr.length})`} hint="Gred PSPM di bawah ETR (TOV + 1 gred). Senarai susulan untuk kelas ini.">
+          <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Pelajar belum capai ETR (${belowEtr.length})`} hint="Gred PSPM di bawah ETR (TOV + 1 gred). Senarai susulan untuk kelas ini.">
             {!belowEtr.length ? <p className="text-sm text-muted">Semua pelajar mencapai ETR.</p> : (
               <div className="-mx-5 divide-y divide-line">
                 {belowEtr.map((s) => (

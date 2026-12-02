@@ -7,6 +7,9 @@ import {
 import { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR } from "./palette";
 export { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR };
 const INK = "#5d6482", GRID = "#e2e5ef";
+/** Recharts wraps axis labels at spaces; no-break spaces keep "K1T1 · SES 3|4" on one line. */
+const nb = (t: string) => t.replace(/ /g, "\u00a0");
+const LIGHT_GRADES = new Set(["B", "B-"]);
 const tick = { fill: INK, fontSize: 11 };
 const tooltipStyle = { borderRadius: 12, border: "1px solid #e2e5ef", boxShadow: "0 8px 24px rgba(27,34,102,.08)", fontSize: 12 };
 
@@ -25,17 +28,20 @@ function Swatches({ items }: { items: { label: string; color: string }[] }) {
 /** 100% stacked horizontal bars: grade spread per row. */
 export function GradeSpread({ rows, height }: { rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number }) {
   const used = GRADES.filter((g) => rows.some((r) => r.counts[g]));
-  const data = rows.map((r) => ({ label: r.label, total: r.total, ...Object.fromEntries(used.map((g) => [g, (100 * (r.counts[g] ?? 0)) / (r.total || 1)])) }));
+  const data = rows.map((r) => ({ label: nb(r.label), total: r.total, ...Object.fromEntries(used.map((g) => [g, (100 * (r.counts[g] ?? 0)) / (r.total || 1)])) }));
   return (
     <div>
       <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 30)}>
         <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={6}>
           <XAxis type="number" domain={[0, 100]} hide />
-          <YAxis type="category" dataKey="label" width={92} tick={tick} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="label" width={104} tick={tick} axisLine={false} tickLine={false} interval={0} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, n]} cursor={{ fill: "#f3f4fb" }} />
           {used.map((g, i) => (
             <Bar key={g} dataKey={g} stackId="s" fill={GRADE_COLOR[g]} stroke="#fff" strokeWidth={1}
-              radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={false} />
+              radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={false}>
+              <LabelList dataKey={g} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
+                style={{ fill: LIGHT_GRADES.has(g) ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
+            </Bar>
           ))}
         </BarChart>
       </ResponsiveContainer>
@@ -66,25 +72,27 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
   );
 }
 
-/** Horizontal bars around zero: navy above, red below. */
+/** Horizontal bars around zero: navy above, red below; value printed just past each bar end. */
 export function DivergingBars({ rows, unit = "", height }: { rows: { label: string; value: number; highlight?: boolean }[]; unit?: string; height?: number }) {
   const max = Math.max(0.1, ...rows.map((r) => Math.abs(r.value)));
+  const lim = max * 1.45; // room for the value labels on both sides
   return (
-    <ResponsiveContainer width="100%" height={height ?? Math.max(140, rows.length * 24 + 30)}>
-      <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={4}>
-        <XAxis type="number" domain={[-max, max]} hide />
-        <YAxis type="category" dataKey="label" width={112} tick={tick} axisLine={false} tickLine={false} />
+    <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 16)}>
+      <BarChart data={rows.map((r) => ({ ...r, label: nb(r.label) }))} layout="vertical" margin={{ left: 0, right: 8, top: 4, bottom: 4 }} barCategoryGap={6}>
+        <XAxis type="number" domain={[-lim, lim]} hide />
+        <YAxis type="category" dataKey="label" width={104} tick={tick} axisLine={false} tickLine={false} interval={0} />
         <ReferenceLine x={0} stroke="#9aa0bb" />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => [`${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(2)}${unit}`, "Beza"]} cursor={{ fill: "#f3f4fb" }} />
-        <Bar dataKey="value" radius={4} isAnimationActive={false}>
+        <Bar dataKey="value" radius={4} isAnimationActive={false} minPointSize={2}>
           {rows.map((r, i) => <Cell key={i} fill={r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
           <LabelList dataKey="value" content={(p) => {
             const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
             const v = Number(value);
-            if (Math.abs(v) < max * 0.18) return null;
-            const end = x + width;               // for negative bars width < 0, so end is the left tip
-            const tx = v >= 0 ? end - 4 : end + 4;
-            return <text x={tx} y={y + height / 2 + 3.5} textAnchor={v >= 0 ? "end" : "start"} fill="#fff" fontSize={10} fontWeight={600}>{`${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`}</text>;
+            const neg = v < 0;
+            const tip = neg ? Math.min(x, x + width) : Math.max(x, x + width);
+            return <text x={neg ? tip - 5 : tip + 5} y={y + height / 2 + 4} textAnchor={neg ? "end" : "start"}
+              fill={Math.abs(v) < 0.005 ? INK : neg ? "#b51c22" : "#1b2266"} fontSize={11} fontWeight={700}>
+              {`${neg ? "−" : "+"}${Math.abs(v).toFixed(2)}`}</text>;
           }} />
         </Bar>
       </BarChart>
@@ -153,22 +161,27 @@ export function TrendLines({ rows, series, domain, pct }: {
 }
 
 /** Band split (A*..D) as one 100% bar per row. */
-export function BandSpread({ rows }: { rows: { label: string; counts: Record<string, number> }[] }) {
+export function BandSpread({ rows }: { rows: { label: string; counts: Record<string, number>; strong?: boolean }[] }) {
   const data = rows.map((r) => {
     const t = BANDS.reduce((a, b) => a + (r.counts[b] ?? 0), 0) || 1;
-    return { label: r.label, ...Object.fromEntries(BANDS.map((b) => [b, (100 * (r.counts[b] ?? 0)) / t])) };
+    return { label: nb(r.label), ...Object.fromEntries(BANDS.map((b) => [b, (100 * (r.counts[b] ?? 0)) / t])) };
   });
   return (
     <div>
-      <ResponsiveContainer width="100%" height={rows.length * 36 + 20}>
-        <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={8}>
+      <ResponsiveContainer width="100%" height={rows.length * 32 + 16}>
+        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 4, bottom: 4 }} barCategoryGap={6}>
           <XAxis type="number" domain={[0, 100]} hide />
-          <YAxis type="category" dataKey="label" width={80} tick={tick} axisLine={false} tickLine={false} />
+          <YAxis type="category" dataKey="label" width={104} axisLine={false} tickLine={false} interval={0}
+            tick={(p: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) => {
+              const label = String(p.payload?.value ?? "");
+              const strong = rows.find((r) => nb(r.label) === label)?.strong;
+              return <text x={Number(p.x)} y={Number(p.y) + 4} textAnchor="end" fill={strong ? "#1b2266" : INK} fontSize={11} fontWeight={strong ? 700 : 400}>{label}</text>;
+            }} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, `Band ${n}`]} cursor={{ fill: "#f3f4fb" }} />
           {BANDS.map((b, i) => (
             <Bar key={b} dataKey={b} stackId="b" fill={BAND_COLOR[b]} stroke="#fff" strokeWidth={1}
               radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={false}>
-              <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 8 ? `${Math.round(Number(v))}%` : "")}
+              <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
                 style={{ fill: b === "B" ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
             </Bar>
           ))}

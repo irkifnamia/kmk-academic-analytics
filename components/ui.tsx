@@ -1,4 +1,3 @@
-import Image from "next/image";
 
 /** The logo's yellow orbit, drawn as a single arc under page titles. */
 export function Orbit({ className = "orbit" }: { className?: string }) {
@@ -59,7 +58,9 @@ export function PrintHeader({ title, sub }: { title: string; sub: string }) {
   return (
     <div className="print-only mb-6 border-b-2 border-navy-700 pb-3">
       <div className="flex items-center gap-4">
-        <Image src="/kmk-logo.png" alt="" width={56} height={56} />
+        {/* plain eager <img>: next/image lazy-loads, so a hidden print header never fetched the logo */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={56} height={56} loading="eager" decoding="sync" style={{ width: 56, height: 56 }} />
         <div>
           <p className="text-xs font-semibold text-navy-700">KOLEJ MATRIKULASI KEDAH · Analisis Akademik</p>
           <p className="text-xl font-bold text-navy-900">{title}</p>
