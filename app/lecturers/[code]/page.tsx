@@ -63,18 +63,20 @@ export default async function LecturerDetail({
 
   const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
-    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bmkpm: string | null;
+    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bmkpm: string | null; kmk_ng: string | null;
   }>(
     `with ${LECTURER_RESULTS_CTE},
      me as (select * from lr where staff_id = $3),
      g as (select class, subject, aliran_label, jsonb_object_agg(grade, c) grades
            from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3)
-     select me.class, me.subject, me.aliran_label, count(*)::int n, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
-            100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
-            avg(score) score, max(subject_mean) subject_mean, avg(beza) beza, max(g.grades::text)::jsonb grades,
-            max(bm.ng_bmkpm) bmkpm
+     select me.class, me.subject, me.aliran_label, count(*)::int n, avg(me.ng) ng, 100.0 * avg((me.grade = 'A')::int) pct_a,
+            100.0 * avg((me.ng >= me.etr_ng)::int) filter (where me.etr_ng is not null) pct_etr,
+            avg(me.score) score, max(me.subject_mean) subject_mean, avg(me.beza) beza, max(g.grades::text)::jsonb grades,
+            max(bm.ng_bmkpm) bmkpm, max(km.ng) kmk_ng
      from me
      left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
+     left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
+       on km.session = me.session and km.term = me.term and km.subject = me.subject and km.aliran_label = me.aliran_label
      left join benchmark bm on bm.session = me.session and bm.term = me.term and bm.aliran_label = me.aliran_label and bm.subject = me.subject
      group by me.class, me.subject, me.aliran_label order by me.subject, me.class, me.aliran_label`, [session, term, me.id]);
 
@@ -162,26 +164,31 @@ export default async function LecturerDetail({
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
-            <Card title="Prestasi kelas berbanding KMK dan BMKPM"
-              hint="Biru: nilai tambah (NG PSPM − NG TOV) vs min KMK. Emas: NG PSPM vs min BMKPM. Subjek dan program sama.">
+            <Card title="NG kelas berbanding min KMK dan BMKPM"
+              hint="NG PSPM kelas tolak min NG subjek dan program yang sama: biru = min KMK, emas = min BMKPM (nasional).">
               <BenchmarkBars rows={[
                 ...classes.map((c) => {
                   const p = SHORT[c.aliran_label] ?? c.aliran_label;
+                  const vk = c.kmk_ng === null ? null : Number(c.ng) - Number(c.kmk_ng);
                   const vb = c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm);
                   return {
-                    label: `${c.class} · ${c.subject} · ${p}`, kmk: Number(c.beza ?? 0), bmkpm: vb,
-                    detail: [`${c.n} calon`, `Skor kelas ${fmt.sign(c.score)} · min KMK ${fmt.sign(c.subject_mean)} → ${fmt.sign(c.beza)}`,
-                      c.bmkpm === null ? "Tiada data BMKPM" : `NG kelas ${fmt.n2(c.ng)} · min BMKPM ${fmt.n2(c.bmkpm)} → ${fmt.sign(vb)}`],
+                    label: `${c.class} · ${c.subject} · ${p}`, kmk: vk, bmkpm: vb,
+                    detail: [`${c.n} calon · NG kelas ${fmt.n2(c.ng)}`,
+                      vk === null ? "Tiada min KMK" : `Min KMK ${fmt.n2(c.kmk_ng)} → ${fmt.sign(vk)}`,
+                      vb === null ? "Tiada data BMKPM" : `Min BMKPM ${fmt.n2(c.bmkpm)} → ${fmt.sign(vb)}`],
                   };
                 }),
                 ...(classes.length > 1 ? [(() => {
+                  const wavg = (f: (c: typeof classes[number]) => number | null) => {
+                    const xs = classes.map((c) => ({ v: f(c), n: c.n })).filter((x): x is { v: number; n: number } => x.v !== null);
+                    const n = xs.reduce((a, x) => a + x.n, 0);
+                    return n ? xs.reduce((a, x) => a + x.v * x.n, 0) / n : null;
+                  };
                   const n = classes.reduce((a, c) => a + c.n, 0);
-                  const bm = classes.filter((c) => c.bmkpm !== null);
-                  const nb = bm.reduce((a, c) => a + c.n, 0);
-                  const k = classes.reduce((a, c) => a + Number(c.beza ?? 0) * c.n, 0) / n;
-                  const b = nb ? bm.reduce((a, c) => a + (Number(c.ng) - Number(c.bmkpm)) * c.n, 0) / nb : null;
+                  const k = wavg((c) => (c.kmk_ng === null ? null : Number(c.ng) - Number(c.kmk_ng)));
+                  const b = wavg((c) => (c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm)));
                   return { label: "Keseluruhan", strong: true, kmk: k, bmkpm: b,
-                    detail: [`${n} calon, ${classes.length} kelas`, `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
+                    detail: [`${n} calon, ${classes.length} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
                 })()] : []),
               ]} />
             </Card>
