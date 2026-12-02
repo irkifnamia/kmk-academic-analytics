@@ -62,13 +62,17 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const P: unknown[] = [session, t];
   const add = (v: unknown) => { P.push(v); return `$${P.length}`; };
   const scope = studentScope(user, P.length + 1); P.push(...scope.params);
-  const w = [`e.session = $1`, `e.term = $2`, scope.sql];
+  // Statistics cover everyone matching the filters; names and individual results only students in scope.
+  const w = [`e.session = $1`, `e.term = $2`, "__SCOPE__"];
+  const isLect = user.role === "lecturer";
+  const scoped = (sql: string) => sql.replace("__SCOPE__", scope.sql);
+  const unscoped = (sql: string) => sql.replace("__SCOPE__", "($3::int is null or true)");
   if (f.p) w.push(`a.label = ${add(f.p)}`);
   if (f.aliran) w.push(`e.aliran = ${add(f.aliran)}`);
   if (f.class) w.push(`e.class = ${add(f.class)}`);
 
-  let subjectRows: StudentRow[] = [];
-  let general: General[] = [];
+  let subjectRows: StudentRow[] = [], subjectAll: StudentRow[] = [];
+  let general: General[] = [], generalAll: General[] = [];
   if (f.sub) {
     const s = add(f.sub);
     w.push(`v.subject = ${s}`);
@@ -78,8 +82,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     if (f.band) w.push(`v.band = ${add(f.band)}`);
     if (f.etr === "capai") w.push(`v.ng >= v.etr_ng`);
     if (f.etr === "belum") w.push(`v.ng < v.etr_ng`);
-    subjectRows = await q<StudentRow>(
-      `select v.matric, v.student_name, e.class, a.label aliran_label, v.subject, tv.spm_subject, tv.spm_grade,
+    const sql = `select v.matric, v.student_name, e.class, a.label aliran_label, v.subject, tv.spm_subject, tv.spm_grade,
               v.tov_grade tov, v.etr_grade etr, v.tov_ng, v.etr_ng, r1.grade g1, r2.grade g2, r1.ng ng1, r2.ng ng2
        from enrolment e join aliran a on a.code = e.aliran
        join v_result v on v.session = e.session and v.term = e.term and v.matric = e.matric
@@ -87,13 +90,14 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
        left join v_result r2 on r2.session = v.session and r2.matric = v.matric and r2.subject = v.subject and r2.term = 2
        left join v_tov tv on tv.matric = v.matric and tv.subject = v.subject
        where ${w.join(" and ")}
-       order by e.class, a.label, v.student_name limit 1000`, P);
+       order by e.class, a.label, v.student_name limit 1000`;
+    [subjectRows, subjectAll] = await Promise.all([q<StudentRow>(scoped(sql), P), isLect ? q<StudentRow>(unscoped(sql), P) : Promise.resolve(null)])
+      .then(([own, all]) => [own, all ?? own]);
   } else {
     if (f.staff) w.push(`exists (select 1 from teaching tc join staff x on x.id = tc.staff_id where tc.session = e.session and tc.term = e.term and tc.class = e.class and x.code = ${add(f.staff)})`);
     if (f.bin !== null) { const b = PNGS_BINS[f.bin]; w.push(`st.pngs >= ${add(b.lo)} and st.pngs < ${add(b.hi)}`); }
     if (f.below !== null) w.push(`st.pngs < ${add(f.below)}`);
-    general = await q<General>(
-      `select e.matric, s.name, e.class, e.aliran, a.label, st.pngs, s1.pngs pngs1, s2.pngs pngs2, st.pngk,
+    const sql = `select e.matric, s.name, e.class, e.aliran, a.label, st.pngs, s1.pngs pngs1, s2.pngs pngs2, st.pngk,
               g.grades, coalesce(g.etr_ok, 0)::int etr_ok, coalesce(g.etr_n, 0)::int etr_n
        from enrolment e join aliran a on a.code = e.aliran join student s on s.matric = e.matric
        left join student_term st on st.session = e.session and st.term = e.term and st.matric = e.matric
@@ -102,7 +106,9 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
        left join (select matric, jsonb_object_agg(subject, grade) grades, count(*) filter (where ng >= etr_ng) etr_ok, count(etr_ng) etr_n
                   from v_result where session = $1 and term = $2 group by matric) g on g.matric = e.matric
        where ${w.join(" and ")}
-       order by e.class, a.label, s.name limit 1000`, P);
+       order by e.class, a.label, s.name limit 1000`;
+    [general, generalAll] = await Promise.all([q<General>(scoped(sql), P), isLect ? q<General>(unscoped(sql), P) : Promise.resolve(null)])
+      .then(([own, all]) => [own, all ?? own]);
   }
 
   // Title and removable filter chips
@@ -122,6 +128,10 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     f.below !== null && { label: `PNGS < ${f.below.toFixed(2)}`, drop: { below: undefined } },
   ].filter(Boolean) as { label: string; drop: Partial<ListFilter> }[];
   const n = f.sub ? subjectRows.length : general.length;
+  const nAll = f.sub ? subjectAll.length : generalAll.length;
+  // Very small groups could reveal an individual's result, so their statistics stay hidden too
+  const MIN_GROUP = 5;
+  const statsHidden = isLect && nAll > 0 && nAll < MIN_GROUP && n < nAll;
   const title = chips.length ? chips.map((c) => c.label).join(" · ") : "Semua pelajar";
 
   // General mode: subject columns in order of how many listed students take them
@@ -132,10 +142,10 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const gradeCell = (g?: string) => (g ? <span className="font-semibold" style={{ color: DARK.has(g) ? "#1b2266" : g.startsWith("B") ? "#3b47b0" : "#b51c22" }}>{g}</span> : <span className="text-muted">—</span>);
 
   // Subject-mode summary
-  const etrN = subjectRows.filter((r) => etrOk(r, t) !== null).length, etrYes = subjectRows.filter((r) => etrOk(r, t)).length;
-  const ngs = subjectRows.map((r) => (t === 1 ? r.ng1 : r.ng2)).filter((x): x is string => x !== null).map(Number);
+  const etrN = subjectAll.filter((r) => etrOk(r, t) !== null).length, etrYes = subjectAll.filter((r) => etrOk(r, t)).length;
+  const ngs = subjectAll.map((r) => (t === 1 ? r.ng1 : r.ng2)).filter((x): x is string => x !== null).map(Number);
   const meanNg = ngs.length ? ngs.reduce((a, b) => a + b, 0) / ngs.length : null;
-  const gp = general.map((g) => g.pngs).filter((x): x is string => x !== null).map(Number);
+  const gp = generalAll.map((g) => g.pngs).filter((x): x is string => x !== null).map(Number);
   const meanPngs = gp.length ? gp.reduce((a, b) => a + b, 0) / gp.length : null;
 
   return (
@@ -169,16 +179,20 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
 
       {user.role === "lecturer" && (
         <ScopeNote className="mb-4">
-          {!teachesClass
-            ? <>Anda tidak mengajar kelas <b>{f.class}</b> pada {termName}, jadi nama pelajar tidak dipaparkan. Statistik kelas ini (tanpa nama) boleh dilihat di Pelajar dan Peperiksaan.</>
+          {statsHidden
+            ? <>Kumpulan ini terlalu kecil ({nAll} pelajar, kurang daripada {MIN_GROUP}) untuk dipaparkan statistiknya tanpa mendedahkan keputusan individu. Nama dan keputusan hanya dipaparkan untuk pelajar dalam kelas yang anda ajar.</>
+            : !teachesClass
+            ? <>Statistik di bawah merangkumi semua {nAll} pelajar. Anda tidak mengajar kelas <b>{f.class}</b> pada {termName}, jadi nama dan keputusan individu pelajar tidak dipaparkan.</>
+            : n < nAll
+            ? <>Statistik merangkumi semua {nAll} pelajar. Senarai nama hanya menunjukkan {n} pelajar dalam kelas yang anda ajar.</>
             : <>Senarai ini hanya mengandungi pelajar dalam kelas yang anda ajar.</>}
           {staffDropped && <> Penapis pensyarah {staffDropped} tidak digunakan kerana anda hanya boleh melihat data anda sendiri.</>}
         </ScopeNote>
       )}
       {user.role !== "lecturer" && staffDropped && <ScopeNote className="mb-4">Penapis pensyarah {staffDropped} tidak digunakan kerana pensyarah itu di luar skop anda. {STAFF_SCOPE_TEXT[user.role]}</ScopeNote>}
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{n}</p></div>
+      {!statsHidden && <div className="mb-4 grid grid-cols-3 gap-3">
+        <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{nAll}</p>{isLect && n > 0 && n < nAll && <p className="stat-sub">{n} pelajar anda</p>}</div>
         {f.sub ? (
           <>
             <div className="stat"><p className="stat-label">Min NG {f.sub}</p><p className="stat-value">{fmt.n2(meanNg)}</p></div>
@@ -190,10 +204,10 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
             <div className="stat"><p className="stat-label">PNGS 4.00</p><p className="stat-value">{gp.filter((x) => x >= 4).length}</p></div>
           </>
         )}
-      </div>
+      </div>}
 
       {!n ? <Empty>{user.role === "lecturer"
-        ? (!teachesClass ? `Tiada pelajar anda dalam kelas ${f.class} pada ${termName}. Cuba semester lain, atau buang penapis kelas.` : "Tiada pelajar anda untuk pilihan ini. Cuba semester lain, atau buang satu penapis.")
+        ? (nAll ? "Senarai nama tidak dipaparkan kerana tiada pelajar ini dalam kelas yang anda ajar." : "Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.")
         : "Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis."}</Empty> : f.sub ? (
         <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status ETR berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
@@ -241,7 +255,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
           </div>
         </Card>
       )}
-      {n === 1000 && <p className="mt-3 text-xs text-muted">Dipaparkan 1000 pelajar pertama. Tambah penapis untuk senarai lebih kecil.</p>}
+      {nAll === 1000 && <p className="mt-3 text-xs text-muted">Dipaparkan 1000 pelajar pertama. Tambah penapis untuk senarai lebih kecil.</p>}
     </>
   );
 }
