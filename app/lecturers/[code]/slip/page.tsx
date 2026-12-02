@@ -49,7 +49,7 @@ export default async function LecturerSlip({
                 className={`rounded-full px-3 py-1 ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>
             ))}
           </div>
-          <PrintButton label="Cetak slip" />
+          <PrintButton label="Download slip pencapaian" />
         </div>
       </div>
       {!slips.length ? <Empty>Tiada keputusan bagi kelas pensyarah ini untuk semester ini.</Empty> : (

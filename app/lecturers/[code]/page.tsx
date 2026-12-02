@@ -6,16 +6,24 @@ import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Filters, Orbit, Empty, fmt } from "@/components/ui";
+import { Card, PrintHeader, Stat, Orbit, Empty, fmt } from "@/components/ui";
 import { GradeSpread, DivergingBars, PrintButton } from "@/components/charts";
-import { GRADE_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
+import { StudentResults, etrOk, type StudentRow } from "./StudentResults";
 import { PdpSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }) {
   return { title: `Profil ${decodeURIComponent((await params).code).toUpperCase()}` };
+}
+
+function DownloadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
+    </svg>
+  );
 }
 
 export default async function LecturerDetail({
@@ -72,10 +80,17 @@ export default async function LecturerDetail({
   const bandsP = q<Band>(`select min_score::float8 min_score, code, label from achievement_band`);
   const scaleP = q<Scale>(`select grade, ng::float8 ng from grade_scale`);
 
-  const belowEtrP = q<{ matric: string; student_name: string; class: string; subject: string; tov_grade: string; etr_grade: string; grade: string }>(
-    `with ${LECTURER_RESULTS_CTE}
-     select matric, student_name, class, subject, tov_grade, etr_grade, grade from lr
-     where staff_id = $3 and etr_ng is not null and ng < etr_ng order by class, ng, student_name`, [session, term, me.id]);
+  // Every student this lecturer teaches in the selected semester, with the subject's results in both semesters
+  const studentsP = q<StudentRow>(
+    `with mine as (select distinct matric, student_name, class, aliran_label, subject from v_lecturer where session = $1 and term = $2 and staff_id = $3)
+     select m.matric, m.student_name, m.class, m.aliran_label, m.subject, max(t.spm_subject) spm_subject, max(t.spm_grade) spm_grade,
+            max(v.tov_grade) tov, max(v.etr_grade) etr, max(v.tov_ng) tov_ng, max(v.etr_ng) etr_ng,
+            max(v.grade) filter (where v.term = 1) g1, max(v.grade) filter (where v.term = 2) g2,
+            max(v.ng) filter (where v.term = 1) ng1, max(v.ng) filter (where v.term = 2) ng2
+     from mine m
+     join v_result v on v.session = $1 and v.matric = m.matric and v.subject = m.subject
+     left join v_tov t on t.matric = m.matric and t.subject = m.subject
+     group by 1, 2, 3, 4, 5 order by m.subject, m.class, m.aliran_label, m.student_name`, [session, term, me.id]);
 
   // TOV × PSPM grade matrix for both semesters (all of this lecturer's classes)
   const matrixP = q<{ term: number; tov: string | null; grade: string; n: number }>(
@@ -83,7 +98,7 @@ export default async function LecturerDetail({
      select term, tov_grade tov, grade, count(*)::int n from lr
      where staff_id = $3 and grade is not null group by 1, 2, 3`, [session, 0, me.id]);
 
-  const [summary, classes, [cmp], belowEtr, matrix, slip, bands, scale] = await Promise.all([summaryP, classesP, cmpP, belowEtrP, matrixP, slipP, bandsP, scaleP]);
+  const [summary, classes, [cmp], students, matrix, slip, bands, scale] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP]);
   const mx: MatrixCell[][] = [1, 2].map((t) => matrix.filter((m) => m.term === t));
   const mxAxis = matrixAxis(mx);
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
@@ -98,17 +113,21 @@ export default async function LecturerDetail({
     <>
       <PrintHeader title="PROFIL PENSYARAH" sub={`Sesi ${session} · ${termName(term)} · Dijana ${genAt} oleh ${user.code}`} />
 
-      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
-        {user.role !== "lecturer" ? <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link> : <span />}
-        <div className="flex items-center gap-2">
-          <Filters>
-            <input type="hidden" name="session" value={session} />
-            <select name="t" defaultValue={String(term)} className="input">
-              <option value="1">{termName(1)}</option>{hasT2 && <option value="2">{termName(2)}</option>}
-            </select>
-          </Filters>
-          <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost">Cetak slip</Link>
-          <PrintButton />
+      <div className="no-print mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {user.role !== "lecturer" && <Link href={`/lecturers?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← Analisis pensyarah</Link>}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:ml-auto">
+          {/* Semester: two-way switch instead of a dropdown (one tap, nothing hidden) */}
+          <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
+            {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
+              <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}`} scroll={false}
+                className={`rounded-lg px-3 py-1.5 text-center font-medium ${t === term ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{termName(t)}</Link>
+            )))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost px-2 text-center leading-tight sm:px-3">
+              <DownloadIcon />Download slip pencapaian</Link>
+            <PrintButton label="Download profil" className="px-2 leading-tight sm:px-4" />
+          </div>
         </div>
       </div>
 
@@ -167,8 +186,7 @@ export default async function LecturerDetail({
             )}
           </Card>
 
-          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="Slip pencapaian PdP" action={<Link href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost no-print py-1 text-xs">Cetak slip</Link>}
-            hint="Bilangan calon mengikut gred bagi setiap tutoran: TOV, sasaran (ETR = TOV + 1 gred) dan pencapaian PSPM. PNG = min nilai gred.">
+          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="TOV vs SASARAN vs PSPM">
             <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />
           </Card>
 
@@ -178,19 +196,9 @@ export default async function LecturerDetail({
             </div>
           </Card>
 
-          <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Pelajar belum capai ETR (${belowEtr.length})`} hint="Gred PSPM di bawah ETR (TOV + 1 gred). Senarai susulan untuk kelas ini.">
-            {!belowEtr.length ? <p className="text-sm text-muted">Semua pelajar mencapai ETR.</p> : (
-              <div className="-mx-5 divide-y divide-line">
-                {belowEtr.map((s) => (
-                  <Link key={s.matric + s.subject} href={`/students/${s.matric}?session=${encodeURIComponent(session)}`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
-                    <span className="min-w-0"><span className="block truncate font-medium text-navy-900">{s.student_name}</span>
-                      <span className="text-xs text-muted">{s.class} · {s.subject} · TOV {s.tov_grade} · sasaran {s.etr_grade}</span></span>
-                    <span className="rounded-md px-2 py-0.5 text-xs font-bold text-white" style={{ background: GRADE_COLOR[s.grade] ?? "#e0242b" }}>{s.grade}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
+          <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
+            hint={`Min = min NG PSPM yang ada. ETR dinilai pada PSPM terkini. ${students.filter((r) => etrOk(r) === false).length} pelajar belum capai ETR.`}>
+            <StudentResults rows={students} session={session} />
           </Card>
         </>
       )}
