@@ -163,12 +163,12 @@ export default async function StudentProfile({
         </div>
       </Card>
 
-      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. Sasaran = satu gred di atas TOV. Skor = NG PSPM − NG TOV. Min kelas untuk perbandingan.">
+      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. Sasaran = satu gred di atas TOV. Lonjakan = NG PSPM − NG TOV. Min kelas untuk perbandingan.">
         <div className="hidden overflow-x-auto md:block print:block">
           <table className="tbl">
             <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th>
-              <th className="text-center">PSPM {semName(1).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Min kelas</th>
-              <th className="text-center">PSPM {semName(2).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Min kelas</th></tr></thead>
+              <th className="text-center">PSPM {semName(1).replace("Sem ", "")}</th><th className="num">Lonjakan</th><th className="num">Min kelas</th>
+              <th className="text-center">PSPM {semName(2).replace("Sem ", "")}</th><th className="num">Lonjakan</th><th className="num">Min kelas</th></tr></thead>
             <tbody>{subjects.map((r) => (
               <tr key={r.subject}>
                 <td><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span>

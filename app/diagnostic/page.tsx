@@ -137,7 +137,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
             <Card className="mt-6" title="Mengikut subjek" hint="Min markah dan min NG bagi D1, D2 dan PSPM. Tekan subjek untuk butiran kelas.">
               <div className="hidden overflow-x-auto md:block">
                 <table className="tbl text-sm">
-                  <thead><tr><th>Subjek</th><th>Program</th><th className="num">Calon</th><th className="num">D1 %</th><th className="num">D2 %</th><th className="num">Beza</th>
+                  <thead><tr><th>Subjek</th><th>Program</th><th className="num">Calon</th><th className="num">D1 %</th><th className="num">D2 %</th><th className="num">D1 → D2</th>
                     <th className="num">NG D1</th><th className="num">NG D2</th><th className="num">NG PSPM</th><th className="num">Lulus D2</th></tr></thead>
                   <tbody>
                     {subjects.map((s) => {

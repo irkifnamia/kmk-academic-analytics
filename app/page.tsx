@@ -84,7 +84,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <div className="mt-3 grid grid-cols-3 gap-3">
             <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.beza)}</p><p className="text-xs text-navy-100/70">beza vs min KMK</p></div>
             <div><p className="text-2xl font-bold tabular-nums">{fmt.n0(mine.etr)}%</p><p className="text-xs text-navy-100/70">capai sasaran</p></div>
-            <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.score)}</p><p className="text-xs text-navy-100/70">skor vs TOV</p></div>
+            <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.score)}</p><p className="text-xs text-navy-100/70">lonjakan min</p></div>
           </div>
           <p className="mt-3 text-sm font-semibold text-kgold">Lihat prestasi saya</p>
         </Link>
@@ -95,7 +95,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <Stat label="Pensyarah" value={k.lecturers} sub="mengajar sesi ini" />
         <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
         <Stat label="Capai sasaran" value={`${fmt.n1(k.etr)}%`} sub="gred ≥ TOV + 1 gred" />
-        <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="min nilai tambah" />
+        <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">

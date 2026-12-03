@@ -9,7 +9,7 @@ const SECTIONS = [
   ["asas", "Gred dan NG"],
   ["tov", "TOV dan Sasaran"],
   ["lonjakan", "Lonjakan dan band"],
-  ["beza", "Beza"],
+  ["beza", "Beza lonjakan"],
   ["prestasi", "Prestasi min dan lonjakan"],
   ["kad", "Kad dan peratus"],
   ["diagnostik", "Diagnostik"],
@@ -109,12 +109,12 @@ export default async function GuidePage() {
 
           <Sec id="lonjakan" title="Lonjakan dan band">
             <dl>
-              <Term t="Skor (lonjakan pelajar)">Beza NG PSPM dengan NG TOV bagi seorang pelajar dalam satu subjek.</Term>
+              <Term t="Lonjakan pelajar">Perubahan NG seorang pelajar dalam satu subjek, dari TOV ke PSPM.</Term>
             </dl>
-            <Formula>Skor = NG PSPM − NG TOV</Formula>
+            <Formula>Lonjakan = NG PSPM − NG TOV</Formula>
             <dl>
-              <Term t="Lonjakan min">Purata skor semua pelajar dalam kumpulan itu (kelas, subjek, pensyarah atau KMK). Positif bermaksud pelajar secara purata melepasi gred permulaan mereka.</Term>
-              <Term t="Band">Kategori bagi skor atau lonjakan min, mengikut jadual di bawah.</Term>
+              <Term t="Lonjakan min">Purata lonjakan semua pelajar dalam kumpulan itu (kelas, subjek, pensyarah atau KMK). Positif bermaksud pelajar secara purata melepasi gred permulaan mereka.</Term>
+              <Term t="Band">Kategori bagi lonjakan pelajar atau lonjakan min, mengikut jadual di bawah.</Term>
             </dl>
             <div className="my-3 overflow-x-auto">
               <table className="tbl text-sm">
@@ -126,15 +126,15 @@ export default async function GuidePage() {
                   </tr>))}</tbody>
               </table>
             </div>
-            <Eg>TOV B ({ng("B")}), PSPM A− ({ng("A-")}). Skor = {ng("A-")} − {ng("B")} = {(+ng("A-") - +ng("B")).toFixed(2)} → band {bands.find((b) => +ng("A-") - +ng("B") >= Number(b.min_score))?.code}.</Eg>
+            <Eg>TOV B ({ng("B")}), PSPM A− ({ng("A-")}). Lonjakan = {ng("A-")} − {ng("B")} = {(+ng("A-") - +ng("B")).toFixed(2)} → band {bands.find((b) => +ng("A-") - +ng("B") >= Number(b.min_score))?.code}.</Eg>
             <p className="hint">Hanya had band A* yang telah disahkan; had band lain masih sementara.</p>
           </Sec>
 
-          <Sec id="beza" title="Beza">
-            <p>Beza membandingkan lonjakan sesebuah kelas dengan lonjakan seluruh KMK bagi subjek dan program yang sama. Ia digunakan dalam senarai kelas dan susunan pensyarah.</p>
-            <Formula>Beza = lonjakan min kelas − lonjakan min KMK (subjek + program yang sama)</Formula>
-            <Eg>Kelas M1S3 Matematik: lonjakan min +0.40. Lonjakan min KMK Matematik SDS: +0.25. Beza = +0.15: pelajar kelas ini meningkat 0.15 NG lebih banyak berbanding purata KMK.</Eg>
-            <p className="hint">Beza mengambil kira tahap permulaan pelajar, jadi kelas yang bermula rendah tetapi meningkat banyak tetap mendapat beza positif.</p>
+          <Sec id="beza" title="Beza lonjakan">
+            <p>Beza lonjakan membandingkan lonjakan sesebuah kelas dengan lonjakan seluruh KMK bagi subjek dan program yang sama. Ia digunakan dalam senarai kelas dan susunan pensyarah.</p>
+            <Formula>Beza lonjakan = lonjakan min kelas − lonjakan min KMK (subjek + program yang sama)</Formula>
+            <Eg>Kelas M1S3 Matematik: lonjakan min +0.40. Lonjakan min KMK Matematik SDS: +0.25. Beza lonjakan = +0.15: pelajar kelas ini meningkat 0.15 NG lebih banyak berbanding purata KMK.</Eg>
+            <p className="hint">Beza lonjakan mengambil kira tahap permulaan pelajar, jadi kelas yang bermula rendah tetapi meningkat banyak tetap mendapat beza lonjakan positif.</p>
           </Sec>
 
           <Sec id="prestasi" title="Prestasi min dan prestasi lonjakan">

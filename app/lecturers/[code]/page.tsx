@@ -315,14 +315,14 @@ export default async function LecturerDetail({
                   ...classes.map((c) => ({
                     label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`,
                     kelas: c.score === null ? null : Number(c.score), kmk: c.subject_mean === null ? null : Number(c.subject_mean),
-                    detail: [`${c.n} calon`, `Lonjakan kelas ${fmt.sign(c.score)}`, `Lonjakan KMK ${fmt.sign(c.subject_mean)}`, `Beza ${fmt.sign(c.beza)}`],
+                    detail: [`${c.n} calon`, `Lonjakan kelas ${fmt.sign(c.score)}`, `Lonjakan KMK ${fmt.sign(c.subject_mean)}`, `Beza lonjakan ${fmt.sign(c.beza)}`],
                   })),
                   ...(classes.length > 1 ? [(() => {
                     const n = classes.reduce((a, c) => a + c.n, 0);
                     const w = (f: (c: typeof classes[number]) => string | null) => classes.reduce((a, c) => a + Number(f(c) ?? 0) * c.n, 0) / n;
                     const k = w((c) => c.score), m = w((c) => c.subject_mean);
                     return { label: "Keseluruhan", strong: true, kelas: k, kmk: m,
-                      detail: [`${n} calon, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza ${fmt.sign(k - m)}`] };
+                      detail: [`${n} calon, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza lonjakan ${fmt.sign(k - m)}`] };
                   })()] : []),
                 ]} />
             </Card>
@@ -334,14 +334,14 @@ export default async function LecturerDetail({
             </Card>
           </div>
 
-          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar. Beza = lonjakan kelas tolak lonjakan KMK (subjek dan program sama).">
+          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar. Beza lonjakan = lonjakan kelas tolak lonjakan KMK (subjek dan program sama).">
             {/* Laptop and print: one row per class */}
             <div className="hidden overflow-x-auto md:block print:block">
               <table className="tbl text-sm">
                 <thead>
                   <tr>
                     <th>Kelas</th><th>Sistem</th><th className="num">Calon</th><th className="num">Min NG</th><th className="num">% A</th>
-                    <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza</th>
+                    <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza lonjakan</th>
                   </tr>
                 </thead>
                 <tbody>

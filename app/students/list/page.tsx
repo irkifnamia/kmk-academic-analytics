@@ -208,7 +208,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
       </div>}
 
       {!n ? (nAll && isLect ? null : <Empty>Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.</Empty>) : f.sub ? (
-        <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status sasaran berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
+        <Card title={`Keputusan ${f.sub}`} hint={`Lonjakan dan status sasaran berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
         </Card>
       ) : (

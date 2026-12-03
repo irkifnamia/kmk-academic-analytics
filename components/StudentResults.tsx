@@ -60,7 +60,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
               <th className="w-8">#</th><th>Pelajar</th><th>Kelas</th><th>SPM (asas TOV)</th>
               <th className="text-center">TOV</th><th className="text-center">Sasaran</th>
               <th className="text-center">PSPM I / III</th><th className="text-center">PSPM II / IV</th>
-              <th className="num">Min NG</th><th className="num">Skor</th><th className="text-center">Capai?</th>
+              <th className="num">Min NG</th><th className="num">Lonjakan</th><th className="text-center">Capai?</th>
             </tr>
           </thead>
           <tbody>

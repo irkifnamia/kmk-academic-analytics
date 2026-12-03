@@ -65,7 +65,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Analisis pensyarah"
         sub={<>{user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}. ` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}. ` : "Semua pensyarah. "}
-          Disusun ikut <b>beza</b>: nilai tambah pelajar (NG PSPM − NG TOV) berbanding min KMK bagi subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
+          Disusun ikut <b>beza lonjakan</b>: lonjakan pelajar (NG PSPM − NG TOV) berbanding lonjakan min KMK bagi subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
@@ -83,8 +83,8 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
-            <Stat label="Atas min" value={up} sub="beza melebihi +0.05" />
-            <Stat label="Bawah min" value={down} sub="beza kurang daripada −0.05" tone={down ? "neg" : undefined} />
+            <Stat label="Atas min" value={up} sub="beza lonjakan melebihi +0.05" />
+            <Stat label="Bawah min" value={down} sub="beza lonjakan kurang daripada −0.05" tone={down ? "neg" : undefined} />
             <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
           </div>
 
@@ -124,7 +124,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                     rows={[
                       ...items.map((x) => ({
                         label: x.label, kelas: num(x.score), kmk: num(x.lj_kmk),
-                        detail: [x.sub, `${x.n} calon`, `Lonjakan ${fmt.sign(x.score)}`, `Lonjakan KMK ${fmt.sign(x.lj_kmk)}`, `Beza ${fmt.sign(dif(x.score, x.lj_kmk))}`],
+                        detail: [x.sub, `${x.n} calon`, `Lonjakan ${fmt.sign(x.score)}`, `Lonjakan KMK ${fmt.sign(x.lj_kmk)}`, `Beza lonjakan ${fmt.sign(dif(x.score, x.lj_kmk))}`],
                       })),
                       ...(items.length > 1 ? [{ label: "Keseluruhan", strong: true, kelas: all.kelas, kmk: all.ljk,
                         detail: [`${total} calon`, `Lonjakan ${fmt.sign(all.kelas)}`, `Lonjakan KMK ${fmt.sign(all.ljk)}`] }] : []),
@@ -152,7 +152,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <div className="hidden overflow-x-auto md:block">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Calon</th>
-                  <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Skor vs TOV</th><th className="num">Beza</th></tr></thead>
+                  <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th></tr></thead>
                 <tbody>{rows.map((r, i) => (
                   <tr key={r.code}>
                     <td className="text-muted">{i + 1}</td>

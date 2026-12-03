@@ -115,7 +115,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
             <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
             <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
             <Stat label="Capai sasaran" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
-            <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="NG − NG TOV" />
+            <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
@@ -152,8 +152,8 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               </div>
 
               <div className="grid gap-6 xl:grid-cols-2">
-                <Card title="Pensyarah mengikut nilai tambah"
-                  hint={`Skor pelajar (NG PSPM − NG TOV) tolak min KMK bagi subjek ini (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
+                <Card title="Pensyarah mengikut beza lonjakan"
+                  hint={`Lonjakan min pelajar pensyarah (NG PSPM − NG TOV) tolak lonjakan min KMK bagi subjek ini (${fmt.sign(subMean)}).${user.role === "admin" || user.role === "management" ? "" : " Nama di luar skop anda tidak dipaparkan."}`}>
                   <DivergingBars rows={lecturers.map((l) => ({
                     label: l.visible ? l.code : (lecLabel.get(l.staff_id) ?? "").replace("Pensyarah ", "P"),
                     value: Number(l.score ?? 0) - subMean,
@@ -163,7 +163,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                     <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
                     <div className="mt-2 overflow-x-auto">
                       <table className="tbl">
-                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">Capai sasaran</th><th className="num">Skor</th></tr></thead>
+                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
                         <tbody>{lecturers.map((l) => (
                           <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
                             <td className={l.visible ? "" : "text-muted"}>{l.visible ? <Link href={listHref({ session, t, sub, p: prog, staff: l.code })} className="text-navy-700 hover:underline">{lecLabel.get(l.staff_id)}</Link> : lecLabel.get(l.staff_id)}</td>
@@ -208,7 +208,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               <Card title="Kelas" className="mt-6" hint="Tekan kelas untuk senarai pelajar dengan TOV, sasaran dan PSPM.">
                 <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
-                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Skor vs TOV</th></tr></thead>
+                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
                     <tbody>{classes.map((c) => (
                       <tr key={c.class + c.aliran_label}>
                         <td><Link href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="text-muted">{SHORT[c.aliran_label]}</td>
@@ -234,7 +234,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               </Card>
             </section>
           )}
-          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. Sasaran = satu gred di atas TOV. Skor vs TOV = NG PSPM − NG TOV.</p>
+          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. Sasaran = satu gred di atas TOV. Lonjakan = NG PSPM − NG TOV. Beza lonjakan = lonjakan kumpulan tolak lonjakan min KMK.</p>
         </>
       )}
     </>

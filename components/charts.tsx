@@ -159,7 +159,7 @@ export function DivergingBars({ rows, unit = "", height, labelWidth = 104 }: {
             <div style={tooltipStyle} className="px-3 py-2 text-xs">
               <p className="font-semibold text-navy-900">{String(r.label).replace(/\u00a0/g, " ")}</p>
               {(r.detail ?? []).map((d) => <p key={d} className="text-muted">{d}</p>)}
-              <p className="font-semibold">Beza {`${r.value >= 0 ? "+" : "−"}${Math.abs(r.value).toFixed(2)}${unit}`}</p>
+              <p className="font-semibold">Beza lonjakan {`${r.value >= 0 ? "+" : "−"}${Math.abs(r.value).toFixed(2)}${unit}`}</p>
             </div>
           );
         }} />
