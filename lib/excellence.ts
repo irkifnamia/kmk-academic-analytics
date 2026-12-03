@@ -1,0 +1,107 @@
+import "server-only";
+import { q } from "./db";
+import { SISTEM, SISTEM_ORDER } from "./awards";
+
+/** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */
+export type Subj = { subject: string; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string };
+export type Pupil = {
+  matric: string; name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
+  subjects: Subj[]; combo: string; key: number[]; tovCombo: string | null; tovKey: number[] | null;
+};
+export type Basis = "tov" | "pspm";
+
+const ORDER = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
+
+/** "3A 1A-" style label: grade counts, best grade first. */
+export function comboOf(grades: string[]) {
+  const c = new Map<string, number>();
+  for (const g of grades) c.set(g, (c.get(g) ?? 0) + 1);
+  return ORDER.filter((g) => c.has(g)).map((g) => `${c.get(g)}${g}`).join(" ");
+}
+/** Sort key: points best-first; compares lexicographically so 4A > 3A 1A- > 3A 1B+ > ... > 4F. */
+const keyOf = (points: number[]) => [...points].sort((a, b) => b - a);
+export const cmpKey = (a: number[], b: number[]) => { for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? -1) !== (b[i] ?? -1)) return (b[i] ?? -1) - (a[i] ?? -1); return 0; };
+
+export async function loadPupils(session: string, term: number): Promise<Pupil[]> {
+  const rows = await q<{
+    matric: string; student_name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
+    subject: string; grade: string | null; point: number | null; tov_grade: string | null; tov_point: number | null; codes: string | null; names: string | null;
+  }>(
+    `with lec as (
+       select l.matric, l.subject, string_agg(distinct st.code, ' / ') codes, string_agg(distinct st.name, ' / ') names
+       from v_lecturer l join staff st on st.id = l.staff_id where l.session = $1 and l.term = $2 group by 1, 2)
+     select r.matric, r.student_name, r.class, r.aliran_label, r.jurusan, t.pngs, r.subject, r.grade, r.point,
+            r.tov_grade, gs.point tov_point, lec.codes, lec.names
+     from v_result r
+     left join lec on lec.matric = r.matric and lec.subject = r.subject
+     left join grade_scale gs on gs.grade = r.tov_grade
+     left join student_term t on t.session = r.session and t.term = r.term and t.matric = r.matric
+     where r.session = $1 and r.term = $2
+     order by r.matric, r.subject`, [session, term]);
+
+  const by = new Map<string, Pupil>();
+  for (const r of rows) {
+    let p = by.get(r.matric);
+    if (!p) by.set(r.matric, p = { matric: r.matric, name: r.student_name, class: r.class, aliran_label: r.aliran_label, jurusan: r.jurusan, pngs: r.pngs, subjects: [], combo: "", key: [], tovCombo: null, tovKey: null });
+    p.subjects.push({ subject: r.subject, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "" });
+  }
+  const out = [...by.values()].filter((p) => p.subjects.every((s) => s.grade));
+  for (const p of out) {
+    p.combo = comboOf(p.subjects.map((s) => s.grade!));
+    p.key = keyOf(p.subjects.map((s) => s.point ?? 0));
+    if (p.subjects.every((s) => s.tov)) {
+      p.tovCombo = comboOf(p.subjects.map((s) => s.tov!));
+      p.tovKey = keyOf(p.subjects.map((s) => s.tovPoint ?? 0));
+    }
+  }
+  return out.sort((a, b) => cmpKey(a.key, b.key) || Number(b.pngs ?? 0) - Number(a.pngs ?? 0) || a.name.localeCompare(b.name));
+}
+
+/** Near miss: exactly three A and one subject below A, judged on TOV (intake) or on the PSPM result. */
+export function nearMiss(p: Pupil, basis: Basis): Subj | null {
+  const g = (s: Subj) => (basis === "tov" ? s.tov : s.grade);
+  if (p.subjects.length !== 4 || p.subjects.some((s) => !g(s))) return null;
+  const notA = p.subjects.filter((s) => g(s) !== "A");
+  return notA.length === 1 ? notA[0] : null;
+}
+
+export type Filter = { sis: string; combo: string; cls: string; basis: Basis; nmsub: string };
+
+export function parseFilter(sp: Record<string, string | undefined>): Filter {
+  return {
+    sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
+    combo: sp.combo ?? "", cls: sp.cls ?? "",
+    basis: sp.basis === "pspm" ? "pspm" : "tov",
+    nmsub: sp.nmsub ?? "",
+  };
+}
+
+export function applyFilter(all: Pupil[], f: Filter) {
+  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.cls || p.class === f.cls));
+  const list = base.filter((p) => !f.combo || p.combo === f.combo);
+  const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss);
+  const nearShown = near.filter((x) => !f.nmsub || x.miss.subject === f.nmsub);
+  return { base, list, near, nearShown };
+}
+
+export const sistemName = (a: string) => SISTEM[a] ?? a;
+
+/** Flat rows for CSV / Excel / PDF downloads. Near-miss rows add the subject that is not A. */
+export function exportRows(items: { p: Pupil; miss?: Subj }[], basis?: Basis) {
+  return items.map(({ p, miss }, i) => {
+    const row: Record<string, string | number> = {
+      "Bil": i + 1, "No. Matrik": p.matric, "Nama": p.name, "Kelas": p.class, "Sistem": sistemName(p.aliran_label),
+      "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "Gabungan PSPM": p.combo, "Gabungan TOV": p.tovCombo ?? "",
+    };
+    if (miss) {
+      row["Subjek bukan A"] = miss.subject;
+      row[basis === "tov" ? "TOV subjek itu" : "Gred PSPM subjek itu"] = (basis === "tov" ? miss.tov : miss.grade) ?? "";
+      row[basis === "tov" ? "Gred PSPM subjek itu" : "TOV subjek itu"] = (basis === "tov" ? miss.grade : miss.tov) ?? "";
+      row["Pensyarah subjek itu"] = miss.lecNames;
+    }
+    p.subjects.forEach((s, j) => {
+      row[`Subjek ${j + 1}`] = s.subject; row[`Gred ${j + 1}`] = s.grade ?? ""; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Pensyarah ${j + 1}`] = s.lecNames;
+    });
+    return row;
+  });
+}

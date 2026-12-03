@@ -243,3 +243,6 @@ left join grade_scale gt on gt.grade = t.grade
 left join grade_scale ge on ge.point = least(gt.point + 1, 10);
 create unique index if not exists v_diag_pk on v_diag (session, term, test, matric, subject);
 create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_label);
+
+-- Committee membership (JK XPRO, JK Kecemerlangan): gives a lecturer access to the committee's page.
+alter table staff add column if not exists committees text[] not null default '{}';

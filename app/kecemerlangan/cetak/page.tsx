@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { requireUser, currentSession, canCommittee } from "@/lib/session";
+import { sessionMeta } from "@/lib/meta";
+import { SISTEM } from "@/lib/awards";
+import { loadPupils, applyFilter, parseFilter, sistemName } from "@/lib/excellence";
+import { Restricted, PrintHeader, fmt } from "@/components/ui";
+import { PrintButton } from "@/components/charts";
+import AutoPrint from "./AutoPrint";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Senarai pelajar · Kecemerlangan" };
+
+/** Printable (save as PDF) list for JK Kecemerlangan: same filters as the page, with lecturer names. */
+export default async function ExcellencePrint({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const user = await requireUser();
+  if (!canCommittee(user, "kecemerlangan")) return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;
+  const sp = await searchParams;
+  const session = sp.session ?? (await currentSession()) ?? "";
+  const { hasT2 } = await sessionMeta(session);
+  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const f = parseFilter(sp);
+  const { list, nearShown } = applyFilter(await loadPupils(session, term), f);
+  const near = sp.list === "near";
+  const items = near ? nearShown : list.map((p) => ({ p, miss: undefined }));
+  const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;
+  const title = near ? `Near miss (${f.basis === "tov" ? "TOV" : "PSPM"}): 3A + 1 bukan A${f.nmsub ? ` · ${f.nmsub}` : ""}` : f.combo ? `Pelajar ${f.combo}` : "Senarai pelajar";
+  const sub = [`Sesi ${session}`, term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV", f.sis ? SISTEM[f.sis] : "Semua sistem", f.cls || null, `${items.length} pelajar`].filter(Boolean).join(" · ");
+
+  return (
+    <div className="text-[11px]">
+      <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } }`}</style>
+      <AutoPrint />
+      <div className="no-print mb-4 flex items-center justify-between gap-3">
+        <Link href={back} className="text-sm font-medium text-navy-700 hover:underline">‹ Kembali ke Kecemerlangan</Link>
+        <PrintButton label="Simpan PDF" />
+      </div>
+      <PrintHeader title={title} sub={sub} />
+      <h1 className="no-print mb-1 text-xl font-bold text-navy-900">{title}</h1>
+      <p className="no-print mb-4 text-sm text-muted">{sub}</p>
+      <table className="slip w-full">
+        <thead><tr>
+          <th>Bil</th><th>Nama / No. matrik</th><th>Kelas</th><th>Sistem</th><th>Gabungan</th><th>PNGS</th>
+          {near && <><th>Subjek bukan A</th><th>TOV</th><th>PSPM</th></>}
+          <th>Subjek 1</th><th>Subjek 2</th><th>Subjek 3</th><th>Subjek 4</th>
+        </tr></thead>
+        <tbody>
+          {items.map(({ p, miss }, i) => (
+            <tr key={p.matric} className="break-inside-avoid">
+              <td className="text-center">{i + 1}</td>
+              <td><b>{p.name}</b><br /><span className="text-muted">{p.matric}</span></td>
+              <td className="text-center">{p.class}</td><td className="text-center">{sistemName(p.aliran_label)}</td>
+              <td className="whitespace-nowrap text-center">{p.combo}</td><td className="text-center">{fmt.n2(p.pngs)}</td>
+              {near && miss && <><td className="text-center font-bold">{miss.subject}</td><td className="text-center">{miss.tov}</td><td className="text-center">{miss.grade}</td></>}
+              {p.subjects.map((s) => (
+                <td key={s.subject} className={miss?.subject === s.subject ? "bg-kred-50" : ""}>
+                  <b>{s.subject} {s.grade}</b> <span className="text-muted">(TOV {s.tov ?? "—"})</span><br />{s.lecNames || "—"}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser, ROLE_LABEL, type Role } from "@/lib/session";
+import { requireUser, ROLE_LABEL, COMMITTEES, type Role, type Committee } from "@/lib/session";
 import { q } from "@/lib/db";
 import { hashPassword, normaliseIc } from "@/lib/password";
 import { initials } from "@/lib/importers/datasets";
@@ -27,6 +27,16 @@ async function resetPw(formData: FormData) {
   await q(`update staff set password_hash = $2, password_is_initial = true where id = $1`,
     [Number(formData.get("id")), await hashPassword(ic)]);
   redirect("/admin/users?ok=reset");
+}
+
+async function toggleCommittee(formData: FormData) {
+  "use server";
+  await requireUser(["admin"]);
+  const c = String(formData.get("c"));
+  if (!(c in COMMITTEES)) return;
+  await q(`update staff set committees = case when $2 = any(committees) then array_remove(committees, $2) else committees || $2 end where id = $1`,
+    [Number(formData.get("id")), c]);
+  revalidatePath("/admin/users");
 }
 
 async function toggle(formData: FormData) {
@@ -58,8 +68,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const me = await requireUser(["admin"]);
   const { s = "", e, ok, code } = await searchParams;
   const units = (await q<{ code: string }>(`select code from unit order by code`)).map((u) => u.code);
-  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean }>(
-    `select id, code, name, role, unit, active, password_is_initial from staff
+  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean; committees: string[] }>(
+    `select id, code, name, role, unit, active, password_is_initial, committees from staff
      where ($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or unit ilike '%' || $1 || '%')
      order by array_position(array['admin','management','ketua_jabatan','ketua_unit','lecturer'], role), unit nulls first, name`, [s]);
 
@@ -104,7 +114,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
 
       <div className="card overflow-x-auto p-0">
         <table className="tbl">
-          <thead><tr><th>Kod</th><th>Nama</th><th>Peranan & unit</th><th>Kata laluan</th><th>Status</th><th>Paparan</th></tr></thead>
+          <thead><tr><th>Kod</th><th>Nama</th><th>Peranan & unit</th><th>Kata laluan</th><th>JK</th><th>Status</th><th>Paparan</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className={u.active ? "" : "opacity-40"}>
@@ -124,6 +134,22 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     <input name="ic" placeholder="NO KP" className="input w-32 py-1 text-xs" />
                     <button className="text-xs underline">Set semula</button>
                   </form>
+                </td>
+                <td>
+                  <div className="flex gap-1">
+                    {(Object.keys(COMMITTEES) as Committee[]).map((c) => {
+                      const on = u.committees.includes(c);
+                      return (
+                        <form key={c} action={toggleCommittee}>
+                          <input type="hidden" name="id" value={u.id} /><input type="hidden" name="c" value={c} />
+                          <button aria-pressed={on} title={on ? `Keluarkan daripada ${COMMITTEES[c]}` : `Lantik ke ${COMMITTEES[c]}`}
+                            className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${on ? "border-navy-900 bg-navy-900 text-white" : "border-line text-muted hover:border-navy-300"}`}>
+                            {c === "xpro" ? "XPRO" : "Kecemerlangan"}
+                          </button>
+                        </form>
+                      );
+                    })}
+                  </div>
                 </td>
                 <td>
                   <form action={toggle}>

@@ -1,3 +1,5 @@
+import { lecturerAwards, SISTEM } from "@/lib/awards";
+import { AwardBadge } from "@/components/AwardBadge";
 import Link from "next/link";
 import { GRADES } from "@/components/palette";
 import { notFound } from "next/navigation";
@@ -138,7 +140,8 @@ export default async function LecturerDetail({
      select term, aliran_label, tov_grade tov, grade, count(*)::int n from lr
      where staff_id = $3 and grade is not null group by 1, 2, 3, 4`, [session, 0, me.id]);
 
-  const [summary, classesAll, [cmp], studentsAll, matrixAll, slipAll, bands, scale] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP]);
+  const [summary, classesAll, [cmp], studentsAll, matrixAll, slipAll, bands, scale, awardsAll] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP, lecturerAwards(session, term, me.id)]);
+  const awards = awardsAll.filter((a) => a.bmkpm_award || a.top5);
   // System filter (SDS / SES / Keseluruhan) applied to everything below the name card
   const sysOf = (label: string) => (label.startsWith("SDS") ? "SDS" : "SES");
   const sysHas = new Set(classesAll.map((c) => sysOf(c.aliran_label)));
@@ -181,6 +184,14 @@ export default async function LecturerDetail({
         <p className="mt-1 text-xs text-navy-100/80 sm:mt-2 sm:text-sm print:text-muted">
           {[me.code, ROLE_LABEL[me.role], me.unit ? `Unit ${me.unit}` : null, `Sesi ${session}`].filter(Boolean).join(" · ")}
         </p>
+        {awards.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`Anugerah XPRO, ${termName(term)}`}>
+            {awards.flatMap((a) => [
+              a.bmkpm_award && <AwardBadge key={`b${a.subject}${a.aliran_label}`} kind="bmkpm">Melepasi min BMKPM · {a.subject} {SISTEM[a.aliran_label]}</AwardBadge>,
+              a.top5 && <AwardBadge key={`t${a.subject}${a.aliran_label}`} kind="top5">Top 5 (#{a.rank}) · {a.subject} {SISTEM[a.aliran_label]}</AwardBadge>,
+            ])}
+          </div>
+        )}
       </section>
 
       {/* 1. PSPM semester  2. System  3. Downloads (slips follow the chosen semester and system) */}

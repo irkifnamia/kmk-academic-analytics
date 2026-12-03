@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
-import { currentUser, ROLE_LABEL, modesFor } from "@/lib/session";
+import { currentUser, ROLE_LABEL, modesFor, canCommittee } from "@/lib/session";
 import Shell from "./Shell";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ms">
       <body className="min-h-screen">
-        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial, viewedBy: user.viewedBy?.code,
+        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial, viewedBy: user.viewedBy?.code, xpro: canCommittee(user, "xpro"), kecemerlangan: canCommittee(user, "kecemerlangan"),
           modes: modesFor(user.homeRole ?? user.role).filter((r) => r !== "ketua_unit" || user.unit).map((r) => ({ role: r, label: ROLE_LABEL[r] })) }}>
           {children}
         </Shell>

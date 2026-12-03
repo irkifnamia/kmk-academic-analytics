@@ -9,6 +9,8 @@ export type Role = "admin" | "management" | "ketua_jabatan" | "ketua_unit" | "le
 export type User = {
   id: number; code: string; name: string; role: Role; unit: string | null;
   jabatan: string | null; password_is_initial: boolean;
+  /** Committees this person sits on, e.g. "xpro", "kecemerlangan". */
+  committees: string[];
   /** Set when an admin is previewing the site as this user. */
   viewedBy?: { id: number; code: string };
   /** Set when a Ketua Jabatan / Ketua Unit is viewing the site in a narrower role (e.g. as a lecturer of their own classes). */
@@ -41,7 +43,7 @@ export const realUser = cache(async function realUser(): Promise<User | null> {
   const c = await readUserCookie((await cookies()).get(USER_COOKIE)?.value);
   if (!c) return null;
   const rows = await q<User & { password_hash: string | null }>(
-    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, s.password_is_initial, s.password_hash
+    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, s.password_is_initial, s.committees, s.password_hash
      from staff s left join unit u on u.code = s.unit where s.id = $1 and s.active`, [c.id]);
   const u = rows[0];
   if (!u || (await pwVersionOf(u.password_hash)) !== c.pwVersion) return null;
@@ -61,7 +63,7 @@ const baseUser = cache(async function baseUser(): Promise<User | null> {
   const target = await readViewAs((await cookies()).get(VIEW_COOKIE)?.value, real.id);
   if (!target || target === real.id) return real;
   const [t] = await q<User>(
-    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, false as password_is_initial
+    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, false as password_is_initial, s.committees
      from staff s left join unit u on u.code = s.unit where s.id = $1 and s.active`, [target]);
   return t ? { ...t, viewedBy: { id: real.id, code: real.code } } : real;
 });
@@ -70,6 +72,14 @@ const baseUser = cache(async function baseUser(): Promise<User | null> {
 export async function uploadUser(): Promise<User | null> {
   const [real, cur] = await Promise.all([realUser(), currentUser()]);
   return cur?.viewedBy ? real : cur;
+}
+
+export const COMMITTEES = { xpro: "JK XPRO", kecemerlangan: "JK Kecemerlangan" } as const;
+export type Committee = keyof typeof COMMITTEES;
+
+/** Committee pages: open to admin, management and heads, plus lecturers named to that committee. */
+export function canCommittee(u: User, c: Committee) {
+  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes(c);
 }
 
 export async function requireUser(roles?: Role[]): Promise<User> {

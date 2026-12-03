@@ -13,6 +13,7 @@ const SECTIONS = [
   ["prestasi", "Prestasi min dan lonjakan"],
   ["kad", "Kad dan peratus"],
   ["diagnostik", "Diagnostik"],
+  ["jk", "XPRO dan Kecemerlangan"],
   ["sistem", "Sistem dan semester"],
   ["paparan", "Siapa nampak apa"],
   ["muatnaik", "Muat naik data"],
@@ -179,6 +180,19 @@ export default async function GuidePage() {
               <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>
             </dl>
             <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, sasarannya B+, jadi pelajar ini sudah capai sasaran.</Eg>
+          </Sec>
+
+          <Sec id="jk" title="XPRO dan Kecemerlangan">
+            <dl>
+              <Term t="Min NG pensyarah">Min NG PSPM semua pelajar yang diajar oleh pensyarah dalam satu subjek dan sistem (semua kelas digabung).</Term>
+              <Term t="Anugerah 1">Melepasi min BMKPM: min NG pensyarah lebih tinggi daripada min BMKPM bagi subjek dan sistem yang sama.</Term>
+              <Term t="Anugerah 2">5 min NG teratas bagi setiap subjek dan sistem, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi kedudukan, jadi penerima boleh lebih daripada 5 orang.</Term>
+              <Term t="Lencana">Penerima anugerah memaparkan lencana pada profil pensyarah bagi PSPM yang dipilih.</Term>
+              <Term t="Gabungan gred">Gred empat subjek pelajar, dikira mengikut bilangan setiap gred. Disusun dari 4A, 3A 1A−, 3A 1B+ hingga 4F.</Term>
+              <Term t="Near miss">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A. Boleh dinilai berdasarkan TOV (sebelum PSPM) atau keputusan PSPM.</Term>
+              <Term t="Akses">Admin, Pengurusan, Ketua Jabatan, Ketua Unit, dan pensyarah yang dilantik ke JK XPRO atau JK Kecemerlangan oleh admin (halaman Pengguna).</Term>
+            </dl>
+            <Eg>Subjek SM SDS mempunyai min NG pensyarah 3.98, 3.96, 3.96, 3.93, 3.90, 3.90, 3.88. Kedudukan: 1, 2, 2, 3, 4, 4, 5. Ketujuh-tujuh pensyarah menerima Anugerah 2.</Eg>
           </Sec>
 
           <Sec id="sistem" title="Sistem dan semester">

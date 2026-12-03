@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[] };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean };
 
 /** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
 function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
@@ -42,6 +42,8 @@ const I = {
   key: "M15 7a4 4 0 1 1-3.5 6L3 21v-3h3v-3h3l2.5-2.5A4 4 0 0 1 15 7z",
   out: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1",
+  star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -62,6 +64,8 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
+    ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
+    ...(user.kecemerlangan ? [{ href: "/kecemerlangan", label: "Kecemerlangan", icon: I.star }] : []),
     { href: "/guide", label: "Panduan", icon: I.guide },
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
