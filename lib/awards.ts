@@ -33,7 +33,6 @@ export const JURUSAN_ORDER = ["SAINS HAYAT", "SAINS FIZIKAL", "SAINS TEKNOLOGI",
 export const jur = (j: string) => JURUSAN[j] ?? j;
 /** "Hayat 2/15 · Fizikal 4/10" */
 export const sapText = (r: AwardRow) => r.sap.map((c) => `${jur(c.jurusan)} ${c.rank}/${c.of}`).join(" · ");
-/** Sapphire categories won, e.g. "Sapphire (Hayat #2, Fizikal #4)". */
 /** One label per Sapphire category won, e.g. ["Sapphire Hayat #1", "Sapphire Teknologi #3"]. */
 export const sapLabels = (r: AwardRow) => r.sap.filter((c) => c.won).map((c) => `Sapphire ${jur(c.jurusan)} #${c.rank}`);
 /** Every award a row won, Sapphire split by jurusan. */

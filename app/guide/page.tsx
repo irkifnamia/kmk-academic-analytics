@@ -13,7 +13,7 @@ const SECTIONS = [
   ["prestasi", "Prestasi min dan lonjakan"],
   ["kad", "Kad dan peratus"],
   ["diagnostik", "Diagnostik"],
-  ["jk", "XPRO dan Kecemerlangan"],
+  ["unit", "Halaman unit"], ["jk", "XPRO dan Kecemerlangan"],
   ["sistem", "Sistem dan semester"],
   ["paparan", "Siapa nampak apa"],
   ["muatnaik", "Muat naik data"],
@@ -199,6 +199,16 @@ export default async function GuidePage() {
             <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, sasarannya B+, jadi pelajar ini sudah capai sasaran.</Eg>
           </Sec>
 
+          <Sec id="unit" title="Halaman unit">
+            <dl>
+              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut sistem, jurusan, kelas dan pelajar, untuk mengesan kekuatan dan isu. Tiada nama pensyarah dipaparkan. Perancangan dan tindakan dibuat di luar laman.</Term>
+              <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Ahli unit boleh melihat dan memuat turun nama pelajar yang mengambil subjek unitnya.</Term>
+              <Term t="Ujian">Pilih PSPM, Diagnostik 1 atau Diagnostik 2 bagi semester yang dipilih. Lonjakan dan band dikira berbanding TOV semester itu.</Term>
+              <Term t="Perlu perhatian / Kekuatan">Dikesan secara automatik bagi setiap subjek × sistem × jurusan dan setiap kelas dengan sekurang-kurangnya 10 pelajar: min NG ±0.10 berbanding BMKPM (PSPM sahaja), lonjakan min +0.33 ke atas atau negatif, capai sasaran 70% ke atas atau bawah 40%, gred C- ke bawah 10% ke atas, kelas dengan lonjakan ±0.30 berbanding min KMK subjek dan sistem yang sama, dan min NG naik atau turun 0.15 berbanding ujian sebelumnya (D1 → D2 → PSPM). Disusun ikut sejauh mana angka melepasi had.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek. Tapis ikut kelas, gred, status sasaran, band dan PNGS, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
+            </dl>
+          </Sec>
+
           <Sec id="jk" title="XPRO dan Kecemerlangan">
             <dl>
               <Term t="Min NG pensyarah">Min NG PSPM semua pelajar yang diajar oleh pensyarah dalam satu subjek dan sistem (semua kelas digabung).</Term>
@@ -231,7 +241,7 @@ export default async function GuidePage() {
             <dl>
               <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain.</Term>
               <Term t="Ketua Jabatan / Unit">Semua statistik dan nama pelajar. Profil pensyarah: pensyarah dalam jabatan atau unit masing-masing.</Term>
-              <Term t="Pensyarah">Statistik keseluruhan boleh dilihat, tetapi nama dan keputusan individu hanya untuk pelajar dalam kelas yang anda ajar.</Term>
+              <Term t="Pensyarah">Statistik keseluruhan boleh dilihat, tetapi nama dan keputusan individu hanya untuk pelajar dalam kelas yang anda ajar. Pengecualian: halaman Unit memaparkan semua pelajar yang mengambil subjek unit anda.</Term>
               <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
             </dl>
           </Sec>

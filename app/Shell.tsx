@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; jkOnly?: boolean };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; jkOnly?: boolean; unit?: boolean };
 
 /** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
 function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
@@ -44,6 +44,7 @@ const I = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1",
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
+  unit: "M3 21h18M5 21V8l7-4 7 4v13M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -62,6 +63,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/exam", label: "Peperiksaan", icon: I.exam },
     { href: "/students", label: "Pelajar", icon: I.students },
     ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
+    ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
