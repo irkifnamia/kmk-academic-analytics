@@ -36,6 +36,36 @@ export async function readWorkbook(buf: ArrayBuffer): Promise<Map<string, Grid>>
   return out;
 }
 
+/** Read a CSV file (comma or semicolon separated, quotes allowed) into a one-sheet "workbook". */
+export function readCsv(text: string): Map<string, Grid> {
+  const t = text.replace(/^\uFEFF/, "");
+  const first = t.split(/\r?\n/, 1)[0] ?? "";
+  const sep = (first.match(/;/g)?.length ?? 0) > (first.match(/,/g)?.length ?? 0) ? ";" : ",";
+  const grid: Grid = [];
+  let row: (string | null)[] = [], cell = "", quoted = false;
+  const push = () => { const v = cell.trim(); row.push(v || null); cell = ""; };
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (quoted) {
+      if (ch === '"' && t[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) push();
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && t[i + 1] === "\n") i++;
+      push(); grid.push(row); row = [];
+    } else cell += ch;
+  }
+  if (cell || row.length) { push(); grid.push(row); }
+  return new Map([["CSV", grid]]);
+}
+
+/** Excel (.xlsx) or CSV, decided by the file name. */
+export async function readUpload(file: File): Promise<Map<string, Grid>> {
+  return /\.csv$/i.test(file.name) ? readCsv(await file.text()) : readWorkbook(await file.arrayBuffer());
+}
+
 export const norm = (s: string | null | undefined) =>
   (s ?? "").toUpperCase().replace(/\s+/g, " ").trim();
 

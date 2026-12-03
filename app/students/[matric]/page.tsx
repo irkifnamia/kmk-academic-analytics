@@ -93,7 +93,14 @@ export default async function StudentProfile({
      from v_result v left join v_tov t on t.matric = v.matric and t.subject = v.subject
      where v.session = $1 and v.matric = $2 group by v.session, v.subject order by v.subject`, [session, s.matric]);
 
-  const [terms, subjects] = await Promise.all([termsP, subjectsP]);
+  // Diagnostik 1 / 2 and PSPM per subject and semester
+  const diagP = q<{ subject: string; term: number; test: number; mark: string | null; grade: string | null }>(
+    `select subject, term, test, mark, grade from v_diag where session = $1 and matric = $2
+     union all
+     select subject, term, 3, null, grade from v_result where session = $1 and matric = $2`, [session, s.matric]);
+  const [terms, subjects, diag] = await Promise.all([termsP, subjectsP, diagP]);
+  const diagSubjects = [...new Set(diag.filter((d) => d.test < 3).map((d) => d.subject))].sort();
+  const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);
   const lastTerm = last?.term ?? 1;
   const finalNg = (r: (typeof subjects)[number]) => Number(lastTerm === 2 ? r.ng2 ?? r.ng1 : r.ng1);
@@ -193,6 +200,46 @@ export default async function StudentProfile({
           ))}
         </div>
       </Card>
+
+      {diagSubjects.length > 0 && (
+        <Card className="mt-6 print:break-inside-auto" title="Diagnostik" hint="Markah (%) dan gred Diagnostik 1 dan 2, dengan gred PSPM semester yang sama.">
+          <div className="hidden overflow-x-auto md:block print:block">
+            <table className="tbl text-sm">
+              <thead>
+                <tr><th rowSpan={2}>Subjek</th>{[1, 2].map((t) => <th key={t} colSpan={3} className="text-center">{semName(t)}</th>)}</tr>
+                <tr>{[1, 2].flatMap((t) => [["D1", 1], ["D2", 2], ["PSPM", 3]].map(([l, k]) => <th key={`${t}${k}`} className="text-center text-xs">{l}</th>))}</tr>
+              </thead>
+              <tbody>
+                {diagSubjects.map((sub) => (
+                  <tr key={sub}>
+                    <td className="font-semibold text-navy-900">{sub}</td>
+                    {[1, 2].flatMap((t) => [1, 2, 3].map((k) => {
+                      const c = dcell(sub, t, k);
+                      return <td key={`${t}${k}`} className="whitespace-nowrap text-center">{!c ? <span className="text-muted">—</span> : <>{c.mark !== null && <span className="mr-1 tabular-nums">{Number(c.mark).toFixed(0)}%</span>}<GradePill g={c.grade} /></>}</td>;
+                    }))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="-mx-5 divide-y divide-line md:hidden print:hidden">
+            {diagSubjects.map((sub) => (
+              <div key={sub} className="px-5 py-3">
+                <p className="font-semibold text-navy-900">{sub}</p>
+                {[1, 2].filter((t) => [1, 2, 3].some((k) => dcell(sub, t, k))).map((t) => (
+                  <div key={t} className="mt-1.5 grid grid-cols-[4.5rem_1fr_1fr_1fr] items-center gap-2 text-xs">
+                    <span className="text-muted">{semName(t)}</span>
+                    {[["D1", 1], ["D2", 2], ["PSPM", 3]].map(([l, k]) => {
+                      const c = dcell(sub, t, Number(k));
+                      return <span key={l} className="text-center"><span className="block text-[10px] text-muted">{l}</span>{!c ? "—" : <>{c.mark !== null && <span className="mr-1 tabular-nums">{Number(c.mark).toFixed(0)}%</span>}<GradePill g={c.grade} /></>}</span>;
+                    })}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <p className="print-only mt-6 text-[10px] text-muted">Dokumen sulit untuk kegunaan warga kerja Kolej Matrikulasi Kedah sahaja.</p>
     </>

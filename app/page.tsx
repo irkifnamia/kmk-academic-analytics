@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DiagSummary } from "@/components/DiagSummary";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
@@ -114,6 +115,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           </Card>
         </div>
       </div>
+
+      <DiagSummary session={session} term={term} className="mt-6" />
     </>
   );
 }

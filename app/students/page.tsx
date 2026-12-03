@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DiagSummary } from "@/components/DiagSummary";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { listHref } from "@/lib/links";
@@ -157,6 +158,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             series={[{ key: "t1", label: "Sem I / III", color: PROG_COLOR["SDS-1|2"] }, { key: "t2", label: "Sem II / IV", color: PROG_COLOR["SES-1|2"] }]} />
         </Card>
       </div>
+
+      <DiagSummary session={session} term={term} className="mt-6" />
 
       <Card className="mt-6" title={search ? `Hasil carian "${search}"` : `Pelajar perlu perhatian (${attention.length}${attention.length === 200 ? "+" : ""})`}
         hint={search ? undefined : `PNGS di bawah ${risk.toFixed(2)}, atau PNGS menurun 0.30 atau lebih dari Sem I ke Sem II.`}

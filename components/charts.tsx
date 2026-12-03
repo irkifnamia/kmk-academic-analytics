@@ -196,17 +196,18 @@ export function Histogram({ bins, hrefs }: { bins: { label: string; n: number; a
 }
 
 /** Grouped vertical bars for a few named series (e.g. PNGS Sem I vs II per aliran). */
-export function GroupedBars({ rows, series, domain }: {
-  rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number];
+export function GroupedBars({ rows, series, domain, int }: {
+  rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number]; int?: boolean;
 }) {
+  const f = (v: unknown) => (int ? String(Math.round(Number(v))) : Number(v).toFixed(2));
   return (
     <div>
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={rows} margin={{ left: -12, right: 8, top: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} interval={0} />
-          <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
-          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
+          <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={f} allowDecimals={!int} />
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : f(v), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
           {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
         </BarChart>
       </ResponsiveContainer>

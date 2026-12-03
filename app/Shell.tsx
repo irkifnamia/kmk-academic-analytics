@@ -12,6 +12,8 @@ const I = {
   students: "M12 3 2 8l10 5 10-5zM6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5",
   lecturer: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0",
   trend: "M3 17l6-6 4 4 8-8M15 7h6v6",
+  diag: "M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5",
+  upload: "M12 16V4m0 0-4 4m4-4 4 4M4 20h16",
   data: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
   users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 3a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3",
   key: "M15 7a4 4 0 1 1-3.5 6L3 21v-3h3v-3h3l2.5-2.5A4 4 0 0 1 15 7z",
@@ -34,9 +36,12 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/exam", label: "Peperiksaan", icon: I.exam },
     { href: "/students", label: "Pelajar", icon: I.students },
     { href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer },
+    { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
   ];
-  const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }] : [];
+  // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
+  const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }]
+    : user.role === "ketua_unit" || isLect ? [{ href: "/admin/data", label: "Muat naik diagnostik", icon: I.upload }] : [];
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (
@@ -62,7 +67,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
         <nav className="mt-8 space-y-1">{main.map((m) => <NavLink key={m.href} {...m} />)}</nav>
         {admin.length > 0 && (
           <>
-            <p className="mt-6 px-3 text-xs font-medium text-navy-100/50">Pentadbiran</p>
+            <p className="mt-6 px-3 text-xs font-medium text-navy-100/50">{isAdmin ? "Pentadbiran" : "Data"}</p>
             <nav className="mt-2 space-y-1">{admin.map((m) => <NavLink key={m.href} {...m} />)}</nav>
           </>
         )}
@@ -127,7 +132,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
             <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
             <div className="mt-2 grid gap-1">
-              {[main[4], ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
+              {[...main.slice(4), ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
                 <Link key={m.href} href={m.href} onClick={() => setMore(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-navy-900 hover:bg-navy-50">
                   <Icon d={m.icon} />{m.label}
                 </Link>

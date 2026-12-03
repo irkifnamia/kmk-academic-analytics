@@ -200,3 +200,46 @@ create index if not exists result_matric_idx on result (matric);
 create index if not exists enrolment_class_idx on enrolment (session, term, class);
 create index if not exists teaching_class_idx on teaching (session, term, class, subject);
 
+
+-- ───────── Diagnostic tests (Diagnostik 1 & 2 each semester), marks in % from lecturers ─────────
+-- Official STPM/Matrikulasi mark-to-grade scale: lowest mark for each grade
+create table if not exists diag_scale (
+  grade    text primary key references grade_scale(grade),
+  min_mark numeric(5,2) not null
+);
+create table if not exists diagnostic (
+  session    text not null references academic_session(code) on delete cascade,
+  term       smallint not null check (term in (1, 2)),
+  test       smallint not null check (test in (1, 2)),
+  matric     text not null references student(matric) on delete cascade,
+  subject    text not null references subject(code),
+  mark       numeric(5,2) not null check (mark between 0 and 100),
+  by_user    text,
+  updated_at timestamptz not null default now(),
+  primary key (session, term, test, matric, subject)
+);
+create index if not exists diagnostic_sts on diagnostic (session, term, subject);
+
+-- One row per diagnostic mark, with grade/NG from the scale, class/programme of that semester, TOV and ETR.
+-- Stored (materialized) for speed; refreshed after every diagnostic upload and every other data upload.
+do $$ begin
+  if exists (select 1 from pg_matviews where matviewname = 'v_diag') then drop materialized view v_diag; end if;
+  if exists (select 1 from pg_views where viewname = 'v_diag') then drop view v_diag; end if;
+end $$;
+create materialized view v_diag as
+select d.session, d.term, d.test, d.matric, s.name as student_name, s.gender, e.class, e.aliran,
+       a.programme, a.label as aliran_label, d.subject, sub.unit, d.mark,
+       dg.grade, g.ng, g.is_pass,
+       t.grade as tov_grade, gt.ng as tov_ng, ge.grade as etr_grade, ge.ng as etr_ng
+from diagnostic d
+join student s   on s.matric = d.matric
+join enrolment e on e.session = d.session and e.matric = d.matric and e.term = d.term
+join aliran a    on a.code = e.aliran
+join subject sub on sub.code = d.subject and sub.counted
+cross join lateral (select x.grade from diag_scale x where d.mark >= x.min_mark order by x.min_mark desc limit 1) dg
+join grade_scale g       on g.grade = dg.grade
+left join v_tov t        on t.matric = d.matric and t.subject = d.subject
+left join grade_scale gt on gt.grade = t.grade
+left join grade_scale ge on ge.point = least(gt.point + 1, 10);
+create unique index if not exists v_diag_pk on v_diag (session, term, test, matric, subject);
+create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_label);

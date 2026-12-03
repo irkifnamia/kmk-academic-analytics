@@ -60,3 +60,8 @@ insert into tov_map (subject, spm_subject) values
 on conflict (subject) do update set spm_subject = excluded.spm_subject;
 
 insert into academic_session (code, is_current) values ('2026/2027', true) on conflict do nothing;
+
+-- Official mark-to-grade scale (Format Keputusan STPM / Matrikulasi)
+insert into diag_scale values
+ ('A',80),('A-',75),('B+',70),('B',65),('B-',60),('C+',55),('C',50),('C-',45),('D+',40),('D',35),('F',0)
+on conflict (grade) do update set min_mark = excluded.min_mark;

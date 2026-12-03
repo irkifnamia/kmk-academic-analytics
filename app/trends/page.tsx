@@ -45,7 +45,22 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
     `select ${bandSql("a.pngs")} b1, ${bandSql("b.pngs")} b2, count(*)::int n
      from student_term a join student_term b on b.session = a.session and b.matric = a.matric and b.term = 2
      where a.session = $1 and a.term = 1 group by 1, 2`, [session]);
-  const [series, byProg, subj, across, move] = await Promise.all([seriesP, byProgP, subjP, acrossP, moveP]);
+  // Diagnostic journey within the session: D1 → D2 → PSPM for each semester, by programme (min NG) and overall (% lulus)
+  const journeyP = q<{ term: number; step: string; label: string | null; ng: string | null; pass: string | null }>(
+    `select term, 'D' || test step, aliran_label label, avg(ng) ng, 100.0 * avg(is_pass::int) pass
+     from v_diag where session = $1 group by grouping sets ((term, test, aliran_label), (term, test))
+     union all
+     select term, 'P' step, aliran_label label, avg(ng) ng, 100.0 * avg((ng >= 2)::int) pass
+     from v_result where session = $1 group by grouping sets ((term, aliran_label), (term))`, [session]);
+  const [series, byProg, subj, across, move, journey] = await Promise.all([seriesP, byProgP, subjP, acrossP, moveP, journeyP]);
+  const steps = [1, 2].flatMap((t) => [["D1", "D1"], ["D2", "D2"], ["P", "PSPM"]].map(([k, l]) => ({ t, k, label: `${l} ${t === 1 ? "I" : "II"}` })))
+    .filter((x) => journey.some((j) => j.term === x.t && j.step === x.k));
+  const jv = (t: number, k: string, label: string | null, f: "ng" | "pass") => {
+    const r = journey.find((j) => j.term === t && j.step === k && j.label === label);
+    return r && r[f] !== null ? Number(r[f]) : null;
+  };
+  const jRows = steps.map((x) => ({ label: x.label, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, jv(x.t, x.k, l, "ng")])), pass: jv(x.t, x.k, null, "pass"), all: jv(x.t, x.k, null, "ng") }));
+  const hasDiag = journey.some((j) => j.step !== "P");
   const pt = (s: { session: string; term: number }) => `${sessions.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
   const points = [...new Set(series.map(pt))];
   const progRows = points.map((p) => ({
@@ -80,6 +95,16 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         <Card title="PNGS mengikut program">
           <TrendLines rows={progRows} domain={[3.4, 4]} series={Object.keys(SHORT).map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
         </Card>
+        {hasDiag && (
+          <Card title="Perjalanan: Diagnostik ke PSPM" hint="Min NG mengikut program: D1 → D2 → PSPM bagi setiap semester.">
+            <TrendLines rows={jRows} domain={[2.5, 4]} series={Object.keys(SHORT).map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
+          </Card>
+        )}
+        {hasDiag && (
+          <Card title="Lulus (C ke atas): Diagnostik ke PSPM" hint="Peratus gred C ke atas bagi semua calon.">
+            <TrendLines rows={jRows} pct domain={[50, 100]} series={[{ key: "pass", label: "% lulus", color: "#3b47b0" }]} />
+          </Card>
+        )}
         <Card title="Pergerakan PNGS pelajar" hint={`Baris = Sem I/III, lajur = Sem II/IV. Naik ${up} · kekal ${same} · turun ${down}.`}>
           <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">

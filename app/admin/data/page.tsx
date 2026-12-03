@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { q } from "@/lib/db";
 import { DATASETS } from "@/lib/importers/datasets";
 import DatasetCard from "./DatasetCard";
+import DiagCard from "./DiagCard";
 import { REFRESH_SQL } from "@/lib/lecturers";
 
 import { Orbit } from "@/components/ui";
@@ -42,10 +43,33 @@ async function copyTeaching(formData: FormData) {
 }
 
 export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string }> }) {
-  await requireUser(["admin"]);
+  const user = await requireUser(["admin", "ketua_unit", "lecturer"]);
   const sp = await searchParams;
   const sessions = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by code desc`);
   const session = sp.s ?? sessions.find((s) => s.is_current)?.code ?? sessions[0]?.code ?? "";
+
+  // Diagnostic marks already saved, within what this user may upload
+  const diagStatus = Object.fromEntries((await q<{ k: string; n: number }>(
+    `select d.term || '-' || d.test k, count(*)::int n from diagnostic d join subject sub on sub.code = d.subject
+     join enrolment e on e.session = d.session and e.term = d.term and e.matric = d.matric
+     where d.session = $1 and ($2 = 'admin' or ($2 = 'ketua_unit' and sub.unit = $3)
+       or ($2 = 'lecturer' and exists (select 1 from teaching t where t.session = d.session and t.term = d.term and t.class = e.class and t.subject = d.subject and t.staff_id = $4)))
+     group by 1`, [session, user.role, user.unit ?? "", user.id])).map((r) => [r.k, r.n]));
+  const diagScope = user.role === "admin" ? "Admin boleh memuat naik untuk semua kelas dan subjek."
+    : user.role === "ketua_unit" ? `Anda boleh memuat naik untuk semua kelas bagi subjek unit ${user.unit}.`
+    : "Anda boleh memuat naik untuk kelas dan subjek yang anda ajar sahaja.";
+
+  if (user.role !== "admin") {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="page-title">Muat naik diagnostik</h1><Orbit />
+          <p className="mt-1 text-sm text-muted">Muat turun templat, isi markah, kemudian muat naik fail Excel atau CSV.</p>
+        </div>
+        <div className="max-w-2xl"><DiagCard session={session} scope={diagScope} status={diagStatus} /></div>
+      </div>
+    );
+  }
 
   const [c] = await q<Record<string, number>>(
     `select
@@ -122,6 +146,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        <DiagCard session={session} scope={diagScope} status={diagStatus} />
         {DATASETS.map((d) => (
           <DatasetCard key={d.key} dataset={d.key} title={d.title} help={d.help} session={session}
             perSession={d.perSession} hasTemplate={!!d.template}>

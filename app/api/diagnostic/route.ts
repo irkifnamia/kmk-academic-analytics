@@ -1,0 +1,47 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { realUser } from "@/lib/session";
+import { tx } from "@/lib/db";
+import { readUpload } from "@/lib/importers/excel";
+import { parseDiag, canUploadDiag } from "@/lib/diagnostic/upload";
+
+export const maxDuration = 60;
+
+/** Diagnostic upload: preview, then commit. Each (student, subject) in the file overwrites its existing mark. */
+export async function POST(req: NextRequest) {
+  const user = await realUser();
+  if (!user || !canUploadDiag(user)) return NextResponse.json({ error: "Tiada akses untuk memuat naik diagnostik." }, { status: 403 });
+
+  const form = await req.formData();
+  const file = form.get("file");
+  const session = String(form.get("session") ?? "");
+  const term = Number(form.get("term")), test = Number(form.get("test"));
+  const commit = String(form.get("mode")) === "commit";
+  if (!(file instanceof File)) return NextResponse.json({ error: "Tiada fail." }, { status: 400 });
+  if (!/^\d{4}\/\d{4}$/.test(session) || ![1, 2].includes(term) || ![1, 2].includes(test))
+    return NextResponse.json({ error: "Pilih sesi, semester dan diagnostik." }, { status: 400 });
+
+  try {
+    const p = await parseDiag(await readUpload(file), user, session, term);
+    const label = { Semester: term === 1 ? "I / III" : "II / IV", Diagnostik: test };
+    if (!commit) return NextResponse.json({ summary: { ...label, ...p.summary }, warnings: p.warnings });
+    if (!p.rows.length) return NextResponse.json({ error: "Tiada markah yang boleh disimpan." }, { status: 400 });
+    await tx(async (c) => {
+      const m = p.rows;
+      await c.query(
+        `insert into diagnostic(session, term, test, matric, subject, mark, by_user, updated_at)
+         select $1, $2, $3, x.matric, x.subject, x.mark, $7, now()
+         from unnest($4::text[], $5::text[], $6::numeric[]) as x(matric, subject, mark)
+         on conflict (session, term, test, matric, subject)
+         do update set mark = excluded.mark, by_user = excluded.by_user, updated_at = now()`,
+        [session, term, test, m.map((r) => r.matric), m.map((r) => r.subject), m.map((r) => r.mark), user.code]);
+      await c.query(`refresh materialized view v_diag`);
+      await c.query(
+        `insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1, $2, $3, $4, $5, $6)`,
+        [session, `diagnostik${test}_sem${term}`, file.name, user.code, m.length, { ...p.summary, warnings: p.warnings }]);
+    });
+    return NextResponse.json({ committed: true, summary: { ...label, ...p.summary }, warnings: p.warnings });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+  }
+}

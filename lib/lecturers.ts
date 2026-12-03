@@ -10,4 +10,4 @@ export const LECTURER_RESULTS_CTE = `
   lr as (select * from v_lecturer where session = $1 and ($2::int = 0 or term = $2::int))`;
 
 /** SQL to bring the stored analytics up to date after data changes. */
-export const REFRESH_SQL = [`refresh materialized view v_result`, `refresh materialized view v_lecturer`];
+export const REFRESH_SQL = [`refresh materialized view v_result`, `refresh materialized view v_lecturer`, `refresh materialized view v_diag`];
