@@ -60,3 +60,13 @@ export async function lecturerAwards(session: string, term: number, staffId?: nu
 }
 
 export const hasAward = (r: AwardRow) => r.emas || r.opal || r.amethyst || r.sapphire;
+
+/** The classes behind each lecturer's award figures: per lecturer × subject × sistem × class. */
+export type AwardClassRow = { staff_id: number; subject: string; aliran_label: string; class: string; n: number; ng: string; lonjakan: string | null };
+export async function awardClasses(session: string, term: number, units: string[] | null = null): Promise<AwardClassRow[]> {
+  return q<AwardClassRow>(
+    `select v.staff_id, v.subject, v.aliran_label, v.class, count(distinct v.matric)::int n, round(avg(v.ng), 2) ng, round(avg(v.score), 2) lonjakan
+     from v_lecturer v join subject sb on sb.code = v.subject
+     where v.session = $1 and v.term = $2 and ($3::text[] is null or sb.unit = any($3))
+     group by 1, 2, 3, 4 order by 1, 2, 3, 4`, [session, term, units]);
+}

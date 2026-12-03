@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardsFor, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
+import { XproCheck, type CheckRow } from "@/components/XproCheck";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "XPRO" };
@@ -61,7 +62,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const units = await boardUnits(user, "xpro");
-  const all = await lecturerAwards(session, term, undefined, units);
+  const [all, classRows] = await Promise.all([lecturerAwards(session, term, undefined, units), awardClasses(session, term, units)]);
 
   const subjects = [...new Set(all.map((r) => r.subject))].sort();
   const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s));
@@ -86,6 +87,15 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const exam = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const recipients = rows.filter(hasAward);
   const C = (k: AwardKind) => AWARD_STYLE[k].fill;
+  const qs = new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v))).toString();
+  const check: CheckRow[] = rows.map((r) => ({
+    key: `${r.code}|${r.subject}|${r.aliran_label}`, code: r.code, name: r.name, unit: r.unit, subject: r.subject,
+    sistem: SISTEM[r.aliran_label], sistemOrder: SISTEM_ORDER.indexOf(r.aliran_label), n: r.n, ng: Number(r.ng),
+    bmkpm: r.bmkpm === null ? null : Number(r.bmkpm), lonjakan: r.lonjakan === null ? null : Number(r.lonjakan), band: r.band,
+    rank: r.rank, of: r.of, awards: Object.fromEntries(kinds.map((k) => [k, r[k]])),
+    classes: classRows.filter((c) => c.staff_id === r.staff_id && c.subject === r.subject && c.aliran_label === r.aliran_label)
+      .map((c) => ({ class: c.class, n: c.n, ng: Number(c.ng), lonjakan: c.lonjakan === null ? null : Number(c.lonjakan) })),
+  }));
   // Lecturers (incl. committee accounts) can open only their own profile, so other names are plain text for them
   const Who = ({ r, className, children }: { r: AwardRow; className: string; children: React.ReactNode }) =>
     user.role !== "lecturer" || r.code === user.code
@@ -209,6 +219,15 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
               );
             })}
           </div>
+
+          <Card className="mt-8" title="Semakan: semua pensyarah"
+            hint={`Angka yang menentukan setiap anugerah, untuk disemak bersama rakan unit. ${rows.length} baris (pensyarah × subjek × sistem). Tekan tajuk lajur untuk susun; tekan baris untuk kelas yang membentuk angka itu.`}
+            action={<a href={`/api/xpro/semakan?${qs}`} className="btn-ghost no-print whitespace-nowrap">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
+              Excel
+            </a>}>
+            <XproCheck rows={check} kinds={kinds} names={AWARD_NAME} colors={{ emas: AWARD_STYLE.emas.edge, opal: AWARD_STYLE.opal.edge, amethyst: AWARD_STYLE.amethyst.edge, sapphire: AWARD_STYLE.sapphire.fill }} />
+          </Card>
 
           <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}
             action={<Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v)))}`}
