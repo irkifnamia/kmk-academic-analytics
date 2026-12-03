@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; jkOnly?: boolean };
 
 /** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
 function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
@@ -61,7 +61,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/", label: "Ringkasan", icon: I.home },
     { href: "/exam", label: "Peperiksaan", icon: I.exam },
     { href: "/students", label: "Pelajar", icon: I.students },
-    { href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer },
+    ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
@@ -70,7 +70,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
   const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }]
-    : user.role === "ketua_unit" || isLect ? [{ href: "/admin/data", label: "Muat naik diagnostik", icon: I.upload }] : [];
+    : user.role === "ketua_unit" || (isLect && !user.jkOnly) ? [{ href: "/admin/data", label: "Muat naik diagnostik", icon: I.upload }] : [];
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (

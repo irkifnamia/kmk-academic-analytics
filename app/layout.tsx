@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ms">
       <body className="min-h-screen">
-        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial, viewedBy: user.viewedBy?.code, xpro: canCommittee(user, "xpro"), kecemerlangan: canCommittee(user, "kecemerlangan"),
+        <Shell user={user && { code: user.code, name: user.name, role: user.role, roleLabel: ROLE_LABEL[user.role], initialPw: user.password_is_initial, viewedBy: user.viewedBy?.code, xpro: canCommittee(user, "xpro"), jkOnly: user.role === "lecturer" && !user.unit && user.committees.length > 0, kecemerlangan: canCommittee(user, "kecemerlangan"),
           modes: modesFor(user.homeRole ?? user.role).filter((r) => r !== "ketua_unit" || user.unit).map((r) => ({ role: r, label: ROLE_LABEL[r] })) }}>
           {children}
         </Shell>
