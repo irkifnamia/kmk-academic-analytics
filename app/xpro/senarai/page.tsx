@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardsFor, hasAward, sapWon, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardsFor, hasAward, awardLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { Restricted, Empty } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "@/app/kecemerlangan/cetak/AutoPrint";
@@ -66,14 +66,14 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
                   <td>{r.unit}</td>
                   <td className="text-center">{r.subject}</td>
                   <td className="whitespace-nowrap text-center">{SISTEM[r.aliran_label]}</td>
-                                    <td className="break-words">{kinds.filter((k) => r[k]).map((k) => (k === "sapphire" ? `Sapphire (${sapWon(r)})` : AWARD_NAME[k])).join(", ")}</td>
+                                    <td className="break-words">{awardLabels(r, kinds).map((a) => <div key={a}>{a}</div>)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <p className="mt-4 text-[10px] text-gray-600">
-          Sapphire dinilai bagi setiap jurusan; nombor dalam kurungan ialah kedudukan min NG pensyarah bagi pelajar jurusan itu dalam subjek dan sistem yang sama (seri berkongsi kedudukan).
+          Sapphire dinilai bagi setiap jurusan; nombor selepas # ialah kedudukan min NG pensyarah bagi pelajar jurusan itu dalam subjek dan sistem yang sama (seri berkongsi kedudukan).
           Dijana {new Date().toLocaleDateString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long" })} melalui KMK Academic Analytics.
         </p>
       </article>

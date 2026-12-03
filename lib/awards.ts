@@ -34,7 +34,11 @@ export const jur = (j: string) => JURUSAN[j] ?? j;
 /** "Hayat 2/15 · Fizikal 4/10" */
 export const sapText = (r: AwardRow) => r.sap.map((c) => `${jur(c.jurusan)} ${c.rank}/${c.of}`).join(" · ");
 /** Sapphire categories won, e.g. "Sapphire (Hayat #2, Fizikal #4)". */
-export const sapWon = (r: AwardRow) => r.sap.filter((c) => c.won).map((c) => `${jur(c.jurusan)} #${c.rank}`).join(", ");
+/** One label per Sapphire category won, e.g. ["Sapphire Hayat #1", "Sapphire Teknologi #3"]. */
+export const sapLabels = (r: AwardRow) => r.sap.filter((c) => c.won).map((c) => `Sapphire ${jur(c.jurusan)} #${c.rank}`);
+/** Every award a row won, Sapphire split by jurusan. */
+export const awardLabels = (r: AwardRow, kinds: AwardKind[]) =>
+  kinds.flatMap((k) => (!r[k] ? [] : k === "sapphire" ? sapLabels(r) : [AWARD_NAME[k]]));
 
 export type AwardKind = "emas" | "opal" | "amethyst" | "sapphire";
 export const AWARD_KINDS: AwardKind[] = ["emas", "opal", "amethyst", "sapphire"];

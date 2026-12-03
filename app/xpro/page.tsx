@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, jur, sapText, sapWon, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, jur, sapText, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
 import { XproCheck, type CheckRow } from "@/components/XproCheck";
@@ -247,7 +247,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
               Download senarai penerima
             </Link>}>
-            <div className="-mx-5 overflow-x-auto sm:mx-0">
+            <div className="-mx-5 hidden overflow-x-auto sm:mx-0 md:block">
               <table className="tbl text-sm">
                 <thead><tr>
                   <th className="text-left">Pensyarah</th><th className="text-left">Unit</th><th className="text-left">Subjek</th><th className="text-left">Sistem</th>
@@ -263,12 +263,26 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                       <td className="num">{fmt.sign(r.lonjakan)} <span className="text-[11px] text-muted">{r.band}</span></td>
                       <td className="whitespace-nowrap text-left text-xs">{sapText(r)}</td>
                       <td className="text-left"><div className="flex flex-wrap gap-1">
-                        {kinds.filter((k) => r[k]).map((k) => <AwardBadge key={k} kind={k}>{AWARD_NAME[k]}{k === "sapphire" ? ` (${sapWon(r)})` : ""}</AwardBadge>)}
+                        {kinds.filter((k) => r[k] && k !== "sapphire").map((k) => <AwardBadge key={k} kind={k}>{AWARD_NAME[k]}</AwardBadge>)}
+                        {r.sap.filter((c) => c.won).map((c) => <AwardBadge key={c.jurusan} kind="sapphire">Sapphire · {jur(c.jurusan)} #{c.rank}</AwardBadge>)}
                       </div></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+            {/* Phone: one card per lecturer × subject × sistem, awards one per line */}
+            <div className="-mx-5 divide-y divide-line md:hidden">
+              {recipients.map((r) => (
+                <div key={r.code + r.subject + r.aliran_label} className="px-5 py-3">
+                  <p className="text-sm"><Who r={r} className="font-semibold text-navy-900">{r.code}</Who> <span className="text-muted">{r.name}</span></p>
+                  <p className="mt-0.5 text-xs text-muted">{r.subject} · {SISTEM[r.aliran_label]} · {r.unit} · {r.n} pelajar · min NG {fmt.n2(r.ng)} · lonjakan {fmt.sign(r.lonjakan)}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {kinds.filter((k) => r[k] && k !== "sapphire").map((k) => <AwardBadge key={k} kind={k}>{AWARD_NAME[k]}</AwardBadge>)}
+                    {r.sap.filter((c) => c.won).map((c) => <AwardBadge key={c.jurusan} kind="sapphire">Sapphire · {jur(c.jurusan)} #{c.rank}</AwardBadge>)}
+                  </div>
+                </div>
+              ))}
             </div>
           </Card>
         </>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, sapText, sapWon, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 
 /** JK XPRO checking sheet: every lecturer in scope with the figures behind each award, plus the class breakdown. */
 export async function GET(req: NextRequest) {
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       code: r.code, name: r.name, unit: r.unit, subject: r.subject, sistem: SISTEM[r.aliran_label], n: r.n,
       ng: num(r.ng), bmkpm: num(r.bmkpm), beza: r.bmkpm === null ? null : Math.round((Number(r.ng) - Number(r.bmkpm)) * 100) / 100,
       lj: num(r.lonjakan), band: r.band, rank: sapText(r),
-      ...Object.fromEntries(kinds.map((k) => [k, r[k] ? (k === "sapphire" ? `Ya: ${sapWon(r)}` : "Ya") : ""])),
+      ...Object.fromEntries(kinds.map((k) => [k, r[k] ? (k === "sapphire" ? sapLabels(r).map((x) => x.replace("Sapphire ", "")).join("; ") : "Ya") : ""])),
     });
   }
   const ws2 = wb.addWorksheet("Kelas");
