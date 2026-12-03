@@ -181,7 +181,7 @@ export default async function StudentProfile({
 
       <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. TOV semester pertama daripada SPM atau Diagnostik 1; TOV semester kedua = PSPM semester pertama. Sasaran = TOV + 1 gred. Lonjakan = NG PSPM − NG TOV.">
         <div className="hidden overflow-x-auto md:block print:block">
-          <table className="tbl">
+          <table className="tbl print-compact">
             <thead>
               <tr><th rowSpan={2}>Subjek</th>
                 <th colSpan={5} className="border-l border-line text-center">{semName(1)}</th>
