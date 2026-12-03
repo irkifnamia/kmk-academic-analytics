@@ -74,12 +74,27 @@ export async function uploadUser(): Promise<User | null> {
   return cur?.viewedBy ? real : cur;
 }
 
-export const COMMITTEES = { xpro: "JK XPRO", kecemerlangan: "JK Kecemerlangan" } as const;
+export const COMMITTEES = { xpro: "JK XPRO (unit)", xpro_ketua: "Ketua JK XPRO", kecemerlangan: "JK Kecemerlangan" } as const;
 export type Committee = keyof typeof COMMITTEES;
 
 /** Committee pages: open to admin, management and heads, plus lecturers named to that committee. */
 export function canCommittee(u: User, c: Committee) {
   return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes(c);
+}
+
+/**
+ * XPRO page access. "all" = every subject (admin, management, Ketua JK XPRO).
+ * Otherwise the units whose subjects they see: Ketua Jabatan = units in their jabatan;
+ * Ketua Unit and a unit's JK XPRO lecturer = their own unit. null = no access.
+ */
+export function canXpro(u: User) {
+  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes("xpro_ketua")
+    || (u.committees?.includes("xpro") && !!u.unit);
+}
+export async function xproUnits(u: User): Promise<string[] | null> {
+  if (u.role === "admin" || u.role === "management" || u.committees?.includes("xpro_ketua")) return null;
+  if (u.role === "ketua_jabatan") return (await q<{ code: string }>(`select code from unit where jabatan = $1`, [u.jabatan])).map((r) => r.code);
+  return u.unit ? [u.unit] : [];
 }
 
 export async function requireUser(roles?: Role[]): Promise<User> {

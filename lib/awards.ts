@@ -18,7 +18,8 @@ export type AwardRow = {
 export const SISTEM: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 export const SISTEM_ORDER = ["SDS-1|2", "SES-1|2", "SES-3|4"];
 
-export async function lecturerAwards(session: string, term: number, staffId?: number): Promise<AwardRow[]> {
+/** units: limit to subjects of these units (null = all). Ranks are always among all lecturers of the subject and sistem. */
+export async function lecturerAwards(session: string, term: number, staffId?: number, units: string[] | null = null): Promise<AwardRow[]> {
   return q<AwardRow>(
     `with lr as (
        select staff_id, subject, aliran_label, count(distinct matric)::int n, count(distinct class)::int classes, round(avg(ng), 2) ng
@@ -31,7 +32,8 @@ export async function lecturerAwards(session: string, term: number, staffId?: nu
             coalesce(r.ng > bm.ng_bmkpm, false) bmkpm_award, r.rank <= 5 top5
      from ranked r join staff st on st.id = r.staff_id
      left join benchmark bm on bm.session = $1 and bm.term = $2 and bm.subject = r.subject and bm.aliran_label = r.aliran_label
-     where $3::int is null or r.staff_id = $3
+     join subject sb on sb.code = r.subject
+     where ($3::int is null or r.staff_id = $3) and ($4::text[] is null or sb.unit = any($4))
      order by r.subject, array_position(array['SDS-1|2','SES-1|2','SES-3|4'], r.aliran_label), r.rank, st.code`,
-    [session, term, staffId ?? null]);
+    [session, term, staffId ?? null, units]);
 }

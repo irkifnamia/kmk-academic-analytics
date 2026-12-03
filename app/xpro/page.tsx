@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canCommittee } from "@/lib/session";
+import { requireUser, currentSession, canXpro, xproUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, SISTEM, SISTEM_ORDER, type AwardRow } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
@@ -35,14 +35,15 @@ type Group = { subject: string; aliran_label: string; bmkpm: number | null; rows
 
 export default async function XproPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  if (!canCommittee(user, "xpro"))
-    return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO, pentadbir dan ketua. Minta admin melantik anda ke JK XPRO di halaman Pengguna.</Restricted>;
+  if (!canXpro(user))
+    return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK XPRO unit anda di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  const all = await lecturerAwards(session, term);
+  const units = await xproUnits(user);
+  const all = await lecturerAwards(session, term, undefined, units);
 
   const subjects = [...new Set(all.map((r) => r.subject))].sort();
   const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s));
@@ -72,9 +73,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PrintHeader title="Anugerah XPRO" sub={`Sesi ${session} · ${exam}`} />
-      <PageHeader title="Anugerah XPRO"
-        sub={<>Rujukan JK XPRO. Prestasi pensyarah bagi setiap subjek dan sistem, menggabungkan semua pelajar yang diajar. {exam}.</>}>
+      <PrintHeader title="XPRO" sub={`Sesi ${session} · ${exam}`} />
+      <PageHeader title="XPRO"
+        sub={<>Rujukan JK XPRO. Prestasi pensyarah bagi setiap subjek dan sistem, menggabungkan semua pelajar yang diajar. {exam}.{units && <> Subjek unit <b>{units.join(", ")}</b>{subjects.length ? ` (${subjects.join(", ")})` : ""}.</>}</>}>
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
@@ -97,6 +98,17 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             <Stat label="Anugerah 2" value={people(a2).size} sub="pensyarah dalam 5 min NG teratas" />
             <Stat label="Kedua-dua anugerah" value={both} sub="pensyarah" />
           </div>
+
+          <Card className="mt-6" title="Slip pensyarah" hint={`Slip rasmi PdP untuk setiap pensyarah ${units ? "subjek unit anda" : "semua subjek"}, satu muka surat setiap slip. Ikut semester dipilih.`}>
+            <div className="flex flex-wrap gap-2">
+              {(["pencapaian", "perancangan"] as const).map((k) => (
+                <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub ? `&sub=${sub}` : ""}${sis ? `&sys=${sis.startsWith("SDS") ? "SDS" : "SES"}` : ""}`} className="btn-ghost">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
+                  Slip {k}
+                </Link>
+              ))}
+            </div>
+          </Card>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1fr]">
             <Card title="Kriteria" className="xl:col-span-2">

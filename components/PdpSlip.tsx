@@ -158,7 +158,7 @@ export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: stri
 export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: SlipData; name: string; session: string; kind?: "pencapaian" | "perancangan" }) {
   const plan = kind === "perancangan";
   return (
-    <article className="official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0">
+    <article className={`official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0 ${d.groups.length > 4 ? "slip-dense" : ""}`}>
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={64} height={64} loading="eager" className="mx-auto h-16 w-16" />

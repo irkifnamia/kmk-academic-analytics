@@ -6,6 +6,7 @@ import { sessionMeta } from "@/lib/meta";
 import { PrintButton } from "@/components/charts";
 import { Empty, Restricted } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
+import { slipRows } from "@/lib/slips";
 import { OfficialSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
 export const dynamic = "force-dynamic";
@@ -41,21 +42,7 @@ export default async function LecturerSlip({
   }
 
   const [rows, bands, scale] = await Promise.all([
-    kind === "pencapaian"
-      ? q<SlipRow>(`select subject, paper, unit, class, aliran_label, tov_grade, etr_grade, grade, tov_ng, etr_ng, ng
-                  from v_lecturer where session = $1 and term = $2 and staff_id = $3 order by subject, class`, [session, term, me.id])
-      // Planning slip: from class lists and SPM grades, so it works before any PSPM result exists
-      : q<SlipRow>(`select tc.subject, (select min(p.code) from paper p where p.subject = tc.subject and p.term = tc.term) paper, sub.unit,
-                         e.class, a.label aliran_label, tv.grade tov_grade, ge.grade etr_grade, null::text grade,
-                         gt.ng tov_ng, ge.ng etr_ng, null::numeric ng
-                  from teaching tc
-                  join enrolment e on e.session = tc.session and e.term = tc.term and e.class = tc.class
-                  join aliran a on a.code = e.aliran
-                  join subject sub on sub.code = tc.subject and sub.counted
-                  left join v_tov tv on tv.matric = e.matric and tv.subject = tc.subject
-                  left join grade_scale gt on gt.grade = tv.grade
-                  left join grade_scale ge on ge.point = least(gt.point + 1, 10)
-                  where tc.session = $1 and tc.term = $2 and tc.staff_id = $3 order by tc.subject, e.class`, [session, term, me.id]),
+    slipRows(kind, session, term, [me.id]),
     q<Band>(`select min_score::float8 min_score, code, label from achievement_band`),
     q<Scale>(`select grade, ng::float8 ng from grade_scale`),
   ]);

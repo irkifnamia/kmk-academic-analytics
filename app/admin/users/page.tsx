@@ -144,7 +144,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                           <input type="hidden" name="id" value={u.id} /><input type="hidden" name="c" value={c} />
                           <button aria-pressed={on} title={on ? `Keluarkan daripada ${COMMITTEES[c]}` : `Lantik ke ${COMMITTEES[c]}`}
                             className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${on ? "border-navy-900 bg-navy-900 text-white" : "border-line text-muted hover:border-navy-300"}`}>
-                            {c === "xpro" ? "XPRO" : "Kecemerlangan"}
+                            {c === "xpro" ? "XPRO unit" : c === "xpro_ketua" ? "Ketua XPRO" : "Kecemerlangan"}
                           </button>
                         </form>
                       );
