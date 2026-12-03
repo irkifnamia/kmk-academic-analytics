@@ -12,7 +12,7 @@ on conflict (spm_grade) do update set pspm_grade=excluded.pspm_grade;
 
 insert into achievement_band values
  (-99,'D','SEDERHANA'),(-0.33,'C','BAIK'),(0,'B','SANGAT BAIK'),
- (0.33,'A','CEMERLANG 2'),(0.67,'A*','CEMERLANG 1')
+ (0.33,'A','CEMERLANG 1'),(0.67,'A*','CEMERLANG 2')
 on conflict (min_score) do update set code=excluded.code, label=excluded.label;
 
 insert into jabatan values ('SAINS'),('MATEMATIK'),('SASTERA IKHTISAS') on conflict do nothing;

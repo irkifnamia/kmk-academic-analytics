@@ -144,7 +144,7 @@ export default async function GuidePage() {
               </table>
             </div>
             <Eg>TOV B ({ng("B")}), PSPM A− ({ng("A-")}). Lonjakan = {ng("A-")} − {ng("B")} = {(+ng("A-") - +ng("B")).toFixed(2)} → band {bands.find((b) => +ng("A-") - +ng("B") >= Number(b.min_score))?.code}.</Eg>
-            <p className="hint">Hanya had band A* yang telah disahkan; had band lain masih sementara.</p>
+            <p className="hint">Rujukan: jadual band (REF 8), DATASET MAD. Penukaran gred SPM ke PSPM: helaian GRED-NG-POINT dalam fail yang sama.</p>
           </Sec>
 
           <Sec id="beza" title="Beza lonjakan">
