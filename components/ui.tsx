@@ -13,12 +13,12 @@ export function Orbit({ className = "orbit", straight = false }: { className?: s
 export function PageHeader({ title, sub, children }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:min-w-[18rem]">
         <h1 className="page-title">{title}</h1>
         <Orbit />
         {sub && <p className="mt-2 max-w-3xl text-sm text-muted">{sub}</p>}
       </div>
-      {children && <div className="no-print lg:shrink-0">{children}</div>}
+      {children && <div className="no-print lg:max-w-[64%]">{children}</div>}
     </div>
   );
 }
