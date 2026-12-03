@@ -64,6 +64,11 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const lo = Math.max(0, Math.floor(Math.min(...rows.map((r) => Number(r.ng)), ...groups.map((g) => g.bmkpm ?? 4)) * 10) / 10 - 0.1);
   const exam = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const recipients = rows.filter((r) => r.bmkpm_award || r.top5);
+  // Lecturers (incl. committee accounts) can open only their own profile, so other names are plain text for them
+  const Who = ({ r, className, children }: { r: AwardRow; className: string; children: React.ReactNode }) =>
+    user.role !== "lecturer" || r.code === user.code
+      ? <Link href={`/lecturers/${r.code}?t=${term}`} className={`${className} hover:underline`} title={r.name}>{children}</Link>
+      : <span className={className} title={r.name}>{children}</span>;
 
   return (
     <>
@@ -136,9 +141,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                         <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${r.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{r.rank}</span>
                         <div className="min-w-0">
                           <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <Link href={`/lecturers/${r.code}?t=${term}`} className="truncate font-medium text-navy-900 hover:underline" title={r.name}>
+                            <Who r={r} className="truncate font-medium text-navy-900">
                               {r.code} <span className="font-normal text-muted">{r.name}</span>
-                            </Link>
+                            </Who>
                             <span className="shrink-0 font-semibold tabular-nums text-navy-900">{fmt.n2(r.ng)}</span>
                           </div>
                           <div className="mt-1 h-1.5 rounded-full bg-paper">
@@ -153,7 +158,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             })}
           </div>
 
-          <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. Klik nama untuk profil.`}
+          <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}
             action={<PrintButton ghost label="Simpan PDF" />}>
             <div className="-mx-5 overflow-x-auto sm:mx-0">
               <table className="tbl text-sm">
@@ -164,7 +169,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                 <tbody>
                   {recipients.map((r) => (
                     <tr key={r.code + r.subject + r.aliran_label}>
-                      <td className="text-left"><Link href={`/lecturers/${r.code}?t=${term}`} className="font-medium text-navy-900 hover:underline">{r.code}</Link> <span className="text-muted">{r.name}</span></td>
+                      <td className="text-left"><Who r={r} className="font-medium text-navy-900">{r.code}</Who> <span className="text-muted">{r.name}</span></td>
                       <td className="text-left text-muted">{r.unit}</td>
                       <td className="text-left">{r.subject}</td><td className="text-left">{SISTEM[r.aliran_label]}</td>
                       <td className="num">{r.n}</td><td className="num font-semibold">{fmt.n2(r.ng)}</td><td className="num">{fmt.n2(r.bmkpm)}</td>
