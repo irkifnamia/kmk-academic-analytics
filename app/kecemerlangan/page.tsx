@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canCommittee } from "@/lib/session";
+import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, type Pupil, type Subj, type Filter } from "@/lib/excellence";
@@ -64,19 +64,19 @@ function Downloads({ href }: { href: (fmt: string) => string }) {
 
 export default async function ExcellencePage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  if (!canCommittee(user, "kecemerlangan"))
-    return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Kecemerlangan, pentadbir dan ketua. Minta admin melantik anda ke JK Kecemerlangan di halaman Pengguna.</Restricted>;
+  if (!canBoard(user, "kecemerlangan"))
+    return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Kecemerlangan unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK Kecemerlangan unit anda di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f: Filter = parseFilter(sp as Record<string, string | undefined>);
-  const all = await loadPupils(session, term);
+  const [all, units] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan")]);
   const sistems = SISTEM_ORDER.filter((s) => all.some((p) => p.aliran_label === s));
-  const classes = [...new Set(all.filter((p) => !f.sis || p.aliran_label === f.sis).map((p) => p.class))].sort();
+  const classes = [...new Set(applyFilter(all, { ...f, cls: "", combo: "" }, units).base.map((p) => p.class))].sort();
   if (f.cls && !classes.includes(f.cls)) f.cls = "";
-  const { base, list, near, nearShown } = applyFilter(all, f);
+  const { base, list, near, nearShown } = applyFilter(all, f, units);
 
   const qs = (p: Partial<Filter & { t: string; session: string }>, hash = "") => {
     const v = { session, t: String(term), ...f, ...p } as Record<string, string>;
@@ -117,7 +117,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader title="Kecemerlangan"
-        sub={<>Rujukan JK Kecemerlangan untuk merancang program pelajar cemerlang. Keputusan empat subjek setiap pelajar, {exam}.</>}>
+        sub={<>Rujukan JK Kecemerlangan untuk merancang program pelajar cemerlang. Keputusan empat subjek setiap pelajar, {exam}.{units && <> Skop unit <b>{units.join(", ")}</b>: pelajar yang mengambil subjek unit ini; near miss bagi subjek unit ini sahaja.</>}</>}>
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
@@ -138,8 +138,8 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pelajar" value={base.length} sub={`${combos.length} gabungan gred`} />
             <Stat label="4A" value={n4A} sub={`${fmt.pct((100 * n4A) / base.length)} pelajar`} />
-            <Stat label="Near miss TOV" value={applyFilter(all, { ...f, basis: "tov", combo: "", nmsub: "" }).near.length} sub="TOV 3A + 1 bukan A" />
-            <Stat label="Near miss PSPM" value={applyFilter(all, { ...f, basis: "pspm", combo: "", nmsub: "" }).near.length} sub="PSPM 3A + 1 bukan A" />
+            <Stat label="Near miss TOV" value={applyFilter(all, { ...f, basis: "tov", combo: "", nmsub: "" }, units).near.length} sub="TOV 3A + 1 bukan A" />
+            <Stat label="Near miss PSPM" value={applyFilter(all, { ...f, basis: "pspm", combo: "", nmsub: "" }, units).near.length} sub="PSPM 3A + 1 bukan A" />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">

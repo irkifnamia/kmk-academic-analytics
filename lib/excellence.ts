@@ -3,7 +3,7 @@ import { q } from "./db";
 import { SISTEM, SISTEM_ORDER } from "./awards";
 
 /** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */
-export type Subj = { subject: string; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string };
+export type Subj = { subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string };
 export type Pupil = {
   matric: string; name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
   subjects: Subj[]; combo: string; key: number[]; tovCombo: string | null; tovKey: number[] | null;
@@ -25,12 +25,12 @@ export const cmpKey = (a: number[], b: number[]) => { for (let i = 0; i < Math.m
 export async function loadPupils(session: string, term: number): Promise<Pupil[]> {
   const rows = await q<{
     matric: string; student_name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
-    subject: string; grade: string | null; point: number | null; tov_grade: string | null; tov_point: number | null; codes: string | null; names: string | null;
+    subject: string; unit: string | null; grade: string | null; point: number | null; tov_grade: string | null; tov_point: number | null; codes: string | null; names: string | null;
   }>(
     `with lec as (
        select l.matric, l.subject, string_agg(distinct st.code, ' / ') codes, string_agg(distinct st.name, ' / ') names
        from v_lecturer l join staff st on st.id = l.staff_id where l.session = $1 and l.term = $2 group by 1, 2)
-     select r.matric, r.student_name, r.class, r.aliran_label, r.jurusan, t.pngs, r.subject, r.grade, r.point,
+     select r.matric, r.student_name, r.class, r.aliran_label, r.jurusan, t.pngs, r.subject, r.unit, r.grade, r.point,
             r.tov_grade, gs.point tov_point, lec.codes, lec.names
      from v_result r
      left join lec on lec.matric = r.matric and lec.subject = r.subject
@@ -43,7 +43,7 @@ export async function loadPupils(session: string, term: number): Promise<Pupil[]
   for (const r of rows) {
     let p = by.get(r.matric);
     if (!p) by.set(r.matric, p = { matric: r.matric, name: r.student_name, class: r.class, aliran_label: r.aliran_label, jurusan: r.jurusan, pngs: r.pngs, subjects: [], combo: "", key: [], tovCombo: null, tovKey: null });
-    p.subjects.push({ subject: r.subject, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "" });
+    p.subjects.push({ subject: r.subject, unit: r.unit, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "" });
   }
   const out = [...by.values()].filter((p) => p.subjects.every((s) => s.grade));
   for (const p of out) {
@@ -76,10 +76,15 @@ export function parseFilter(sp: Record<string, string | undefined>): Filter {
   };
 }
 
-export function applyFilter(all: Pupil[], f: Filter) {
-  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.cls || p.class === f.cls));
+/**
+ * units: the viewer's units (null = all). Unit members see students who take at least one of their unit's subjects,
+ * and near misses only where the subject that is not A belongs to their unit.
+ */
+export function applyFilter(all: Pupil[], f: Filter, units: string[] | null = null) {
+  const inUnit = (s: Subj) => !units || units.includes(s.unit ?? "");
+  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.cls || p.class === f.cls) && p.subjects.some(inUnit));
   const list = base.filter((p) => !f.combo || p.combo === f.combo);
-  const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss);
+  const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss && inUnit(x.miss));
   const nearShown = near.filter((x) => !f.nmsub || x.miss.subject === f.nmsub);
   return { base, list, near, nearShown };
 }

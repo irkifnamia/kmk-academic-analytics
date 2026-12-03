@@ -74,25 +74,28 @@ export async function uploadUser(): Promise<User | null> {
   return cur?.viewedBy ? real : cur;
 }
 
-export const COMMITTEES = { xpro: "JK XPRO (unit)", xpro_ketua: "Ketua JK XPRO", kecemerlangan: "JK Kecemerlangan" } as const;
+export const COMMITTEES = {
+  xpro: "JK XPRO (unit)", xpro_ketua: "Ketua JK XPRO",
+  kecemerlangan: "JK Kecemerlangan (unit)", kecemerlangan_ketua: "Ketua JK Kecemerlangan",
+} as const;
 export type Committee = keyof typeof COMMITTEES;
-
-/** Committee pages: open to admin, management and heads, plus lecturers named to that committee. */
-export function canCommittee(u: User, c: Committee) {
-  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes(c);
-}
+/** The two committee pages. Each has unit members and a leader role. Any staff member may be named, several per unit. */
+export type Board = "xpro" | "kecemerlangan";
 
 /**
- * XPRO page access. "all" = every subject (admin, management, Ketua JK XPRO).
- * Otherwise the units whose subjects they see: Ketua Jabatan = units in their jabatan;
- * Ketua Unit and a unit's JK XPRO lecturer = their own unit. null = no access.
+ * Who may open a committee page: admin, management, Ketua Jabatan, Ketua Unit,
+ * the committee's leader, and members appointed for their unit.
  */
-export function canXpro(u: User) {
-  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes("xpro_ketua")
-    || (u.committees?.includes("xpro") && !!u.unit);
+export function canBoard(u: User, b: Board) {
+  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes(`${b}_ketua`)
+    || (u.committees?.includes(b) && !!u.unit);
 }
-export async function xproUnits(u: User): Promise<string[] | null> {
-  if (u.role === "admin" || u.role === "management" || u.committees?.includes("xpro_ketua")) return null;
+/**
+ * Units whose subjects they see on that page. null = all (admin, management, committee leader).
+ * Ketua Jabatan: units in their jabatan. Ketua Unit and unit members: their own unit.
+ */
+export async function boardUnits(u: User, b: Board): Promise<string[] | null> {
+  if (u.role === "admin" || u.role === "management" || u.committees?.includes(`${b}_ketua`)) return null;
   if (u.role === "ketua_jabatan") return (await q<{ code: string }>(`select code from unit where jabatan = $1`, [u.jabatan])).map((r) => r.code);
   return u.unit ? [u.unit] : [];
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canCommittee } from "@/lib/session";
+import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, sistemName } from "@/lib/excellence";
@@ -13,13 +13,13 @@ export const metadata = { title: "Senarai pelajar · Kecemerlangan" };
 /** Printable (save as PDF) list for JK Kecemerlangan: same filters as the page, with lecturer names. */
 export default async function ExcellencePrint({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
-  if (!canCommittee(user, "kecemerlangan")) return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;
+  if (!canBoard(user, "kecemerlangan")) return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f = parseFilter(sp);
-  const { list, nearShown } = applyFilter(await loadPupils(session, term), f);
+  const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await boardUnits(user, "kecemerlangan"));
   const near = sp.list === "near";
   const items = near ? nearShown : list.map((p) => ({ p, miss: undefined }));
   const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;

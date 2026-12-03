@@ -190,9 +190,10 @@ export default async function GuidePage() {
               <Term t="Lencana">Penerima anugerah memaparkan lencana pada profil pensyarah bagi PSPM yang dipilih.</Term>
               <Term t="Gabungan gred">Gred empat subjek pelajar, dikira mengikut bilangan setiap gred. Disusun dari 4A, 3A 1A−, 3A 1B+ hingga 4F.</Term>
               <Term t="Near miss">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A. Boleh dinilai berdasarkan TOV (sebelum PSPM) atau keputusan PSPM.</Term>
-              <Term t="Akses XPRO">JK XPRO unit (seorang pensyarah dilantik bagi setiap unit) dan Ketua Unit: subjek unit sendiri, contoh unit Matematik: SM, AM, DM. Ketua Jabatan: unit dalam jabatannya. Ketua JK XPRO, Admin dan Pengurusan: semua subjek. Kedudukan Top 5 tetap dikira dalam kalangan semua pensyarah subjek itu.</Term>
+              <Term t="Akses XPRO">JK XPRO unit (dilantik oleh admin, boleh lebih daripada seorang bagi setiap unit) dan Ketua Unit: subjek unit sendiri, contoh unit Matematik: SM, AM, DM. Ketua Jabatan: unit dalam jabatannya. Ketua JK XPRO, Admin dan Pengurusan: semua subjek. Kedudukan Top 5 tetap dikira dalam kalangan semua pensyarah subjek itu.</Term>
               <Term t="Slip pensyarah">Halaman XPRO boleh memuat turun slip pencapaian atau slip perancangan semua pensyarah bagi subjek dalam skop, satu slip setiap muka surat, untuk diedarkan.</Term>
-              <Term t="Akses Kecemerlangan">Admin, Pengurusan, Ketua Jabatan, Ketua Unit, dan pensyarah yang dilantik ke JK Kecemerlangan oleh admin (halaman Pengguna).</Term>
+              <Term t="Akses Kecemerlangan">Sama seperti XPRO. JK Kecemerlangan unit dan Ketua Unit: pelajar yang mengambil subjek unit sendiri, dan near miss bagi subjek unit itu sahaja. Ketua Jabatan: unit dalam jabatannya. Ketua JK Kecemerlangan, Admin dan Pengurusan: semua.</Term>
+              <Term t="Lantikan">Admin melantik ahli JK di halaman Pengguna. Satu unit boleh mempunyai lebih daripada seorang ahli JK XPRO atau JK Kecemerlangan.</Term>
             </dl>
             <Eg>Subjek SM SDS mempunyai min NG pensyarah 3.98, 3.96, 3.96, 3.93, 3.90, 3.90, 3.88. Kedudukan: 1, 2, 2, 3, 4, 4, 5. Ketujuh-tujuh pensyarah menerima Anugerah 2.</Eg>
           </Sec>

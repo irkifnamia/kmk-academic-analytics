@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canXpro, xproUnits } from "@/lib/session";
+import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, SISTEM, SISTEM_ORDER, type AwardRow } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
@@ -35,14 +35,14 @@ type Group = { subject: string; aliran_label: string; bmkpm: number | null; rows
 
 export default async function XproPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  if (!canXpro(user))
+  if (!canBoard(user, "xpro"))
     return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK XPRO unit anda di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  const units = await xproUnits(user);
+  const units = await boardUnits(user, "xpro");
   const all = await lecturerAwards(session, term, undefined, units);
 
   const subjects = [...new Set(all.map((r) => r.subject))].sort();

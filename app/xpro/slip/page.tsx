@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { q } from "@/lib/db";
-import { requireUser, currentSession, canXpro, xproUnits } from "@/lib/session";
+import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { slipRows } from "@/lib/slips";
 import { PrintButton } from "@/components/charts";
@@ -15,8 +15,8 @@ type Search = { session?: string; t?: string; kind?: string; sys?: string; sub?:
 /** JK XPRO: official PdP slips (pencapaian or perancangan) for every lecturer of the subjects in their scope, one per page. */
 export default async function XproSlips({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  if (!canXpro(user)) return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO dan ketua.</Restricted>;
-  const units = await xproUnits(user);
+  if (!canBoard(user, "xpro")) return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO dan ketua.</Restricted>;
+  const units = await boardUnits(user, "xpro");
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
