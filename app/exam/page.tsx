@@ -205,31 +205,54 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </div>
               </div>
 
-              <Card title="Kelas" className="mt-6" hint="Tekan kelas untuk senarai pelajar dengan TOV, sasaran dan PSPM.">
+              <Card title="Kelas" className="mt-6" hint={`Disusun ikut lonjakan. "vs KMK" = lonjakan kelas tolak lonjakan min KMK subjek ini (${fmt.sign(subMean)}). Tekan kelas untuk senarai pelajar.`}>
                 <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
-                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
-                    <tbody>{classes.map((c) => (
+                    <thead><tr><th className="w-10">#</th><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">vs KMK</th></tr></thead>
+                    <tbody>{classes.map((c, i) => (
                       <tr key={c.class + c.aliran_label}>
+                        <td className="text-xs tabular-nums text-muted">{i + 1}</td>
                         <td><Link href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="text-muted">{SHORT[c.aliran_label]}</td>
                         <td className="text-xs">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? (l.visible ? l.code : "—")).join(", ")}</td>
-                        <td className="num">{c.n}</td><td className="num">{fmt.n2(c.ng)}</td><td className="num">{fmt.n1(c.pct_a)}</td>
+                        <td className="num">{c.n}</td><td className="num">{fmt.n2(c.ng)}</td><td className="num">{fmt.n0(c.pct_a)}%</td>
                         <td className="num">{fmt.n0(c.pct_etr)}%</td><td className="num font-semibold">{fmt.sign(c.score)}</td>
+                        <td className={`num ${c.score === null ? "" : fmt.tone(Number(c.score) - subMean)}`}>{c.score === null ? "—" : fmt.sign(Number(c.score) - subMean)}</td>
                       </tr>
                     ))}</tbody>
                   </table>
                 </div>
+                {/* Phone: one card per class, ranked by lonjakan */}
                 <div className="-mx-5 divide-y divide-line md:hidden">
-                  {classes.map((c) => (
-                    <Link key={c.class + c.aliran_label} href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="block px-5 py-3 active:bg-navy-50">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} pelajar</span></p>
-                        <p className="font-semibold tabular-nums">{fmt.sign(c.score)}<Go /></p>
-                      </div>
-                      <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · capai sasaran {fmt.n0(c.pct_etr)}%</p>
-                      <p className="mt-0.5 truncate text-xs text-muted">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? "—").join(", ")}</p>
-                    </Link>
-                  ))}
+                  {classes.map((c, i) => {
+                    const lecs = (c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? (l.visible ? l.code : "—")).join(", ");
+                    const vs = c.score === null ? null : Number(c.score) - subMean;
+                    return (
+                      <Link key={c.class + c.aliran_label} href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="block px-5 py-3.5 active:bg-navy-50">
+                        <div className="flex items-center gap-3">
+                          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${i === 0 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{i + 1}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold leading-tight text-navy-900">{c.class}
+                              <span className="chip ml-2 bg-navy-50 px-2 py-0.5 align-middle text-[11px] text-navy-800">{SHORT[c.aliran_label]}</span></p>
+                            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
+                              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+                              <span className="truncate">{lecs || "—"}</span><span className="shrink-0">· {c.n} pelajar</span>
+                            </p>
+                          </div>
+                          <Go />
+                        </div>
+                        <div className="mt-2.5 grid grid-cols-4 gap-2 text-center">
+                          {([["Min NG", fmt.n2(c.ng)], ["% A", `${fmt.n0(c.pct_a)}%`], ["Capai sasaran", `${fmt.n0(c.pct_etr)}%`]] as const).map(([k, v]) => (
+                            <div key={k} className="rounded-lg bg-paper px-1 py-1.5"><p className="text-[10px] leading-tight text-muted">{k}</p><p className="mt-0.5 text-sm font-bold tabular-nums text-navy-900">{v}</p></div>
+                          ))}
+                          <div className="rounded-lg bg-navy-50 px-1 py-1.5">
+                            <p className="text-[10px] leading-tight text-muted">Lonjakan</p>
+                            <p className="mt-0.5 text-sm font-bold tabular-nums text-navy-900">{fmt.sign(c.score)}</p>
+                            {vs !== null && <p className={`text-[10px] font-semibold tabular-nums ${fmt.tone(vs) || "text-muted"}`}>{fmt.sign(vs)} vs KMK</p>}
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               </Card>
             </section>
