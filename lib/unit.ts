@@ -184,6 +184,7 @@ export type StudentFilter = {
 };
 /** Grade filter values beyond single grades. */
 export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) => string }> = {
+  semua: { label: "ada gred", test: (ng) => `${ng} is not null` },
   am: { label: "A dan A-", test: (ng) => `${ng} >= 3.67` },
   low: { label: "B- ke bawah", test: (ng) => `${ng} <= ${LOW}` },
   gagal: { label: "C- ke bawah (gagal)", test: (ng) => `${ng} < 2` },
