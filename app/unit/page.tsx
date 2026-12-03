@@ -5,10 +5,10 @@ import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS } from "@/lib/students";
 import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
-  type Scope, type StudentFilter, type Cell, type JourneyRow, type BezaRow,
+  type Scope, type StudentFilter, type Cell, type JourneyRow,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
-import { GroupedBars, TrendLines, DivergingBars } from "@/components/charts";
+import { GroupedBars, TrendLines } from "@/components/charts";
 import { GRADES, GRADE_COLOR, BANDS, PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
@@ -76,6 +76,10 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
   const tov = rankWithin(d.tovClasses, (r) => (r.ng === null ? null : Number(r.ng)));
   const diag = rankWithin(d.diagClasses, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
+  const lp = rankWithin(d.lecPspm, (r) => (r.ng === null ? null : Number(r.ng)));
+  const lt = rankWithin(d.lecTov, (r) => (r.ng === null ? null : Number(r.ng)));
+  const ld = rankWithin(d.lecDiag, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
+  const lecNote = user.role === "lecturer" ? " Hanya nama anda dipaparkan; pensyarah lain sebagai P1, P2 …" : "";
   const classList = [...new Set(d.tovClasses.map((c) => c.class))].sort();
 
   // Shared y-axis for the TOV and PSPM charts so the two can be compared by eye
@@ -86,7 +90,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title={`Unit ${title(unit)}`}
-        sub={<>Prestasi subjek {subjects.join(", ")} mengikut kelas, jurusan, sistem dan pelajar, {sem}. Tiada nama pensyarah dipaparkan.</>}>
+        sub={<>Prestasi subjek {subjects.join(", ")} mengikut kelas, jurusan, sistem dan pelajar, {sem}.</>}>
         <Filters>
           {units.length > 1 && <select name="u" defaultValue={unit} className="input">{units.map((x) => <option key={x} value={x}>{title(x)}</option>)}</select>}
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
@@ -101,7 +105,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
       {!roster?.classes ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
             <Stat label="Bil kelas" value={roster.classes} sub={scope.sub ? `subjek ${scope.sub}` : "semua subjek unit"} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
@@ -109,8 +113,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               sub={<>{diagLine("ng")}{vsBm !== null && <><br />{fmt.sign(vsBm)} berbanding BMKPM</>}</>} />
             <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"} · TOV → PSPM`} />
             <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
-            <Stat label="A dan A-" value={<Big v={fmt.pct(kpi.pct_am)} />} sub={diagLine("pct_am")} />
-            <Stat label="C- ke bawah" value={<Big v={fmt.pct(kpi.pct_fail)} />} tone={hasP && Number(kpi.pct_fail) >= 10 ? "neg" : undefined} sub={diagLine("pct_fail")} />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -127,12 +129,38 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               hint="Paksi sama dengan carta TOV, jadi jarak antara dua carta ialah lonjakan." />
           </div>
 
-          {hasP && (
-            <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-              <BezaChart rows={d.beza} me={user.id} all={user.role !== "lecturer"} scopeText={podScope} />
-              <TovMatrix cells={d.matrix} href={(tov, g) => `/unit?${clean({ ...page, tov: tov === "—" ? "tiada" : tov, pspm: g })}#pelajar`} />
-            </div>
-          )}
+          {hasP && <TovMatrix cells={d.matrix} href={(tov, g) => `/unit?${clean({ ...page, tov: tov === "—" ? "tiada" : tov, pspm: g })}#pelajar`} />}
+
+          <Card title="Kedudukan pensyarah · PSPM" className="mt-6" hint={`Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`}>
+            {!lp.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
+              <LecTable rows={lp} me={user.id} cols={[
+                { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+                { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
+                { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
+                { h: "B- ke bawah", v: (r) => `${fmt.n0(r.pct_low)}%` },
+              ]} />
+            )}
+          </Card>
+
+          <Card title="Kedudukan pensyarah · TOV" className="mt-6" hint={`Disusun ikut min NG TOV pelajar dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.${lecNote}`}>
+            <LecTable rows={lt} me={user.id} cols={[
+              { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+              { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
+              { h: "B- ke bawah", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
+              ...(lt.some((r) => r.no_tov) ? [{ h: "Tiada TOV", v: (r: (typeof lt)[number]) => r.no_tov || "—", cls: (r: (typeof lt)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+            ]} />
+          </Card>
+
+          <Card title="Kedudukan pensyarah · Diagnostik" className="mt-6" hint={`Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.${lecNote}`}>
+            {!ld.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
+              <LecTable rows={ld} me={user.id} cols={[
+                { h: "Min markah D1", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
+                { h: "Min markah D2", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
+                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
+                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
+              ]} />
+            )}
+          </Card>
 
           <Card title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
             {!pspm.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
@@ -401,34 +429,33 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
   );
 }
 
-/** Lecturers by beza lonjakan. A lecturer sees only their own name; other lecturers appear as P1, P2 … */
-function BezaChart({ rows, me, all, scopeText }: { rows: BezaRow[]; me: number; all: boolean; scopeText: string }) {
+type LBase = { id: number; code: string; name: string; visible: boolean; subject: string; classes: number; n: number; rank: number };
+/** Lecturer ranking within each subject. Hidden names are numbered P1, P2 … in table order. */
+function LecTable<T extends LBase>({ rows, cols, me }: {
+  rows: T[]; me: number; cols: { h: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
+}) {
   let k = 0;
-  const label = new Map(rows.map((r) => [r.id, r.visible ? r.code : `P${++k}`]));
   return (
-    <Card title="Pensyarah mengikut beza lonjakan"
-      hint={<>{scopeText}. Lonjakan pelajar pensyarah tolak lonjakan min KMK bagi subjek dan sistem yang sama.{all ? "" : " Hanya nama anda dipaparkan; pensyarah lain sebagai P1, P2 …"}</>}>
-      {!rows.length ? <p className="text-sm text-muted">Tiada data.</p> : (
-        <>
-          <DivergingBars rows={rows.map((r) => ({ label: label.get(r.id)!, value: Number(r.beza ?? 0), highlight: all || r.id === me }))} />
-          <details className="mt-3 text-sm">
-            <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
-            <div className="mt-2 overflow-x-auto">
-              <table className="tbl">
-                <thead><tr><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th></tr></thead>
-                <tbody>{rows.map((r) => (
-                  <tr key={r.id} className={r.id === me ? "bg-amber-50" : ""}>
-                    <td className={r.visible ? "" : "text-muted"}>{r.visible ? `${r.code} · ${r.name}` : label.get(r.id)}</td>
-                    <td className="num">{r.n}</td><td className="num">{fmt.sign(r.score)}</td>
-                    <td className={`num font-semibold ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          </details>
-        </>
-      )}
-    </Card>
+    <div className="-mx-5 max-h-[34rem] overflow-auto px-5 sm:mx-0 sm:px-0">
+      <table className="tbl">
+        <thead className="sticky top-0 z-10 bg-white"><tr>
+          <th className="w-10">#</th><th>Pensyarah</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Pelajar</th>
+          {cols.map((c) => <th key={c.h} className="num">{c.h}</th>)}
+        </tr></thead>
+        <tbody>{rows.map((r, i) => {
+          const first = i === 0 || rows[i - 1].subject !== r.subject;
+          return (
+            <tr key={r.subject + r.id} className={`${r.id === me ? "bg-amber-50" : ""} ${first && i > 0 ? "[&>td]:border-t-2 [&>td]:border-t-navy-100" : ""}`}>
+              <td className={`tabular-nums ${r.rank === 1 ? "font-bold text-navy-900" : "text-muted"}`}>{r.rank}</td>
+              <td className={r.visible ? "" : "text-muted"}>{r.visible ? <><b className="text-navy-900">{r.code}</b> <span className="text-xs">{r.name}</span></> : `P${++k}`}</td>
+              <td className="font-semibold text-navy-900">{r.subject}</td>
+              <td className="num">{r.classes}</td><td className="num">{r.n}</td>
+              {cols.map((c) => <td key={c.h} className={`num ${c.cls?.(r) ?? ""}`}>{c.v(r)}</td>)}
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
   );
 }
 
@@ -440,7 +467,7 @@ function TovMatrix({ cells, href }: { cells: { tov: string; grade: string; n: nu
   const max = Math.max(1, ...cells.map((m) => m.n));
   const etrIdx = (tv: string) => (tv === "—" ? -1 : Math.max(0, GRADES.indexOf(tv) - 1));
   return (
-    <Card title="Dari TOV ke PSPM" hint="Bilangan pelajar. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar di bawah.">
+    <Card title="Dari TOV ke PSPM" className="mt-6" hint="Bilangan pelajar. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar di bawah.">
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
           <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{cols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>

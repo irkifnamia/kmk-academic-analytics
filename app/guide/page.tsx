@@ -148,7 +148,7 @@ export default async function GuidePage() {
           </Sec>
 
           <Sec id="beza" title="Beza lonjakan">
-            <p>Beza lonjakan membandingkan lonjakan sesebuah kelas dengan lonjakan seluruh KMK bagi subjek dan program yang sama. Ia digunakan dalam kedudukan kelas dan carta pensyarah di halaman Unit, di mana pensyarah hanya melihat namanya sendiri (pensyarah lain sebagai P1, P2 …).</p>
+            <p>Beza lonjakan membandingkan lonjakan sesebuah kelas dengan lonjakan seluruh KMK bagi subjek dan program yang sama. Ia digunakan dalam profil pensyarah dan slip pensyarah.</p>
             <Formula>Beza lonjakan = lonjakan min kelas − lonjakan min KMK (subjek + program yang sama)</Formula>
             <Eg>Kelas M1S3 Matematik: lonjakan min +0.40. Lonjakan min KMK Matematik SDS: +0.25. Beza lonjakan = +0.15: pelajar kelas ini meningkat 0.15 NG lebih banyak berbanding purata KMK.</Eg>
             <p className="hint">Beza lonjakan mengambil kira tahap permulaan pelajar, jadi kelas yang bermula rendah tetapi meningkat banyak tetap mendapat beza lonjakan positif.</p>
@@ -200,12 +200,12 @@ export default async function GuidePage() {
 
           <Sec id="unit" title="Halaman unit">
             <dl>
-              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Tiada nama pensyarah dipaparkan kecuali podium.</Term>
+              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Nama pensyarah dipaparkan di podium; dalam kedudukan pensyarah, pensyarah hanya melihat namanya sendiri.</Term>
               <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Ahli unit boleh melihat dan memuat turun nama pelajar yang mengambil subjek unitnya.</Term>
-              <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG menunjukkan D1 dan D2; di bawah A dan A- serta C- ke bawah, TOV, D1 dan D2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
+              <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG menunjukkan D1 dan D2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
               <Term t="Podium">Tiga tempat teratas pensyarah unit bagi min NG PSPM dan lonjakan PSPM, semua kelas pensyarah digabung, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi tempat. Ini satu-satunya bahagian halaman unit yang memaparkan nama pensyarah, sebagai penghargaan.</Term>
               <Term t="Pergerakan min NG">Min NG TOV → Diagnostik 1 → Diagnostik 2 → PSPM bagi semester yang dipilih: satu garis bagi semua pelajar dan satu garis bagi setiap subjek dan sistem.</Term>
-              <Term t="Beza lonjakan pensyarah">Carta pensyarah unit mengikut beza lonjakan PSPM. Pensyarah hanya melihat namanya sendiri; yang lain dipaparkan sebagai P1, P2 … Ketua Unit, Ketua Jabatan, Admin dan Pengurusan melihat nama.</Term>
+              <Term t="Kedudukan pensyarah">Tiga jadual (PSPM, TOV, Diagnostik) dengan ukuran yang sama seperti kedudukan kelas, satu baris bagi setiap pensyarah × subjek, semua kelas pensyarah digabung. Pensyarah hanya melihat namanya sendiri; yang lain dipaparkan sebagai P1, P2 … Ketua Unit, Ketua Jabatan, Admin dan Pengurusan melihat nama.</Term>
               <Term t="Dari TOV ke PSPM">Bilangan pelajar mengikut gred TOV (baris) dan gred PSPM (lajur). Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar itu.</Term>
               <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
               <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>

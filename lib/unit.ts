@@ -68,7 +68,12 @@ export type DiagClass = ClassKey & { d1: string | null; d2: string | null; n1: n
 export type Cell = { jurusan: string | null; aliran_label: string | null; ng: string | null; n: number };
 
 export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "pspm"; ng: string | null; n: number };
-export type BezaRow = { id: number; code: string; name: string; visible: boolean; n: number; score: string | null; beza: string | null };
+type LecKey = { id: number; code: string; name: string; visible: boolean; subject: string; classes: number; n: number };
+export type LecPspm = LecKey & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
+export type LecTov = LecKey & { ng: string | null; pct_am: string | null; pct_low: string | null; no_tov: number };
+export type LecDiag = LecKey & { d1: string | null; d2: string | null };
+const TEACH = `join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
+  join staff st on st.id = tc.staff_id and st.active`;
 export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null };
 
 /** Top three places by a value (2 d.p.); ties share a place, so a place can hold several lecturers. */
@@ -88,7 +93,7 @@ export async function loadUnit(s: Scope, user: User) {
   const a = args(s);
   const sc = staffScope(user, "st", 7);
   const kpiOf = (e: Exam) => q<Measures>(`select ${MEASURES} from ${source(e)} v ${BM} where ${WHERE}`, a).then((r) => r[0]);
-  const [kpi, d1, d2, [kmk], [roster], journey, podium, beza, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
+  const [kpi, d1, d2, [kmk], [roster], journey, podium, lecPspm, lecTov, lecDiag, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
     kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
     // KMK reference: every unit, PSPM of the same semester
     q<{ score: string | null; pct_etr: string | null }>(
@@ -115,12 +120,22 @@ export async function loadUnit(s: Scope, user: User) {
        join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
        join staff st on st.id = tc.staff_id and st.active
        where ${WHERE} group by st.id`, a),
-    // Beza lonjakan per lecturer: each student's lonjakan minus the KMK mean of the same subject and sistem, averaged.
+    // Lecturer rankings: one row per lecturer × subject, all their classes pooled.
     // Names only where the viewer may see them (a lecturer sees only themself).
-    q<BezaRow>(
-      `select st.id, st.code, st.name, ${sc.sql} visible, count(*)::int n, avg(v.score) score, avg(v.beza) beza
-       from v_lecturer v join staff st on st.id = v.staff_id
-       where ${WHERE} and v.beza is not null group by st.id order by avg(v.beza) desc`, [...a, ...sc.params]),
+    q<LecPspm>(
+      `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(*)::int n,
+              avg(v.ng) ng, avg(v.score) score, 100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
+       from v_result v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
+    q<LecTov>(
+      `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(*)::int n,
+              avg(v.tov_ng) ng, 100.0 * avg((v.tov_ng >= 3.67)::int) filter (where v.tov_ng is not null) pct_am,
+              100.0 * avg((v.tov_ng <= ${LOW})::int) filter (where v.tov_ng is not null) pct_low,
+              count(*) filter (where v.tov_ng is null)::int no_tov
+       from ${ROSTER} v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
+    q<LecDiag>(
+      `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(distinct v.matric)::int n,
+              avg(v.mark) filter (where v.test = 1) d1, avg(v.mark) filter (where v.test = 2) d2
+       from ${DIAG} v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
     q<{ tov: string; grade: string; n: number }>(
       `select coalesce(v.tov_grade, '—') tov, v.grade, count(*)::int n from v_result v where ${WHERE} group by 1, 2`, a),
     q<PspmClass>(
@@ -143,7 +158,7 @@ export async function loadUnit(s: Scope, user: User) {
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.ng) ng, count(*)::int n from v_result v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
   ]);
-  return { kpi, d1, d2, kmk, roster, journey, podium, beza, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
+  return { kpi, d1, d2, kmk, roster, journey, podium, lecPspm, lecTov, lecDiag, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
 }
 
 /** Rank rows within each subject by a value, highest first; ties (to 2 d.p.) share a rank. */
