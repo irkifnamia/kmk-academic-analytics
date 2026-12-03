@@ -25,9 +25,9 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
 
 export { default as Filters } from "./Filters";
 
-export function Stat({ label, value, sub, tone }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg" }) {
+export function Stat({ label, value, sub, tone, className = "" }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string }) {
   return (
-    <div className="stat">
+    <div className={`stat ${className}`}>
       <p className="stat-label">{label}</p>
       <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{value}</p>
       {sub && <p className="stat-sub">{sub}</p>}
@@ -35,11 +35,13 @@ export function Stat({ label, value, sub, tone }: { label: React.ReactNode; valu
   );
 }
 
-export function Card({ title, hint, action, children, className = "" }: {
+export function Card({ title, hint, action, children, className = "", id }: {
   title?: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string;
+  /** Anchor for JumpNav links */
+  id?: string;
 }) {
   return (
-    <section className={`card ${className}`}>
+    <section id={id} className={`card ${id ? "scroll-mt-16" : ""} ${className}`}>
       {(title || action) && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -51,6 +53,19 @@ export function Card({ title, hint, action, children, className = "" }: {
       )}
       {children}
     </section>
+  );
+}
+
+/** "Lompat ke" chips for long pages: stays at the top while scrolling, links to sections by id. */
+export function JumpNav({ items }: { items: { id: string; label: string }[] }) {
+  return (
+    <nav aria-label="Lompat ke bahagian" className="no-print sticky top-0 z-20 -mx-4 mb-4 mt-6 border-b border-line/70 bg-paper/90 px-4 py-2 backdrop-blur sm:-mx-8 sm:px-8">
+      <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        {items.map((i) => (
+          <a key={i.id} href={`#${i.id}`} className="chip shrink-0 bg-white text-navy-800 ring-1 ring-line hover:bg-navy-50">{i.label}</a>
+        ))}
+      </div>
+    </nav>
   );
 }
 

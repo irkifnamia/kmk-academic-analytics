@@ -10,7 +10,7 @@ import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted } from "@/components/ui";
+import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted, JumpNav } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { GradeSpread, BenchmarkBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
@@ -282,7 +282,11 @@ export default async function LecturerDetail({
             );
           })()}
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
+          <JumpNav items={[
+            { id: "carta", label: "Prestasi" }, { id: "kelas", label: "Kelas" }, { id: "sasaran", label: "TOV vs sasaran" },
+            { id: "matriks", label: "Matriks gred" }, { id: "keputusan", label: "Keputusan pelajar" },
+          ]} />
+          <div id="carta" className="grid scroll-mt-16 gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
             <Card title="Prestasi min"
               hint="Min NG PSPM kelas tolak min NG subjek dan program yang sama: biru = KMK, emas = BMKPM (nasional).">
               <BenchmarkBars rows={[
@@ -337,7 +341,7 @@ export default async function LecturerDetail({
             </Card>
           </div>
 
-          <Card className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar. Beza lonjakan = lonjakan kelas tolak lonjakan KMK (subjek dan program sama).">
+          <Card id="kelas" className="mt-6 print:mt-4" title="Kelas" hint="Tekan kelas untuk senarai pelajar. Beza lonjakan = lonjakan kelas tolak lonjakan KMK (subjek dan program sama).">
             {/* Laptop and print: one row per class */}
             <div className="hidden overflow-x-auto md:block print:block">
               <table className="tbl text-sm">
@@ -397,17 +401,17 @@ export default async function LecturerDetail({
             )}
           </Card>
 
-          <Card className="mt-6 print:mt-4 print:break-inside-auto" title="TOV vs SASARAN vs PSPM">
+          <Card id="sasaran" className="mt-6 print:mt-4 print:break-inside-auto" title="TOV vs SASARAN vs PSPM">
             <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />
           </Card>
 
-          <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan pelajar mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
+          <Card id="matriks" className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan pelajar mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
             <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
               {mx.map((cells, i) => <GradeMatrix key={i} title={termName(i + 1)} cells={cells} axis={mxAxis} />)}
             </div>
           </Card>
 
-          <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
+          <Card id="keputusan" className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
             hint={`Min = min NG PSPM yang ada. TOV, sasaran dan lonjakan bagi ${termName(term)}. ${students.filter((r) => etrOk(r, term as 1 | 2) === false).length} pelajar belum capai sasaran.`}>
             <StudentResults rows={students} session={session} term={term as 1 | 2} />
           </Card>

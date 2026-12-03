@@ -30,7 +30,7 @@ export function MeanChart({ title, hint, cells, domain }: { title: string; hint:
     <Card title={title} hint={hint}>
       {!rows.length ? <p className="text-sm text-muted">Tiada data.</p> : (
         <>
-          <GroupedBars rows={rows} series={series} domain={domain} />
+          <GroupedBars rows={rows} series={series} domain={domain} tilt={rows.length > 4} />
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer font-medium text-navy-700">Jadual nilai</summary>
             <div className="mt-2 overflow-x-auto">

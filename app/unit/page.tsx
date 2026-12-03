@@ -7,7 +7,7 @@ import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
   type Scope, type StudentFilter, type JourneyRow,
 } from "@/lib/unit";
-import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, Restricted, JumpNav, fmt } from "@/components/ui";
 import { TrendLines } from "@/components/charts";
 import { MeanChart } from "@/components/MeanChart";
 import { GRADES, GRADE_COLOR, BANDS } from "@/components/palette";
@@ -115,14 +115,19 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
           </div>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <JumpNav items={[
+            { id: "podium", label: "Podium" }, { id: "trend", label: "Pergerakan NG" }, { id: "carta", label: "TOV vs PSPM" },
+            { id: "pensyarah", label: "Kedudukan pensyarah" }, { id: "kelas", label: "Kedudukan kelas" }, { id: "pelajar", label: "Senarai pelajar" },
+          ]} />
+
+          <div id="podium" className="grid scroll-mt-16 gap-6 lg:grid-cols-2">
             <Podium title="Podium min NG PSPM" scope={podScope} places={podium(d.podium, "ng")} fmtv={(v) => v.toFixed(2)} hasP={hasP} />
             <Podium title="Podium lonjakan PSPM" scope={podScope} places={podium(d.podium, "score")} fmtv={(v) => fmt.sign(v)} hasP={hasP} />
           </div>
 
           <Journey rows={d.journey} />
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div id="carta" className="mt-6 grid scroll-mt-16 gap-6 lg:grid-cols-2">
             <MeanChart title="Min NG TOV" cells={d.tovCells} domain={domain}
               hint="Titik mula pelajar. Bandingkan jurusan (kumpulan bar), sistem (warna) dan aliran (jurusan × sistem)." />
             <MeanChart title="Min NG PSPM" cells={d.pspmCells} domain={domain}
@@ -131,13 +136,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
           {hasP && <TovMatrix cells={d.matrix} href={(tov, g) => `/unit?${clean({ ...page, tov: tov === "—" ? "tiada" : tov, pspm: g || "semua" })}#pelajar`} />}
 
-          <Card title="Kedudukan pensyarah · PSPM" className="mt-6" hint={`Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`}>
+          <Card id="pensyarah" title="Kedudukan pensyarah · PSPM" className="mt-6" hint={`Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`}>
             {!lp.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
               <LecTable rows={lp} me={user.id} cols={[
                 { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
                 { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
                 { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
-                { h: "B- ke bawah", v: (r) => `${fmt.n0(r.pct_low)}%` },
+                { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
               ]} />
             )}
           </Card>
@@ -146,29 +151,29 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <LecTable rows={lt} me={user.id} cols={[
               { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
               { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
-              { h: "B- ke bawah", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
-              ...(lt.some((r) => r.no_tov) ? [{ h: "Tiada TOV", v: (r: (typeof lt)[number]) => r.no_tov || "—", cls: (r: (typeof lt)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+              { h: "B- ke bawah", s: "≤ B-", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
+              ...(lt.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof lt)[number]) => r.no_tov || "—", cls: (r: (typeof lt)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
             ]} />
           </Card>
 
           <Card title="Kedudukan pensyarah · Diagnostik" className="mt-6" hint={`Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.${lecNote}`}>
             {!ld.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
               <LecTable rows={ld} me={user.id} cols={[
-                { h: "Min markah D1", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
-                { h: "Min markah D2", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
+                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
+                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
                 { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
                   cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
               ]} />
             )}
           </Card>
 
-          <Card title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
+          <Card id="kelas" title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
             {!pspm.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
               <RankTable rows={pspm} href={classHref} cols={[
                 { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
                 { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
                 { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
-                { h: "B- ke bawah", v: (r) => `${fmt.n0(r.pct_low)}%` },
+                { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
               ]} />
             )}
           </Card>
@@ -177,16 +182,16 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <RankTable rows={tov} href={classHref} cols={[
               { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
               { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
-              { h: "B- ke bawah", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
-              ...(tov.some((r) => r.no_tov) ? [{ h: "Tiada TOV", v: (r: (typeof tov)[number]) => r.no_tov || "—", cls: (r: (typeof tov)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+              { h: "B- ke bawah", s: "≤ B-", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
+              ...(tov.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof tov)[number]) => r.no_tov || "—", cls: (r: (typeof tov)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
             ]} />
           </Card>
 
           <Card title="Kedudukan kelas · Diagnostik" className="mt-6" hint="Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.">
             {!diag.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
               <RankTable rows={diag} href={classHref} cols={[
-                { h: "Min markah D1", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
-                { h: "Min markah D2", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
+                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
+                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
                 { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
                   cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
               ]} />
@@ -195,7 +200,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
         </>
       )}
 
-      <section id="pelajar" className="mt-6 scroll-mt-4">
+      <section id="pelajar" className="mt-6 scroll-mt-16">
         <Card title="Download senarai pelajar"
           action={<div className="flex shrink-0 gap-2">
             <a href={dl("xlsx")} className="btn !min-h-9 !px-3 text-xs">Excel</a>
@@ -206,7 +211,25 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
             {students.total > SHOW ? `, ${SHOW} pertama dipaparkan. Muat turun untuk senarai penuh.` : "."}</p>
           {students.rows.length > 0 && (
-            <div className="mt-3 max-h-[40rem] overflow-auto">
+            <div className="-mx-5 mt-3 max-h-[36rem] divide-y divide-line overflow-auto border-t border-line md:hidden">
+              {students.rows.map((r) => (
+                <div key={r.matric + r.subject} className="px-5 py-3">
+                  <p className="text-sm font-semibold leading-tight text-navy-900">{r.student_name}</p>
+                  <p className="text-xs text-muted">{r.class} · {r.subject} {SISTEM[r.aliran_label]} · {jur(r.jurusan)} · {r.matric}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
+                    <span className="inline-flex items-center gap-1">TOV {r.tov_grade ? <GradeChip g={r.tov_grade} /> : "—"}</span>
+                    <span className="inline-flex items-center gap-1">Sasaran <GradeChip g={r.etr_grade} /></span>
+                    <span className="inline-flex items-center gap-1">D1 <GradeChip g={r.d1} mark={r.d1mark} /></span>
+                    <span className="inline-flex items-center gap-1">D2 <GradeChip g={r.d2} mark={r.d2mark} /></span>
+                    <span className="inline-flex items-center gap-1">PSPM <GradeChip g={r.pspm} /></span>
+                    {r.pspm && <span className={`font-semibold tabular-nums ${fmt.tone(r.score)}`}>{fmt.sign(r.score)}{r.band ? ` · ${r.band}` : ""}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {students.rows.length > 0 && (
+            <div className="mt-3 hidden max-h-[40rem] overflow-auto md:block">
               <table className="tbl text-xs">
                 <thead className="sticky top-0 z-10 bg-white"><tr>
                   <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
@@ -242,10 +265,14 @@ const signed1 = (v: number) => { const r = Math.round(v * 10) / 10; return r ===
 type Base = { subject: string; aliran_label: string; jurusan: string; class: string; n: number; rank: number };
 function RankTable<T extends Base>({ rows, cols, href }: {
   rows: T[]; href: (r: T) => string;
-  cols: { h: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
+  cols: { h: string; s?: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
 }) {
   return (
-    <div className="-mx-5 max-h-[34rem] overflow-auto px-5 sm:mx-0 sm:px-0">
+    <>
+    <PhoneRanks rows={rows} cols={cols} item={(r) => ({
+      key: r.subject + r.class + r.aliran_label, href: href(r),
+      title: r.class, meta: `${SISTEM[r.aliran_label] ?? r.aliran_label} · ${jur(r.jurusan)} · ${r.n} pelajar` })} />
+    <div className="hidden max-h-[34rem] overflow-auto md:block">
       <table className="tbl">
         <thead className="sticky top-0 z-10 bg-white"><tr>
           <th className="w-10">#</th><th>Kelas</th><th>Subjek</th><th>Sistem</th><th>Jurusan</th><th className="num">Pelajar</th>
@@ -266,6 +293,47 @@ function RankTable<T extends Base>({ rows, cols, href }: {
           );
         })}</tbody>
       </table>
+    </div>
+    </>
+  );
+}
+
+/** Phone view of a ranking: one compact card per row, grouped by subject, figures as small tiles. */
+function PhoneRanks<T extends { subject: string; rank: number }>({ rows, cols, item }: {
+  rows: T[]; cols: { h: string; s?: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
+  item: (r: T, i: number) => { key: string; href?: string; title: React.ReactNode; meta: string; mine?: boolean };
+}) {
+  return (
+    <div className="-mx-5 max-h-[32rem] overflow-auto md:hidden">
+      {rows.map((r, i) => {
+        const it = item(r, i);
+        const first = i === 0 || rows[i - 1].subject !== r.subject;
+        const body = (
+          <div className="flex items-start gap-3">
+            <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${r.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{r.rank}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold text-navy-900">{it.title}</p>
+              <p className="truncate text-xs text-muted">{it.meta}</p>
+              <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
+                {cols.map((c) => (
+                  <div key={c.h} className="rounded-lg bg-paper px-1 py-1.5 text-center">
+                    <p className="truncate text-[10px] leading-tight text-muted">{c.s ?? c.h}</p>
+                    <p className={`mt-0.5 text-sm font-semibold tabular-nums text-navy-900 ${c.cls?.(r) ?? ""}`}>{c.v(r)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+        return (
+          <div key={it.key}>
+            {first && <p className="sticky top-0 z-10 border-y border-line bg-navy-50 px-5 py-1 text-xs font-bold text-navy-900">{r.subject}</p>}
+            {it.href
+              ? <Link href={it.href} className={`block border-b border-line px-5 py-3 active:bg-navy-50 ${it.mine ? "bg-amber-50" : ""}`}>{body}</Link>
+              : <div className={`border-b border-line px-5 py-3 ${it.mine ? "bg-amber-50" : ""}`}>{body}</div>}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -369,7 +437,7 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
   const data = STAGES.map(([st, label]) => ({ label, ...Object.fromEntries(keys.map((k) => [k, val(k, st)])) }));
   const series = keys.map((k, i) => ({ key: k, label: k === "Semua" ? "Semua (unit)" : k, color: i === 0 ? "#1b2266" : LINE_COLORS[i - 1] }));
   return (
-    <Card title="Pergerakan min NG: TOV → D1 → D2 → PSPM" className="mt-6"
+    <Card id="trend" title="Pergerakan min NG: TOV → D1 → D2 → PSPM" className="mt-6"
       hint="Min NG pelajar sepanjang semester. Garis gelap = semua pelajar dalam pilihan; garis lain = setiap subjek dan sistem.">
       <TrendLines rows={data} series={series} />
       <details className="mt-2 text-sm">
@@ -391,11 +459,16 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
 type LBase = { id: number; code: string; name: string; visible: boolean; subject: string; classes: number; n: number; rank: number };
 /** Lecturer ranking within each subject. Hidden names are numbered P1, P2 … in table order. */
 function LecTable<T extends LBase>({ rows, cols, me }: {
-  rows: T[]; me: number; cols: { h: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
+  rows: T[]; me: number; cols: { h: string; s?: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
 }) {
+  // Hidden names are numbered P1, P2 … in table order, the same on phone and desktop
   let k = 0;
+  const names = new Map(rows.map((r) => [r.subject + r.id, r.visible ? `${r.code} · ${r.name}` : `P${++k}`]));
   return (
-    <div className="-mx-5 max-h-[34rem] overflow-auto px-5 sm:mx-0 sm:px-0">
+    <>
+    <PhoneRanks rows={rows} cols={cols} item={(r) => ({
+      key: r.subject + r.id, title: names.get(r.subject + r.id), meta: `${r.classes} kelas · ${r.n} pelajar`, mine: r.id === me })} />
+    <div className="hidden max-h-[34rem] overflow-auto md:block">
       <table className="tbl">
         <thead className="sticky top-0 z-10 bg-white"><tr>
           <th className="w-10">#</th><th>Pensyarah</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Pelajar</th>
@@ -406,7 +479,7 @@ function LecTable<T extends LBase>({ rows, cols, me }: {
           return (
             <tr key={r.subject + r.id} className={`${r.id === me ? "bg-amber-50" : ""} ${first && i > 0 ? "[&>td]:border-t-2 [&>td]:border-t-navy-100" : ""}`}>
               <td className={`tabular-nums ${r.rank === 1 ? "font-bold text-navy-900" : "text-muted"}`}>{r.rank}</td>
-              <td className={r.visible ? "" : "text-muted"}>{r.visible ? <><b className="text-navy-900">{r.code}</b> <span className="text-xs">{r.name}</span></> : `P${++k}`}</td>
+              <td className={r.visible ? "" : "text-muted"}>{r.visible ? <><b className="text-navy-900">{r.code}</b> <span className="text-xs">{r.name}</span></> : names.get(r.subject + r.id)}</td>
               <td className="font-semibold text-navy-900">{r.subject}</td>
               <td className="num">{r.classes}</td><td className="num">{r.n}</td>
               {cols.map((c) => <td key={c.h} className={`num ${c.cls?.(r) ?? ""}`}>{c.v(r)}</td>)}
@@ -415,6 +488,7 @@ function LecTable<T extends LBase>({ rows, cols, me }: {
         })}</tbody>
       </table>
     </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@ import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { PageHeader, Card, Filters, fmt } from "@/components/ui";
-import { TrendLines, GroupedBars } from "@/components/charts";
+import { TrendLines, CompareBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
@@ -126,8 +126,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
       </div>
 
       <Card className="mt-6" title={`NG subjek: Sem I/III berbanding Sem II/IV (${session})`}>
-        <GroupedBars domain={[3, 4]} rows={subj.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, t1: s.ng1 === null ? null : Number(s.ng1), t2: s.ng2 === null ? null : Number(s.ng2) }))}
-          series={[{ key: "t1", label: "Sem I / III", color: "#3b47b0" }, { key: "t2", label: "Sem II / IV", color: "#c99000" }]} />
+        <CompareBars names={["Sem I / III", "Sem II / IV"]} colors={["#3b47b0", "#c99000"]}
+          rows={subj.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, kmk: s.ng1 === null ? null : Number(s.ng1), bmkpm: s.ng2 === null ? null : Number(s.ng2) }))} />
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer font-medium text-navy-700">Jadual perubahan</summary>
           <div className="mt-2 overflow-x-auto">

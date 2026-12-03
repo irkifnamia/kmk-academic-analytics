@@ -59,7 +59,11 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
 }
 
 /** KMK vs BMKPM NG per subject: horizontal pairs, readable on phones. */
-export function CompareBars({ rows }: { rows: { label: string; kmk: number | null; bmkpm: number | null }[] }) {
+export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"], colors = ["#3b47b0", "#b9bed3"] }: {
+  rows: { label: string; kmk: number | null; bmkpm: number | null }[];
+  /** Legend and tooltip names of the two bars (default: KMK vs BMKPM) */
+  names?: [string, string]; colors?: [string, string];
+}) {
   const min = Math.max(0, Math.floor((Math.min(...rows.flatMap((r) => [r.kmk ?? 4, r.bmkpm ?? 4])) - 0.1) * 10) / 10);
   return (
     <div>
@@ -68,14 +72,14 @@ export function CompareBars({ rows }: { rows: { label: string; kmk: number | nul
           <CartesianGrid horizontal={false} stroke={GRID} />
           <XAxis type="number" domain={[min, 4]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
           <YAxis type="category" dataKey="label" width={84} tick={tick} axisLine={false} tickLine={false} interval={0} />
-          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? "NG KMK" : "NG BMKPM"]} cursor={{ fill: "#f3f4fb" }} />
-          <Bar dataKey="kmk" fill="#3b47b0" radius={[0, 4, 4, 0]} isAnimationActive={false}>
+          <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? names[0] : names[1]]} cursor={{ fill: "#f3f4fb" }} />
+          <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={false}>
             <LabelList dataKey="kmk" position="right" formatter={(v) => Number(v).toFixed(2)} style={{ fill: INK, fontSize: 10 }} />
           </Bar>
-          <Bar dataKey="bmkpm" fill="#b9bed3" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+          <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={[{ label: "NG KMK", color: "#3b47b0" }, { label: "NG BMKPM (min nasional)", color: "#b9bed3" }]} />
+      <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
     </div>
   );
 }
@@ -201,16 +205,19 @@ export function Histogram({ bins, hrefs }: { bins: { label: string; n: number; a
 }
 
 /** Grouped vertical bars for a few named series (e.g. PNGS Sem I vs II per aliran). */
-export function GroupedBars({ rows, series, domain, int }: {
+export function GroupedBars({ rows, series, domain, int, tilt }: {
   rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number]; int?: boolean;
+  /** Slant the category labels so long names do not collide on phones */
+  tilt?: boolean;
 }) {
   const f = (v: unknown) => (int ? String(Math.round(Number(v))) : Number(v).toFixed(2));
   return (
     <div>
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height={tilt ? 270 : 240}>
         <BarChart data={rows} margin={{ left: -12, right: 8, top: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
           <CartesianGrid vertical={false} stroke={GRID} />
-          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} interval={0} />
+          <XAxis dataKey="label" tick={tilt ? { ...tick, fontSize: 10 } : tick} axisLine={false} tickLine={false} interval={0}
+            {...(tilt ? { angle: -30, textAnchor: "end", height: 52 } : {})} />
           <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={f} allowDecimals={!int} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : f(v), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
           {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
@@ -230,7 +237,7 @@ export function TrendLines({ rows, series, domain, pct }: {
       <ResponsiveContainer width="100%" height={200}>
         <LineChart data={rows} margin={{ left: -12, right: 16, top: 12, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
-          <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} />
+          <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} interval={0} />
           <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => (pct ? `${Math.round(v)}%` : Number(v).toFixed(2))} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : pct ? `${Number(v).toFixed(1)}%` : Number(v).toFixed(2), series.find((s) => s.key === n)?.label ?? n]} />
           {series.map((s) => (

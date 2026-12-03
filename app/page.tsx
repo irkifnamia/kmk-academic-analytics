@@ -90,7 +90,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         <Stat label="Pensyarah" value={k.lecturers} sub="mengajar sesi ini" />
         <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
         <Stat label="Capai sasaran" value={`${fmt.n1(k.etr)}%`} sub="gred ≥ TOV + 1 gred" />
-        <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
+        <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" className="col-span-2 lg:col-span-1" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">

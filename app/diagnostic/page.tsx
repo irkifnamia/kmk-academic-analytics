@@ -80,7 +80,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
   const d1 = byTest.find((x) => x.test === 1), d2 = byTest.find((x) => x.test === 2);
   const counts = (test: number) => Object.fromEntries(spread.filter((s) => s.test === test).map((s) => [s.grade, s.c]));
   const pair = (k: keyof Agg, f: (v: unknown) => string) => (
-    <span className="flex items-baseline gap-2 tabular-nums"><span>{d1 ? f(d1[k]) : "—"}</span><span className="text-base text-muted">→</span><span>{d2 ? f(d2[k]) : "—"}</span></span>
+    <span className="flex flex-wrap items-baseline gap-x-1.5 text-xl tabular-nums sm:text-2xl"><span>{d1 ? f(d1[k]) : "—"}</span><span className="text-sm text-muted">→</span><span>{d2 ? f(d2[k]) : "—"}</span></span>
   );
   const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${fmt.n0(v)}%`);
   const title = [sub && `Subjek ${sub}`, p && SHORT[p], cls && `Kelas ${cls}`].filter(Boolean).join(" · ");

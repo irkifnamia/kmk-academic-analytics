@@ -75,7 +75,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
                 <td><Link href={href(r)} className="font-medium text-navy-900 hover:underline">{r.student_name}</Link>
                   <span className="block text-xs text-muted">{r.matric}</span></td>
                 <td className="whitespace-nowrap text-xs">{r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject && <span className="block text-muted">{r.subject}</span>}</td>
-                <td className="text-xs text-muted">{r.tov ? `${r.tov_src}: ${r.tov_basis}` : <NoTov />}</td>
+                <td className="text-xs text-muted">{r.tov ? (r.tov_src === "PSPM 1" ? r.tov_basis : `${r.tov_src}: ${r.tov_basis}`) : <NoTov />}</td>
                 <td className="text-center"><G g={r.tov} /></td>
                 <td className="text-center text-xs font-semibold text-muted">{r.etr ?? "—"}</td>
                 <td className="text-center"><G g={r.g1} /></td>
@@ -98,7 +98,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
               <Etr r={r} term={term} />
             </div>
             <p className="mt-0.5 text-xs text-muted">
-              {r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject ? ` · ${r.subject}` : ""} · {r.tov ? `TOV ${r.tov_src} ${r.tov_basis}` : "Tiada TOV"}
+              {r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject ? ` · ${r.subject}` : ""} · {r.tov ? `TOV: ${r.tov_src === "PSPM 1" ? r.tov_basis : `${r.tov_src} ${r.tov_basis}`}` : "Tiada TOV"}
             </p>
             <div className="mt-2 grid grid-cols-5 gap-1 text-center text-[11px] text-muted">
               <div>TOV<div className="mt-0.5"><G g={r.tov} /></div></div>
