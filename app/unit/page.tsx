@@ -4,12 +4,12 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS } from "@/lib/students";
 import {
-  unitChoices, unitSubjects, loadUnit, loadStudents, findings, parseStudentFilter, EXAM_LABEL, GRADE_GROUPS, RULES,
-  type Exam, type Scope, type Finding, type StudentFilter,
+  unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, EXAM_LABEL, GRADE_GROUPS,
+  type Exam, type Scope, type StudentFilter, type Cell,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
-import { GradeSpread } from "@/components/charts";
-import { GRADES, GRADE_COLOR, BANDS } from "@/components/palette";
+import { GroupedBars } from "@/components/charts";
+import { GRADES, GRADE_COLOR, BANDS, PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Unit" };
@@ -18,12 +18,17 @@ type Search = Record<string, string | undefined>;
 const EXAMS: Exam[] = ["d1", "d2", "pspm"];
 const LIGHT = new Set(["B+", "B", "B-"]);
 const SHOW = 200;
-const SHOW_FINDINGS = 6;
+const ALL_COLOR = "#9aa1b9";
 
-function GradeChip({ g }: { g: string | null }) {
+function GradeChip({ g, mark }: { g: string | null; mark?: string | null }) {
   if (!g) return <span className="text-muted">—</span>;
-  return <span className="inline-grid h-6 min-w-8 place-items-center rounded-md px-1.5 text-xs font-bold"
-    style={{ background: GRADE_COLOR[g] ?? "#e2e5ef", color: LIGHT.has(g) ? "#1a1f3d" : "#fff" }}>{g}</span>;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="inline-grid h-6 min-w-8 place-items-center rounded-md px-1.5 text-xs font-bold"
+        style={{ background: GRADE_COLOR[g] ?? "#e2e5ef", color: LIGHT.has(g) ? "#1a1f3d" : "#fff" }}>{g}</span>
+      {mark != null && <span className="text-[11px] tabular-nums text-muted">{fmt.n0(mark)}</span>}
+    </span>
+  );
 }
 
 const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
@@ -42,220 +47,135 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const exam: Exam = EXAMS.includes(sp.ex as Exam) ? (sp.ex as Exam) : "pspm";
-  const unitSubs = await unitSubjects(unit);
+  const subjects = await unitSubjects(unit);
   const scope: Scope = {
     session, term, unit,
     sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
-    sub: unitSubs.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
+    sub: subjects.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
   };
   const f = parseStudentFilter(sp);
-  const [{ kpi, kmk, groups, classes, trend, subjects }, students] = await Promise.all([
-    loadUnit(exam, scope), loadStudents(exam, scope, f, SHOW),
-  ]);
-
-  const label = (s: string, sis: string, j?: string) => [s, SISTEM[sis] ?? sis, j ? jur(j) : ""].filter(Boolean).join(" · ");
-  const found = findings(exam, groups, classes, trend, label);
-  const pos = found.filter((x) => x.kind === "pos");
-  const neg = found.filter((x) => x.kind === "neg");
+  const [d, students] = await Promise.all([loadUnit(exam, scope), loadStudents(exam, scope, f, SHOW)]);
+  const { kpi, kmk, roster } = d;
 
   const page = { session, t: String(term), ex: exam, u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
-  const href = (p: Record<string, string | undefined> = {}, hash = "") => {
-    const all = { ...page, ...p } as Record<string, string | undefined>;
-    const qs = new URLSearchParams(Object.entries(all).filter(([, v]) => v) as [string, string][]);
-    return `/unit?${qs}${hash}`;
-  };
-  const listOf = (x: Finding) => href({ sis: x.list.sis, sub: x.list.sub, jur: x.list.jur ?? "", kelas: x.list.kelas, gred: x.list.gred, st: x.list.st }, "#pelajar");
-  const stuParams = { ...page, kelas: f.kelas, gred: f.gred, st: f.st, band: f.band, pngs: f.pngs };
-  const dl = (format: string) => `/api/unit/pelajar?${new URLSearchParams(Object.entries({ ...stuParams, format }).filter(([, v]) => v) as [string, string][])}`;
+  const clean = (o: Record<string, string | undefined>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]);
+  const classHref = (c: { class: string; subject: string; aliran_label: string }) => `/unit?${clean({ ...page, sub: c.subject, sis: c.aliran_label, kelas: c.class })}#pelajar`;
+  const dl = (format: string) => `/api/unit/pelajar?${clean({ ...page, ...f, format })}`;
 
   const ex = EXAM_LABEL[exam];
-  const isP = exam === "pspm";
-  const vsBm = kpi.bmkpm === null || kpi.ng === null ? null : Number(kpi.ng) - Number(kpi.bmkpm);
-  const sisOptions = SISTEM_ORDER.filter((s) => groups.some((g) => g.aliran_label === s) || s === scope.sis);
-  const jurOptions = JURUSAN_ORDER;
+  const vsBm = exam !== "pspm" || kpi.bmkpm === null || kpi.ng === null ? null : Number(kpi.ng) - Number(kpi.bmkpm);
+  const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
 
-  // Trend rows: one per subject × sistem
-  const tKey = (t: { subject: string; aliran_label: string }) => `${t.subject}~${t.aliran_label}`;
-  const tKeys = [...new Set(trend.map(tKey))].sort((a, b) => {
-    const [sa, la] = a.split("~"), [sb, lb] = b.split("~");
-    return sa.localeCompare(sb) || SISTEM_ORDER.indexOf(la) - SISTEM_ORDER.indexOf(lb);
-  });
-  const tv = (k: string, st: Exam) => trend.find((t) => tKey(t) === k && t.stage === st);
+  const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
+  const tov = rankWithin(d.tovClasses, (r) => (r.ng === null ? null : Number(r.ng)));
+  const diag = rankWithin(d.diagClasses, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
+  const classList = [...new Set(d.tovClasses.map((c) => c.class))].sort();
+
+  // Shared y-axis for the TOV and PSPM charts so the two can be compared by eye
+  const vals = [...d.tovCells, ...d.pspmCells].filter((c) => c.n > 0 && c.ng !== null).map((c) => Number(c.ng));
+  const lo = vals.length ? Math.max(0, Math.floor((Math.min(...vals) - 0.1) * 4) / 4) : 2;
+  const domain: [number, number] = [lo, 4];
 
   return (
     <>
       <PageHeader title={`Unit ${title(unit)}`}
-        sub={<>Prestasi subjek {subjects.join(", ")} mengikut sistem, jurusan, kelas dan pelajar. Tiada nama pensyarah dipaparkan.</>}>
+        sub={<>Prestasi subjek {subjects.join(", ")} mengikut kelas, jurusan, sistem dan pelajar, {sem}. Tiada nama pensyarah dipaparkan.</>}>
         <Filters>
           {units.length > 1 && <select name="u" defaultValue={unit} className="input">{units.map((x) => <option key={x} value={x}>{title(x)}</option>)}</select>}
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>
-          <select name="ex" defaultValue={exam} className="input">{EXAMS.map((e) => <option key={e} value={e}>{EXAM_LABEL[e]}</option>)}</select>
+          <select name="ex" defaultValue={exam} className="input" aria-label="Ujian untuk kad dan senarai pelajar">
+            {EXAMS.map((e) => <option key={e} value={e}>Kad: {EXAM_LABEL[e]}</option>)}
+          </select>
           <select name="sub" defaultValue={scope.sub} className="input"><option value="">Semua subjek</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
-          <select name="sis" defaultValue={scope.sis} className="input"><option value="">Semua sistem</option>{sisOptions.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
-          <select name="jur" defaultValue={scope.jur} className="input"><option value="">Semua jurusan</option>{jurOptions.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
+          <select name="sis" defaultValue={scope.sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
+          <select name="jur" defaultValue={scope.jur} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
         </Filters>
       </PageHeader>
 
-      {!kpi.n ? <Empty>Tiada keputusan {ex} untuk pilihan ini.</Empty> : (
+      {!roster.classes ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Stat label="Pelajar" value={kpi.students} sub={`${kpi.n} keputusan subjek`} />
-            <Stat label="Min NG" value={fmt.n2(kpi.ng)} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
-              sub={isP && vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : ex} />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Pelajar" value={kpi.students || "—"} sub={kpi.n ? `${kpi.n} keputusan ${ex}` : `belum ada keputusan ${ex}`} />
+            <Stat label="Bil kelas" value={roster.classes} sub={scope.sub ? `subjek ${scope.sub}` : "semua subjek unit"} />
+            <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={kpi.no_tov ? `${kpi.no_tov} tiada TOV` : "titik mula semester"} />
+            <Stat label={`Min NG ${ex}`} value={fmt.n2(kpi.ng)} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
+              sub={vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : sem} />
             <Stat label="Capai sasaran" value={fmt.pct(kpi.pct_etr)} sub={`KMK ${fmt.pct(kmk.pct_etr)}`} />
             <Stat label="Lonjakan min" value={fmt.sign(kpi.score)} tone={Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${fmt.sign(kmk.score)}`} />
-            <Stat label="A dan A-" value={fmt.pct(kpi.pct_am)} sub="NG ≥ 3.67" />
-            <Stat label="C- ke bawah" value={fmt.pct(kpi.pct_fail)} tone={Number(kpi.pct_fail) >= RULES.fail ? "neg" : undefined}
-              sub={kpi.no_tov ? `${kpi.no_tov} tiada TOV` : "semua ada TOV"} />
+            <Stat label="A dan A-" value={fmt.pct(kpi.pct_am)} sub={`NG ≥ 3.67 · ${ex}`} />
+            <Stat label="C- ke bawah" value={fmt.pct(kpi.pct_fail)} tone={Number(kpi.pct_fail) >= 10 ? "neg" : undefined} sub={`gagal · ${ex}`} />
           </div>
 
-          {/* Strengths and problems, detected from the figures below */}
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <FindingList kind="neg" items={neg} listOf={listOf} />
-            <FindingList kind="pos" items={pos} listOf={listOf} />
+            <MeanChart title="Min NG TOV" cells={d.tovCells} domain={domain}
+              hint="Titik mula pelajar. Bandingkan jurusan (kumpulan bar), sistem (warna) dan aliran (jurusan × sistem)." />
+            <MeanChart title="Min NG PSPM" cells={d.pspmCells} domain={domain}
+              hint="Paksi sama dengan carta TOV, jadi jarak antara dua carta ialah lonjakan." />
           </div>
-          <details className="mt-3 text-sm text-muted">
-            <summary className="cursor-pointer font-medium text-navy-700">Cara kekuatan dan isu dikesan</summary>
-            <ul className="mt-2 list-disc space-y-1 pl-5">
-              <li>Dinilai bagi setiap subjek × sistem × jurusan dan setiap kelas yang ada sekurang-kurangnya 10 pelajar.</li>
-              {isP && <li>Min NG berbeza ≥ {RULES.bmkpm.toFixed(2)} daripada min BMKPM subjek dan sistem yang sama.</li>}
-              <li>Lonjakan min ≥ +{RULES.lonjakanHigh.toFixed(2)} (band Cemerlang) dikira kekuatan; lonjakan min negatif dikira isu.</li>
-              <li>Capai sasaran ≥ {RULES.etrHigh}% dikira kekuatan; bawah {RULES.etrLow}% dikira isu.</li>
-              <li>Gred C- ke bawah ≥ {RULES.fail}% pelajar dikira isu.</li>
-              <li>Kelas: lonjakan berbeza ≥ {RULES.classGap.toFixed(2)} daripada lonjakan min KMK bagi subjek dan sistem yang sama.</li>
-              {exam !== "d1" && <li>Min NG naik atau turun ≥ {RULES.trend.toFixed(2)} berbanding {exam === "pspm" ? "Diagnostik 2" : "Diagnostik 1"} semester yang sama.</li>}
-              <li>Senarai disusun ikut sejauh mana angka melepasi had. Tekan item untuk senarai pelajarnya.</li>
-            </ul>
-          </details>
 
-          <Card title={`Prestasi mengikut subjek, sistem dan jurusan · ${ex}`} className="mt-6"
-            hint={`Tekan baris untuk tapis seluruh halaman.${isP ? " vs BMKPM = min NG tolak min nasional subjek dan sistem yang sama." : ""}`}>
-            <div className="grid gap-6">
-              <div className="overflow-x-auto">
-                <table className="tbl">
-                  <thead><tr><th>Subjek</th><th>Sistem</th><th>Jurusan</th><th className="num">Pelajar</th><th className="num">Min NG</th>
-                    {isP && <th className="num">vs BMKPM</th>}<th className="num">A, A-</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">C- ke bawah</th></tr></thead>
-                  <tbody>{groups.map((g) => {
-                    const d = g.bmkpm === null ? null : Number(g.ng) - Number(g.bmkpm);
-                    const on = scope.sub === g.subject && scope.sis === g.aliran_label && scope.jur === g.jurusan;
-                    return (
-                      <tr key={g.subject + g.aliran_label + g.jurusan} className={on ? "bg-navy-50" : ""}>
-                        <td><Link href={href({ sub: g.subject, sis: g.aliran_label, jur: g.jurusan })} className="font-semibold text-navy-700 hover:underline">{g.subject}</Link></td>
-                        <td className="whitespace-nowrap text-muted">{SISTEM[g.aliran_label]}</td><td>{jur(g.jurusan)}</td>
-                        <td className="num">{g.n}</td><td className="num font-semibold">{fmt.n2(g.ng)}</td>
-                        {isP && <td className={`num ${fmt.tone(d)}`}>{fmt.sign(d)}</td>}
-                        <td className="num">{fmt.n0(g.pct_am)}%</td>
-                        <td className={`num ${g.pct_etr === null ? "" : Number(g.pct_etr) >= RULES.etrHigh ? "pos font-semibold" : Number(g.pct_etr) < RULES.etrLow ? "neg font-semibold" : ""}`}>{g.pct_etr === null ? "—" : `${fmt.n0(g.pct_etr)}%`}</td>
-                        <td className={`num ${fmt.tone(g.score)}`}>{fmt.sign(g.score)}</td>
-                        <td className={`num ${Number(g.pct_fail) >= RULES.fail ? "neg font-semibold" : ""}`}>{fmt.n0(g.pct_fail)}%</td>
-                      </tr>
-                    );
-                  })}</tbody>
-                </table>
-              </div>
-              <div className="max-w-3xl">
-                <p className="mb-2 text-xs font-medium text-muted">Taburan gred {ex}</p>
-                <GradeSpread labelWidth={132} rows={groups.map((g) => ({ label: label(g.subject, g.aliran_label, g.jurusan), total: g.n, counts: g.grades ?? {} }))} />
-              </div>
-            </div>
+          <Card title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
+            {!pspm.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
+              <RankTable rows={pspm} href={classHref} cols={[
+                { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+                { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
+                { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
+                { h: "B- ke bawah", v: (r) => `${fmt.n0(r.pct_low)}%` },
+              ]} />
+            )}
           </Card>
 
-          <Card title="Trend semester: Diagnostik 1 → Diagnostik 2 → PSPM" className="mt-6"
-            hint={`Min NG dan % capai sasaran bagi Sem ${term === 1 ? "I / III" : "II / IV"}. Perubahan = ujian terkini tolak ujian sebelumnya.`}>
-            <div className="overflow-x-auto">
-              <table className="tbl">
-                <thead><tr><th>Subjek · sistem</th>{EXAMS.map((e) => <th key={e} className="num">{EXAM_LABEL[e]}</th>)}<th className="num">Perubahan</th></tr></thead>
-                <tbody>{tKeys.map((k) => {
-                  const [s, sis] = k.split("~");
-                  const pts = EXAMS.map((e) => tv(k, e));
-                  const have = pts.filter((p) => p && p.ng !== null);
-                  const ch = have.length >= 2 ? Number(have[have.length - 1]!.ng) - Number(have[have.length - 2]!.ng) : null;
-                  return (
-                    <tr key={k}>
-                      <td className="whitespace-nowrap"><span className="font-semibold text-navy-900">{s}</span> <span className="text-muted">{SISTEM[sis]}</span></td>
-                      {pts.map((p, i) => (
-                        <td key={i} className={`num ${EXAMS[i] === exam ? "bg-navy-50" : ""}`}>
-                          {p ? <><span className="font-semibold">{fmt.n2(p.ng)}</span><span className="block text-[11px] text-muted">{fmt.n0(p.pct_etr)}% capai</span></> : "—"}
-                        </td>
-                      ))}
-                      <td className={`num ${fmt.tone(ch)}`}>{fmt.sign(ch)}</td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table>
-            </div>
+          <Card title="Kedudukan kelas · TOV" className="mt-6" hint="Disusun ikut min NG TOV dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.">
+            <RankTable rows={tov} href={classHref} cols={[
+              { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+              { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
+              { h: "B- ke bawah", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
+              ...(tov.some((r) => r.no_tov) ? [{ h: "Tiada TOV", v: (r: (typeof tov)[number]) => r.no_tov || "—", cls: (r: (typeof tov)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+            ]} />
           </Card>
 
-          <Card title={`Kelas · ${ex}`} className="mt-6"
-            hint="Disusun ikut lonjakan dalam setiap subjek. vs KMK = lonjakan kelas tolak lonjakan min KMK bagi subjek dan sistem yang sama. Tekan kelas untuk senarai pelajarnya.">
-            <div className="hidden max-h-[36rem] overflow-auto md:block">
-              <table className="tbl">
-                <thead className="sticky top-0 bg-white"><tr><th>Subjek</th><th>Kelas</th><th>Sistem</th><th>Jurusan</th><th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">vs KMK</th></tr></thead>
-                <tbody>{classes.map((c) => {
-                  const d = c.score === null || c.mean === null ? null : Number(c.score) - Number(c.mean);
-                  return (
-                    <tr key={c.subject + c.class}>
-                      <td className="font-semibold text-navy-900">{c.subject}</td>
-                      <td><Link href={href({ sub: c.subject, sis: c.aliran_label, kelas: c.class }, "#pelajar")} className="font-semibold text-navy-700 hover:underline">{c.class}</Link></td>
-                      <td className="whitespace-nowrap text-muted">{SISTEM[c.aliran_label]}</td><td>{jur(c.jurusan)}</td>
-                      <td className="num">{c.n}</td><td className="num">{fmt.n2(c.ng)}</td><td className="num">{c.pct_etr === null ? "—" : `${fmt.n0(c.pct_etr)}%`}</td>
-                      <td className="num font-semibold">{fmt.sign(c.score)}</td>
-                      <td className={`num ${d !== null && Math.abs(d) >= RULES.classGap ? fmt.tone(d) : ""}`}>{fmt.sign(d)}</td>
-                    </tr>
-                  );
-                })}</tbody>
-              </table>
-            </div>
-            <div className="-mx-5 max-h-[32rem] divide-y divide-line overflow-auto md:hidden">
-              {classes.map((c) => {
-                const d = c.score === null || c.mean === null ? null : Number(c.score) - Number(c.mean);
-                return (
-                  <Link key={c.subject + c.class} href={href({ sub: c.subject, sis: c.aliran_label, kelas: c.class }, "#pelajar")} className="flex items-center gap-3 px-5 py-3 active:bg-navy-50">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{c.subject} · {SISTEM[c.aliran_label]} · {jur(c.jurusan)}</span></p>
-                      <p className="text-xs text-muted">{c.n} pelajar · NG {fmt.n2(c.ng)} · capai {fmt.n0(c.pct_etr)}%</p>
-                    </div>
-                    <div className="text-right tabular-nums">
-                      <p className="font-semibold">{fmt.sign(c.score)}</p>
-                      <p className={`text-xs ${d !== null && Math.abs(d) >= RULES.classGap ? fmt.tone(d) : "text-muted"}`}>{fmt.sign(d)} KMK</p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+          <Card title="Kedudukan kelas · Diagnostik" className="mt-6" hint="Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.">
+            {!diag.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
+              <RankTable rows={diag} href={classHref} cols={[
+                { h: "Min markah D1", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
+                { h: "Min markah D2", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
+                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
+                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
+              ]} />
+            )}
           </Card>
         </>
       )}
 
       <section id="pelajar" className="mt-6 scroll-mt-4">
         <Card title="Senarai pelajar"
-          hint={`Satu baris bagi setiap pelajar × subjek, ikut penapis di atas halaman dan di bawah. Lonjakan dan band ikut ${ex}. Muat turun untuk masukkan pelajar ke program.`}
+          hint={`Satu baris bagi setiap pelajar × subjek. Status sasaran, lonjakan dan band ikut ${ex}. Muat turun untuk masukkan pelajar ke program.`}
           action={<div className="flex shrink-0 gap-2">
             <a href={dl("xlsx")} className="btn !min-h-9 !px-3 text-xs">Excel</a>
             <a href={dl("csv")} className="btn-ghost !min-h-9 !px-3 text-xs">CSV</a>
           </div>}>
-          <StudentForm page={page} f={f} classes={[...new Set(classes.map((c) => c.class))].sort()} />
+          <StudentForm page={page} f={f} classes={classList} />
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
             {students.total > SHOW ? `, ${SHOW} pertama dipaparkan. Muat turun untuk senarai penuh.` : "."}</p>
           {students.rows.length > 0 && (
             <div className="mt-3 max-h-[40rem] overflow-auto">
               <table className="tbl text-xs">
                 <thead className="sticky top-0 z-10 bg-white"><tr>
-                  <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th>
-                  {EXAMS.map((e) => <th key={e} className={`text-center ${e === exam ? "bg-navy-50" : ""}`}>{e === "pspm" ? "PSPM" : e.toUpperCase()}</th>)}
-                  <th className="num">Lonjakan</th><th className="text-center">Band</th><th className="num">PNGS</th></tr></thead>
+                  <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
+                  <th>D1</th><th>D2</th><th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th><th className="num">PNGS</th></tr></thead>
                 <tbody>{students.rows.map((r) => (
                   <tr key={r.matric + r.subject}>
                     <td className="whitespace-nowrap tabular-nums text-muted">{r.matric}</td>
                     <td className="min-w-48">{r.student_name}</td><td className="whitespace-nowrap">{r.class}</td>
                     <td className="whitespace-nowrap"><span className="font-semibold">{r.subject}</span> <span className="text-muted">{SISTEM[r.aliran_label]}</span></td>
                     <td>{jur(r.jurusan)}</td>
-                    <td className="text-center">{r.tov_grade ? <GradeChip g={r.tov_grade} /> : <span className="text-[11px] text-muted">Tiada TOV</span>}</td>
-                    <td className="text-center"><GradeChip g={r.etr_grade} /></td>
-                    {[r.d1, r.d2, r.pspm].map((g, i) => <td key={i} className={`text-center ${EXAMS[i] === exam ? "bg-navy-50" : ""}`}><GradeChip g={g} /></td>)}
+                    <td>{r.tov_grade ? <GradeChip g={r.tov_grade} /> : <span className="whitespace-nowrap text-[11px] text-muted">Tiada TOV</span>}</td>
+                    <td><GradeChip g={r.etr_grade} /></td>
+                    <td className="whitespace-nowrap"><GradeChip g={r.d1} mark={r.d1mark} /></td>
+                    <td className="whitespace-nowrap"><GradeChip g={r.d2} mark={r.d2mark} /></td>
+                    <td><GradeChip g={r.pspm} /></td>
                     <td className={`num ${fmt.tone(r.score)}`}>{fmt.sign(r.score)}</td>
                     <td className="text-center">{r.band ?? "—"}</td>
                     <td className="num">{fmt.n2(r.pngs)}</td>
@@ -270,55 +190,121 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   );
 }
 
-function FindingList({ kind, items, listOf }: { kind: "pos" | "neg"; items: Finding[]; listOf: (x: Finding) => string }) {
-  const neg = kind === "neg";
-  const Item = ({ x }: { x: Finding }) => (
-    <li>
-      <Link href={listOf(x)} className="flex items-start gap-3 px-5 py-3 hover:bg-navy-50">
-        <span className={`mt-1 h-8 w-1 shrink-0 rounded-full ${neg ? "bg-kred-600" : "bg-navy-700"}`} aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-navy-900">{x.title}</span>
-          <span className="block text-xs text-muted">{x.text}</span>
-        </span>
-        <span className={`shrink-0 text-sm font-bold tabular-nums ${neg ? "neg" : "pos"}`}>{x.value}</span>
-      </Link>
-    </li>
-  );
+const signed1 = (v: number) => { const r = Math.round(v * 10) / 10; return r === 0 ? "±0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`; };
+
+/** Grouped bars: one group per jurusan (plus all jurusan), one bar per sistem (plus all sistem). */
+function MeanChart({ title, hint, cells, domain }: { title: string; hint: string; cells: Cell[]; domain: [number, number] }) {
+  const sistems = SISTEM_ORDER.filter((s) => cells.some((c) => c.aliran_label === s && c.n > 0));
+  const jurusans = JURUSAN_ORDER.filter((j) => cells.some((c) => c.jurusan === j && c.n > 0));
+  const val = (j: string | null, s: string | null) => {
+    const c = cells.find((x) => x.jurusan === j && x.aliran_label === s);
+    return c && c.n > 0 && c.ng !== null ? Math.round(Number(c.ng) * 100) / 100 : null;
+  };
+  const groups: (string | null)[] = jurusans.length > 1 ? [null, ...jurusans] : jurusans;
+  const rows = groups.map((j) => ({
+    label: j ? jur(j) : "Semua",
+    ...Object.fromEntries(sistems.map((s) => [s, val(j, s)])),
+    // "Semua sistem" only where the group has more than one sistem (otherwise it repeats the one bar)
+    ...(sistems.length > 1 ? { all: sistems.filter((x) => val(j, x) !== null).length > 1 ? val(j, null) : null } : {}),
+  }));
+  const series = [
+    ...sistems.map((s) => ({ key: s, label: SISTEM[s], color: PROG_COLOR[s] })),
+    ...(sistems.length > 1 ? [{ key: "all", label: "Semua sistem", color: ALL_COLOR }] : []),
+  ];
   return (
-    <Card title={neg ? `Perlu perhatian (${items.length})` : `Kekuatan (${items.length})`}
-      hint={neg ? "Kumpulan dan kelas yang paling jauh di bawah had. Tekan untuk senarai pelajar." : "Kumpulan dan kelas yang paling menonjol."}>
-      {!items.length ? <p className="text-sm text-muted">{neg ? "Tiada isu dikesan untuk pilihan ini." : "Tiada kekuatan menonjol dikesan untuk pilihan ini."}</p> : (
+    <Card title={title} hint={hint}>
+      {!rows.length ? <p className="text-sm text-muted">Tiada data.</p> : (
         <>
-          <ul className="-mx-5 divide-y divide-line">{items.slice(0, SHOW_FINDINGS).map((x, i) => <Item key={i} x={x} />)}</ul>
-          {items.length > SHOW_FINDINGS && (
-            <details className="-mx-5 border-t border-line">
-              <summary className="cursor-pointer px-5 py-2.5 text-sm font-medium text-navy-700">Lihat {items.length - SHOW_FINDINGS} lagi</summary>
-              <ul className="divide-y divide-line">{items.slice(SHOW_FINDINGS).map((x, i) => <Item key={i} x={x} />)}</ul>
-            </details>
-          )}
+          <GroupedBars rows={rows} series={series} domain={domain} />
+          <details className="mt-2 text-sm">
+            <summary className="cursor-pointer font-medium text-navy-700">Jadual nilai</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="tbl">
+                <thead><tr><th>Jurusan</th>{series.map((s) => <th key={s.key} className="num">{s.label}</th>)}</tr></thead>
+                <tbody>{rows.map((r) => (
+                  <tr key={r.label}><td className={r.label === "Semua" ? "font-semibold" : ""}>{r.label}</td>
+                    {series.map((s) => <td key={s.key} className={`num ${s.key === "all" ? "font-semibold" : ""}`}>{fmt.n2((r as Record<string, unknown>)[s.key])}</td>)}</tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
         </>
       )}
     </Card>
   );
 }
 
+type Base = { subject: string; aliran_label: string; jurusan: string; class: string; n: number; rank: number };
+function RankTable<T extends Base>({ rows, cols, href }: {
+  rows: T[]; href: (r: T) => string;
+  cols: { h: string; v: (r: T) => React.ReactNode; cls?: (r: T) => string }[];
+}) {
+  return (
+    <div className="-mx-5 max-h-[34rem] overflow-auto px-5 sm:mx-0 sm:px-0">
+      <table className="tbl">
+        <thead className="sticky top-0 z-10 bg-white"><tr>
+          <th className="w-10">#</th><th>Kelas</th><th>Subjek</th><th>Sistem</th><th>Jurusan</th><th className="num">Pelajar</th>
+          {cols.map((c) => <th key={c.h} className="num">{c.h}</th>)}
+        </tr></thead>
+        <tbody>{rows.map((r, i) => {
+          const first = i === 0 || rows[i - 1].subject !== r.subject;
+          return (
+            <tr key={r.subject + r.class} className={first && i > 0 ? "[&>td]:border-t-2 [&>td]:border-t-navy-100" : ""}>
+              <td className={`tabular-nums ${r.rank === 1 ? "font-bold text-navy-900" : "text-muted"}`}>{r.rank}</td>
+              <td><Link href={href(r)} className="font-semibold text-navy-700 hover:underline">{r.class}</Link></td>
+              <td className="font-semibold text-navy-900">{r.subject}</td>
+              <td className="whitespace-nowrap text-muted">{SISTEM[r.aliran_label]}</td>
+              <td>{jur(r.jurusan)}</td>
+              <td className="num">{r.n}</td>
+              {cols.map((c) => <td key={c.h} className={`num ${c.cls?.(r) ?? ""}`}>{c.v(r)}</td>)}
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function GradeSelect({ name, value, label, none }: { name: string; value: string; label: string; none?: boolean }) {
+  return (
+    <select name={name} defaultValue={value} className="input" aria-label={label}>
+      <option value="">{label}: semua</option>
+      {Object.entries(GRADE_GROUPS).map(([k, g]) => <option key={k} value={k}>{label}: {g.label}</option>)}
+      {GRADES.map((g) => <option key={g} value={g}>{label}: {g}</option>)}
+      {none && <option value="tiada">Tiada TOV</option>}
+    </select>
+  );
+}
+
+function MarkRange({ n, f }: { n: 1 | 2; f: StudentFilter }) {
+  const lo = n === 1 ? f.d1min : f.d2min, hi = n === 1 ? f.d1max : f.d2max;
+  return (
+    <label className="col-span-2 flex items-center gap-1.5 text-sm text-muted sm:col-span-1">
+      <span className="w-16 shrink-0 sm:w-auto">Markah D{n}</span>
+      <input name={`d${n}min`} defaultValue={lo} inputMode="decimal" placeholder="dari" aria-label={`Markah D${n} dari`} className="input !w-20" />
+      <span>–</span>
+      <input name={`d${n}max`} defaultValue={hi} inputMode="decimal" placeholder="hingga" aria-label={`Markah D${n} hingga`} className="input !w-20" />
+    </label>
+  );
+}
+
 function StudentForm({ page, f, classes }: { page: Record<string, string>; f: StudentFilter; classes: string[] }) {
+  const keep = Object.entries(page).filter(([, v]) => v);
   return (
     <form action="/unit#pelajar" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:[&>select]:w-auto">
-      {Object.entries(page).filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {keep.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <select name="kelas" defaultValue={f.kelas} className="input"><option value="">Semua kelas</option>{classes.map((c) => <option key={c}>{c}</option>)}</select>
-      <select name="gred" defaultValue={f.gred} className="input">
-        <option value="">Semua gred</option>
-        {Object.entries(GRADE_GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}
-        {GRADES.map((g) => <option key={g} value={g}>Gred {g}</option>)}
-      </select>
+      <GradeSelect name="tov" value={f.tov} label="TOV" none />
+      <GradeSelect name="pspm" value={f.pspm} label="PSPM" />
       <select name="st" defaultValue={f.st} className="input">
-        <option value="">Semua status sasaran</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option><option value="tiada">Tiada TOV</option>
+        <option value="">Status sasaran: semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option>
       </select>
-      <select name="band" defaultValue={f.band} className="input"><option value="">Semua band</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
-      <select name="pngs" defaultValue={f.pngs} className="input"><option value="">Semua PNGS</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>
+      <select name="band" defaultValue={f.band} className="input"><option value="">Band: semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
+      <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>
+      <MarkRange n={1} f={f} />
+      <MarkRange n={2} f={f} />
       <button className="btn !min-h-10">Tapis</button>
-      {(f.kelas || f.gred || f.st || f.band || f.pngs) && <a href={`/unit?${new URLSearchParams(Object.entries(page).filter(([, v]) => v) as [string, string][])}#pelajar`} className="btn-ghost">Kosongkan</a>}
+      {hasStudentFilter(f) && <a href={`/unit?${new URLSearchParams(keep as [string, string][])}#pelajar`} className="btn-ghost">Kosongkan</a>}
     </form>
   );
 }

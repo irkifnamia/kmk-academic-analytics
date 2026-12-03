@@ -29,7 +29,8 @@ export async function GET(req: NextRequest) {
   const out = rows.map((r, i) => ({
     Bil: i + 1, "No. Matrik": r.matric, Nama: r.student_name, Kelas: r.class, Sistem: SISTEM[r.aliran_label] ?? r.aliran_label,
     Jurusan: jur(r.jurusan), Subjek: r.subject, TOV: r.tov_grade ?? "Tiada TOV", Sasaran: r.etr_grade ?? "",
-    "Diagnostik 1": r.d1 ?? "", "Diagnostik 2": r.d2 ?? "", PSPM: r.pspm ?? "",
+    "Diagnostik 1": r.d1 ?? "", "Markah D1": r.d1mark === null ? "" : Number(r.d1mark),
+    "Diagnostik 2": r.d2 ?? "", "Markah D2": r.d2mark === null ? "" : Number(r.d2mark), PSPM: r.pspm ?? "",
     [`NG ${ex}`]: r.ng === null ? "" : Number(r.ng),
     [`Lonjakan ${ex}`]: r.score === null ? "" : Math.round(Number(r.score) * 100) / 100,
     [`Band ${ex}`]: r.band ?? "",

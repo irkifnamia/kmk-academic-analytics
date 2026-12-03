@@ -201,11 +201,12 @@ export default async function GuidePage() {
 
           <Sec id="unit" title="Halaman unit">
             <dl>
-              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut sistem, jurusan, kelas dan pelajar, untuk mengesan kekuatan dan isu. Tiada nama pensyarah dipaparkan. Perancangan dan tindakan dibuat di luar laman.</Term>
+              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Tiada nama pensyarah dipaparkan.</Term>
               <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Ahli unit boleh melihat dan memuat turun nama pelajar yang mengambil subjek unitnya.</Term>
-              <Term t="Ujian">Pilih PSPM, Diagnostik 1 atau Diagnostik 2 bagi semester yang dipilih. Lonjakan dan band dikira berbanding TOV semester itu.</Term>
-              <Term t="Perlu perhatian / Kekuatan">Dikesan secara automatik bagi setiap subjek × sistem × jurusan dan setiap kelas dengan sekurang-kurangnya 10 pelajar: min NG ±0.10 berbanding BMKPM (PSPM sahaja), lonjakan min +0.33 ke atas atau negatif, capai sasaran 70% ke atas atau bawah 40%, gred C- ke bawah 10% ke atas, kelas dengan lonjakan ±0.30 berbanding min KMK subjek dan sistem yang sama, dan min NG naik atau turun 0.15 berbanding ujian sebelumnya (D1 → D2 → PSPM). Disusun ikut sejauh mana angka melepasi had.</Term>
-              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek. Tapis ikut kelas, gred, status sasaran, band dan PNGS, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
+              <Term t="Kad">Pilihan &ldquo;Kad&rdquo; (PSPM, Diagnostik 1 atau Diagnostik 2) menentukan ujian bagi kad min NG, capai sasaran, lonjakan, A dan A-, C- ke bawah, serta status sasaran, lonjakan dan band dalam senarai pelajar. Bil kelas dan min NG TOV tidak bergantung pada ujian.</Term>
+              <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
+              <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek. Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
             </dl>
           </Sec>
 
