@@ -52,6 +52,9 @@ function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d={d} /></svg>;
 }
 
+/** Pages shown in the phone's bottom bar (plus "Lagi"). */
+const BAR = 5;
+
 export default function Shell({ user, children }: { user: U | null; children: React.ReactNode }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
@@ -60,12 +63,13 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   const isLect = user.role === "lecturer";
   const isAdmin = user.role === "admin";
   const main = [
+    // First five also form the phone's bottom bar: Ringkasan, TOV, PSPM, Unit, Saya
     { href: "/", label: "Ringkasan", icon: I.home },
-    { href: "/exam", label: "PSPM", icon: I.exam },
     { href: "/tov", label: "TOV", icon: I.tov },
-    { href: "/students", label: "Pelajar", icon: I.students },
-    ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
+    { href: "/exam", label: "PSPM", icon: I.exam },
     ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),
+    ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
+    { href: "/students", label: "Pelajar", icon: I.students },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
@@ -145,16 +149,16 @@ export default function Shell({ user, children }: { user: U | null; children: Re
 
       {/* Mobile bottom tabs */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Menu utama">
-        <div className="grid grid-cols-5">
-          {main.slice(0, 4).map((m) => (
+        <div className="grid grid-cols-6">
+          {main.slice(0, BAR).map((m) => (
             <Link key={m.href} href={m.href} aria-current={active(m.href) ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(m.href) ? "text-navy-700" : "text-muted"}`}>
-              <span className={`rounded-full px-3 py-1 ${active(m.href) ? "bg-navy-100" : ""}`}><Icon d={m.icon} /></span>
+              className={`flex min-w-0 flex-col items-center gap-0.5 truncate py-2 text-[11px] font-medium ${active(m.href) ? "text-navy-700" : "text-muted"}`}>
+              <span className={`rounded-full px-2.5 py-1 ${active(m.href) ? "bg-navy-100" : ""}`}><Icon d={m.icon} /></span>
               {m.short ?? m.label}
             </Link>
           ))}
           <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${more ? "text-navy-700" : "text-muted"}`}>
-            <span className="rounded-full px-3 py-1"><Icon d={I.more} /></span>Lagi
+            <span className="rounded-full px-2.5 py-1"><Icon d={I.more} /></span>Lagi
           </button>
         </div>
       </nav>
@@ -167,7 +171,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
             <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
             <div className="px-2"><ModeSwitch user={user} /></div>
             <div className="mt-2 grid gap-1">
-              {[...main.slice(4), ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
+              {[...main.slice(BAR), ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
                 <Link key={m.href} href={m.href} onClick={() => setMore(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-navy-900 hover:bg-navy-50">
                   <Icon d={m.icon} />{m.label}
                 </Link>
