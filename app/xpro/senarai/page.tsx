@@ -1,0 +1,83 @@
+import Link from "next/link";
+import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { sessionMeta } from "@/lib/meta";
+import { lecturerAwards, awardsFor, hasAward, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { Restricted, Empty } from "@/components/ui";
+import { PrintButton } from "@/components/charts";
+import AutoPrint from "@/app/kecemerlangan/cetak/AutoPrint";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Senarai penerima anugerah XPRO" };
+
+/** Official list of XPRO award recipients (KMK letterhead), same filters and scope as the XPRO page. Ready to save as PDF. */
+export default async function XproRecipients({ searchParams }: { searchParams: Promise<{ session?: string; t?: string; sis?: string; sub?: string }> }) {
+  const user = await requireUser();
+  if (!canBoard(user, "xpro")) return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO dan ketua.</Restricted>;
+  const sp = await searchParams;
+  const session = sp.session ?? (await currentSession()) ?? "";
+  const { hasT2 } = await sessionMeta(session);
+  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const units = await boardUnits(user, "xpro");
+  const all = await lecturerAwards(session, term, undefined, units);
+  const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "";
+  const sub = all.some((r) => r.subject === sp.sub) ? sp.sub! : "";
+  const kinds = awardsFor(term);
+  const rows = all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub) && hasAward(r));
+  const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
+  const scope = [sub ? `Subjek ${sub}` : units ? `Unit ${units.join(", ")}` : "Semua subjek", sis ? SISTEM[sis] : "Semua sistem"].join(" · ");
+  const back = `/xpro?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v)))}`;
+
+  return (
+    <>
+      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } }`}</style>
+      <AutoPrint />
+      <div className="no-print mb-4 flex items-center justify-between gap-3">
+        <Link href={back} className="text-sm font-medium text-navy-700 hover:underline">← XPRO</Link>
+        <PrintButton label="Download senarai penerima" />
+      </div>
+
+      <article className="mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0">
+        <div className="text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={64} height={64} loading="eager" className="mx-auto h-16 w-16" />
+          <p className="mt-2 text-xl tracking-wide">KOLEJ MATRIKULASI KEDAH</p>
+          <p className="text-[10px] tracking-wide">KEMENTERIAN PENDIDIKAN MALAYSIA</p>
+          <h1 className="mt-2 text-2xl font-extrabold">SENARAI PENERIMA ANUGERAH XPRO</h1>
+        </div>
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
+          <dt className="text-right">Sesi :</dt><dd>{session}</dd>
+          <dt className="text-right">Peperiksaan :</dt><dd>{exam}</dd>
+          <dt className="text-right">Skop :</dt><dd>{scope}</dd>
+          <dt className="text-right">Anugerah :</dt><dd>{kinds.map((k) => AWARD_NAME[k]).join(", ")}</dd>
+        </dl>
+
+        {!rows.length ? <div className="mt-6"><Empty>Tiada penerima untuk pilihan ini.</Empty></div> : (
+          <table className="official mt-6 w-[99.5%] table-fixed text-[13px] print:text-[11px]">
+            <colgroup><col className="w-[6%]" /><col className="w-[33%]" /><col className="w-[15%]" /><col className="w-[8%]" /><col className="w-[9%]" /><col className="w-[11%]" /><col className="w-[18%]" /></colgroup>
+            <thead><tr className="font-bold">
+              <th className="w-10 text-center">Bil</th><th className="text-left">Pensyarah</th><th className="text-left">Unit</th>
+              <th className="text-center">Subjek</th><th className="text-center">Sistem</th><th className="text-center">Kedu&shy;dukan</th><th className="text-left">Anugerah</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.code + r.subject + r.aliran_label} className="break-inside-avoid">
+                  <td className="text-center">{i + 1}</td>
+                  <td>{r.name}</td>
+                  <td>{r.unit}</td>
+                  <td className="text-center">{r.subject}</td>
+                  <td className="whitespace-nowrap text-center">{SISTEM[r.aliran_label]}</td>
+                  <td className="whitespace-nowrap text-center">{r.rank} / {r.of}</td>
+                  <td className="break-words">{kinds.filter((k) => r[k]).map((k) => AWARD_NAME[k]).join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="mt-4 text-[10px] text-gray-600">
+          Kedudukan: kedudukan min NG pensyarah dalam subjek dan sistem yang sama (seri berkongsi kedudukan).
+          Dijana {new Date().toLocaleDateString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long" })} melalui KMK Academic Analytics.
+        </p>
+      </article>
+    </>
+  );
+}

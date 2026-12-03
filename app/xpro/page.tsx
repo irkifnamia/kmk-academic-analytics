@@ -3,7 +3,6 @@ import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
-import { PrintButton } from "@/components/charts";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
 
 export const dynamic = "force-dynamic";
@@ -212,7 +211,11 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
           </div>
 
           <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}
-            action={<PrintButton ghost label="Simpan PDF" />}>
+            action={<Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v)))}`}
+              target="_blank" rel="noopener" className="btn-ghost no-print whitespace-nowrap">
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
+              Download senarai penerima
+            </Link>}>
             <div className="-mx-5 overflow-x-auto sm:mx-0">
               <table className="tbl text-sm">
                 <thead><tr>
