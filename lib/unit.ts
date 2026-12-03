@@ -67,6 +67,15 @@ export type DiagClass = ClassKey & { d1: string | null; d2: string | null; n1: n
 /** Mean NG by jurusan × sistem, with subtotals: jurusan or aliran_label null = all. */
 export type Cell = { jurusan: string | null; aliran_label: string | null; ng: string | null; n: number };
 
+export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "pspm"; ng: string | null; n: number };
+export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null };
+
+/** Top three places by a value (2 d.p.); ties share a place, so a place can hold several lecturers. */
+export function podium(rows: PodiumRow[], key: "ng" | "score") {
+  const vals = [...new Set(rows.filter((r) => r[key] !== null).map((r) => Number(r[key])))].sort((a, b) => b - a).slice(0, 3);
+  return vals.map((v, i) => ({ place: i + 1, value: v, who: rows.filter((r) => r[key] !== null && Number(r[key]) === v) }));
+}
+
 /** B- and below: NG 2.67 or less. */
 const LOW = 2.67;
 const CLASS_BY = `group by v.subject, v.aliran_label, v.class`;
@@ -77,15 +86,33 @@ const CLASS_BY = `group by v.subject, v.aliran_label, v.class`;
 export async function loadUnit(s: Scope) {
   const a = args(s);
   const kpiOf = (e: Exam) => q<Measures>(`select ${MEASURES} from ${source(e)} v ${BM} where ${WHERE}`, a).then((r) => r[0]);
-  const [kpi, d1, d2, [kmk], [roster], pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
+  const [kpi, d1, d2, [kmk], [roster], journey, podium, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
     kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
     // KMK reference: every unit, PSPM of the same semester
     q<{ score: string | null; pct_etr: string | null }>(
       `select avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr
        from v_result v where v.session = $1 and v.term = $2`, [s.session, s.term]),
-    q<{ classes: number; students: number; tov_ng: string | null; no_tov: number }>(
+    q<{ classes: number; students: number; tov_ng: string | null; no_tov: number; tov_am: string | null; tov_fail: string | null }>(
       `select count(distinct v.class)::int classes, count(distinct v.matric)::int students, avg(v.tov_ng) tov_ng,
-              count(*) filter (where v.tov_ng is null)::int no_tov from ${ROSTER} v where ${WHERE}`, a),
+              count(*) filter (where v.tov_ng is null)::int no_tov,
+              100.0 * avg((v.tov_ng >= 3.67)::int) filter (where v.tov_ng is not null) tov_am,
+              100.0 * avg((v.tov_ng < 2)::int) filter (where v.tov_ng is not null) tov_fail
+       from ${ROSTER} v where ${WHERE}`, a),
+    // Min NG from TOV through D1 and D2 to PSPM, per subject × sistem and for the whole selection (subject null)
+    q<JourneyRow>(
+      `select v.subject, v.aliran_label, v.stage, avg(v.ng) ng, count(*)::int n
+       from (select session, term, unit, subject, aliran_label, jurusan, 'tov' stage, tov_ng ng from ${ROSTER} r where tov_ng is not null
+             union all select session, term, unit, subject, aliran_label, jurusan, 'd' || test, ng from ${DIAG} d
+             union all select session, term, unit, subject, aliran_label, jurusan, 'pspm', ng from v_result p) v
+       where ${WHERE}
+       group by grouping sets ((v.subject, v.aliran_label, v.stage), (v.stage))`, a),
+    // Lecturers' PSPM results pooled over every class they teach in the selection (podium: names shown to celebrate)
+    q<PodiumRow>(
+      `select st.id, st.code, st.name, count(*)::int n, round(avg(v.ng), 2) ng, round(avg(v.score), 2) score
+       from v_result v
+       join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
+       join staff st on st.id = tc.staff_id and st.active
+       where ${WHERE} group by st.id`, a),
     q<PspmClass>(
       `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(*)::int n, avg(v.ng) ng, avg(v.score) score,
               100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
@@ -106,7 +133,7 @@ export async function loadUnit(s: Scope) {
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.ng) ng, count(*)::int n from v_result v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
   ]);
-  return { kpi, d1, d2, kmk, roster, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
+  return { kpi, d1, d2, kmk, roster, journey, podium, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
 }
 
 /** Rank rows within each subject by a value, highest first; ties (to 2 d.p.) share a rank. */

@@ -118,7 +118,7 @@ export default async function GuidePage() {
             <dl className="mt-3">
               <Term t="Tiada TOV">Pelajar yang tiada gred dari sumber di atas (contohnya tiada gred SPM, tiada markah Diagnostik 1, atau tidak menduduki PSPM I / III) ditanda <b>Tiada TOV</b>. Subjek itu tiada sasaran dan lonjakan, dan tidak dikira dalam peratus Capai sasaran.</Term>
               <Term t="Sasaran">Gred sasaran pelajar: TOV semester itu naik satu gred (maksimum A). Contoh: TOV B → sasaran B+.</Term>
-              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus pelajar yang mempunyai TOV.</Term>
+              <Term t="Capai sasaran">Pelajar yang gred PSPM sama atau lebih tinggi daripada sasaran. Hanya untuk PSPM; diagnostik tiada sasaran atau lonjakan. Dipaparkan sebagai peratus pelajar yang mempunyai TOV.</Term>
             </dl>
             <Eg>Pelajar Sains Hayat, subjek SK. Semester I: SPM Kimia A− → TOV A−, sasaran A. PSPM I mendapat B+. Semester II: TOV = B+ (PSPM I), sasaran A−.</Eg>
             <Eg>Pelajar Perakaunan, subjek AM. Semester I: Diagnostik 1 = 68% → B → TOV B, sasaran B+.</Eg>
@@ -193,20 +193,21 @@ export default async function GuidePage() {
             <dl>
               <Term t="Min markah">Purata markah peratus pelajar.</Term>
               <Term t="Lulus">Markah 50 ke atas (gred C ke atas).</Term>
-              <Term t="Capai sasaran">Gred diagnostik sama atau lebih tinggi daripada sasaran pelajar bagi subjek itu.</Term>
               <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>
             </dl>
-            <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, sasarannya B+, jadi pelajar ini sudah capai sasaran.</Eg>
+            <Eg>Markah 72% → B+ (NG {ng("B+")}). Diagnostik tidak dinilai dengan sasaran atau lonjakan; kedua-duanya hanya diukur dari TOV ke PSPM.</Eg>
           </Sec>
 
           <Sec id="unit" title="Halaman unit">
             <dl>
-              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Tiada nama pensyarah dipaparkan.</Term>
+              <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Tiada nama pensyarah dipaparkan kecuali podium.</Term>
               <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Ahli unit boleh melihat dan memuat turun nama pelajar yang mengambil subjek unitnya.</Term>
-              <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG, A dan A-, dan C- ke bawah menunjukkan nilai yang sama bagi Diagnostik 1 dan 2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
+              <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG menunjukkan D1 dan D2; di bawah A dan A- serta C- ke bawah, TOV, D1 dan D2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
+              <Term t="Podium">Tiga tempat teratas pensyarah unit bagi min NG PSPM dan lonjakan PSPM, semua kelas pensyarah digabung, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi tempat. Ini satu-satunya bahagian halaman unit yang memaparkan nama pensyarah, sebagai penghargaan.</Term>
+              <Term t="Pergerakan min NG">Min NG TOV → Diagnostik 1 → Diagnostik 2 → PSPM bagi semester yang dipilih: satu garis bagi semua pelajar dan satu garis bagi setiap subjek dan sistem.</Term>
               <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
               <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>
-              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel, CSV atau PDF untuk memasukkan pelajar ke program.</Term>
             </dl>
           </Sec>
 

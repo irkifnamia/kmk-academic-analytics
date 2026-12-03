@@ -15,9 +15,10 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 const TERM: Record<number, string> = { 1: "Sem I / III", 2: "Sem II / IV" };
 type Search = { session?: string; t?: string; p?: string; sub?: string; class?: string };
 
-type Agg = { n: number; mark: string | null; ng: string | null; pct_a: string | null; pct_pass: string | null; pct_etr: string | null };
+// Diagnostics have no sasaran or lonjakan: those are measured from TOV to PSPM only.
+type Agg = { n: number; mark: string | null; ng: string | null; pct_a: string | null; pct_pass: string | null };
 const AGG = `count(*)::int n, avg(mark) mark, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
-  100.0 * avg(is_pass::int) pct_pass, 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr`;
+  100.0 * avg(is_pass::int) pct_pass`;
 
 /** Diagnostik 1 and 2 of each semester: marks (%) and grades, compared with each other and with PSPM. */
 export default async function DiagnosticPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -52,11 +53,10 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
     q<{ test: number; grade: string; c: number }>(`select test, grade, count(*)::int c from v_diag where ${where} and ($5 = '' or class = $5) group by 1, 2`, [...args, cls]),
     q<{ test: number; bin: number; c: number }>(
       `select test, least(9, floor(mark / 10))::int bin, count(*)::int c from v_diag where ${where} and ($5 = '' or class = $5) group by 1, 2`, [...args, cls]),
-    sub ? q<{ class: string; aliran_label: string; n: number; m1: string | null; m2: string | null; pass2: string | null; etr2: string | null; pspm: string | null }>(
+    sub ? q<{ class: string; aliran_label: string; n: number; m1: string | null; m2: string | null; pass2: string | null; pspm: string | null }>(
       `select d.class, d.aliran_label, count(distinct matric)::int n,
               avg(mark) filter (where test = 1) m1, avg(mark) filter (where test = 2) m2,
               100.0 * avg(is_pass::int) filter (where test = 2) pass2,
-              100.0 * avg((ng >= etr_ng)::int) filter (where test = 2 and etr_ng is not null) etr2,
               (select avg(r.ng) from v_result r where r.session = d.session and r.term = d.term and r.subject = d.subject and r.class = d.class and r.aliran_label = d.aliran_label) pspm
        from v_diag d where ${where} group by d.session, d.term, d.subject, d.class, d.aliran_label order by d.class, d.aliran_label`, args) : Promise.resolve([]),
     q<{ subject: string }>(`select distinct subject from v_diag where session = $1 and term = $2 order by 1`, [session, t]),
@@ -109,9 +109,9 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pelajar (D1 → D2)" value={pair("n", (v) => String(v))} />
-            <Stat label="Min markah" value={pair("mark", (v) => (v === null ? "—" : `${Number(v).toFixed(1)}%`))} sub={`Min NG ${fmt.n2(d1?.ng)} → ${fmt.n2(d2?.ng)}`} />
+            <Stat label="Min markah" value={pair("mark", (v) => (v === null ? "—" : `${Number(v).toFixed(1)}%`))} sub="purata markah peratus" />
             <Stat label="Lulus (C ke atas)" value={pair("pct_pass", pct)} sub={`Gred A ${pct(d1?.pct_a)} → ${pct(d2?.pct_a)}`} />
-            <Stat label="Capai sasaran" value={pair("pct_etr", pct)} sub={pspm[0]?.n ? `PSPM: min NG ${fmt.n2(pspm[0].ng)}` : "PSPM belum ada"} />
+            <Stat label="Min NG" value={pair("ng", (v) => fmt.n2(v))} sub={pspm[0]?.n ? `PSPM: min NG ${fmt.n2(pspm[0].ng)}` : "PSPM belum ada"} />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -178,14 +178,14 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
               <div className="overflow-x-auto">
                 <table className="tbl text-sm">
                   <thead><tr><th>Kelas</th><th>Program</th><th className="num">Pelajar</th><th className="num">D1 %</th><th className="num">D2 %</th>
-                    <th className="num">Lulus D2</th><th className="num">Capai sasaran D2</th><th className="num">NG PSPM</th></tr></thead>
+                    <th className="num">Lulus D2</th><th className="num">NG PSPM</th></tr></thead>
                   <tbody>
                     {classes.map((c) => (
                       <tr key={c.class + c.aliran_label} className={c.class === cls ? "bg-navy-50" : ""}>
                         <td><Link href={href({ class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td>
                         <td className="text-muted">{SHORT[c.aliran_label]}</td><td className="num">{c.n}</td>
                         <td className="num">{fmt.n1(c.m1)}</td><td className="num font-semibold">{fmt.n1(c.m2)}</td>
-                        <td className="num">{c.pass2 === null ? "—" : `${fmt.n0(c.pass2)}%`}</td><td className="num">{c.etr2 === null ? "—" : `${fmt.n0(c.etr2)}%`}</td>
+                        <td className="num">{c.pass2 === null ? "—" : `${fmt.n0(c.pass2)}%`}</td>
                         <td className="num text-muted">{fmt.n2(c.pspm)}</td>
                       </tr>
                     ))}

@@ -4,11 +4,11 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS } from "@/lib/students";
 import {
-  unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, GRADE_GROUPS,
-  type Scope, type StudentFilter, type Cell,
+  unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
+  type Scope, type StudentFilter, type Cell, type JourneyRow,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
-import { GroupedBars } from "@/components/charts";
+import { GroupedBars, TrendLines } from "@/components/charts";
 import { GRADES, GRADE_COLOR, BANDS, PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +65,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   /** Small line under a card: the same measure for D1 and D2 (diagnostics have no sasaran or lonjakan). */
   const diagLine = (k: "ng" | "pct_am" | "pct_fail") => {
     const v = (m: typeof d.d1) => (!m.n || m[k] === null ? "—" : k === "ng" ? fmt.n2(m[k]) : `${fmt.n0(m[k])}%`);
-    return `D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
+    const tovV = k === "pct_am" ? roster.tov_am : k === "pct_fail" ? roster.tov_fail : null;
+    return `${k === "ng" ? "" : `TOV ${tovV === null ? "—" : `${fmt.n0(tovV)}%`} · `}D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
   };
   const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
@@ -111,6 +112,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <Podium title="Podium min NG PSPM" places={podium(d.podium, "ng")} fmtv={(v) => v.toFixed(2)} hasP={hasP} />
+            <Podium title="Podium lonjakan PSPM" places={podium(d.podium, "score")} fmtv={(v) => fmt.sign(v)} hasP={hasP} />
+          </div>
+
+          <Journey rows={d.journey} />
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <MeanChart title="Min NG TOV" cells={d.tovCells} domain={domain}
               hint="Titik mula pelajar. Bandingkan jurusan (kumpulan bar), sistem (warna) dan aliran (jurusan × sistem)." />
             <MeanChart title="Min NG PSPM" cells={d.pspmCells} domain={domain}
@@ -151,11 +159,11 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
       )}
 
       <section id="pelajar" className="mt-6 scroll-mt-4">
-        <Card title="Senarai pelajar"
-          hint="Satu baris bagi setiap pelajar × subjek. Status sasaran, lonjakan dan band dikira daripada TOV dan PSPM (— jika PSPM belum keluar). Muat turun untuk masukkan pelajar ke program."
+        <Card title="Download senarai pelajar"
           action={<div className="flex shrink-0 gap-2">
             <a href={dl("xlsx")} className="btn !min-h-9 !px-3 text-xs">Excel</a>
             <a href={dl("csv")} className="btn-ghost !min-h-9 !px-3 text-xs">CSV</a>
+            <a href={`/unit/cetak?${clean({ ...page, ...f })}`} className="btn-ghost !min-h-9 !px-3 text-xs">PDF</a>
           </div>}>
           <StudentForm page={page} f={f} classes={classList} />
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
@@ -307,5 +315,79 @@ function StudentForm({ page, f, classes }: { page: Record<string, string>; f: St
       <button className="btn !min-h-10">Tapis</button>
       {hasStudentFilter(f) && <a href={`/unit?${new URLSearchParams(keep as [string, string][])}#pelajar`} className="btn-ghost">Kosongkan</a>}
     </form>
+  );
+}
+
+const PLACE = {
+  1: { base: "bg-kgold text-navy-950", h: "h-20", ring: "ring-kgold", label: "Pertama" },
+  2: { base: "bg-[#c3c7d6] text-navy-950", h: "h-14", ring: "ring-[#c3c7d6]", label: "Kedua" },
+  3: { base: "bg-[#d39a6b] text-white", h: "h-10", ring: "ring-[#d39a6b]", label: "Ketiga" },
+} as const;
+const nice = (n: string) => n.toLowerCase().replace(/(^|[\s'@/-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()).replace(/\b(Bin|Binti|A\/[lp])\b/g, (m) => m.toLowerCase());
+
+/** Top three lecturers (by PSPM min NG or lonjakan), drawn as a podium: 2nd · 1st · 3rd. Names shown to celebrate. */
+function Podium({ title, places, fmtv, hasP }: {
+  title: string; places: ReturnType<typeof podium>; fmtv: (v: number) => string; hasP: boolean;
+}) {
+  const order = [2, 1, 3].map((p) => places.find((x) => x.place === p)).filter(Boolean) as typeof places;
+  return (
+    <Card title={title} hint="Tahniah! Tiga tempat teratas dalam unit, semua kelas pensyarah digabung. Nilai seri berkongsi tempat.">
+      {!hasP || !places.length ? <p className="text-sm text-muted">Podium dipaparkan selepas keputusan PSPM keluar.</p> : (
+        <div className="grid grid-cols-3 items-end gap-2 sm:gap-3">
+          {order.map((pl) => {
+            const st = PLACE[pl.place as 1 | 2 | 3];
+            return (
+              <div key={pl.place} className="flex min-w-0 flex-col items-center text-center">
+                <div className="mb-2 flex w-full flex-col items-center gap-2">
+                  {pl.who.map((w) => (
+                    <div key={w.id} className="flex w-full flex-col items-center">
+                      <span className={`grid h-11 w-11 place-items-center rounded-full bg-navy-50 text-xs font-bold text-navy-900 ring-2 ${st.ring}`}>{w.code}</span>
+                      <span className="mt-1 line-clamp-3 text-[11px] leading-tight text-navy-900 sm:text-xs">{nice(w.name)}</span>
+                    </div>
+                  ))}
+                  <span className="text-lg font-bold tabular-nums text-navy-900">{fmtv(pl.value)}</span>
+                </div>
+                <div className={`flex w-full ${st.h} items-start justify-center rounded-t-lg pt-1.5 text-sm font-bold ${st.base}`} aria-label={`Tempat ${st.label}`}>{pl.place}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const STAGES = [["tov", "TOV"], ["d1", "D1"], ["d2", "D2"], ["pspm", "PSPM"]] as const;
+const LINE_COLORS = ["#6e79cc", "#c99000", "#e0242b", "#2a9d8f", "#8e5bb5"];
+
+/** Min NG through the semester: TOV → D1 → D2 → PSPM, one line per subject × sistem plus the whole selection. */
+function Journey({ rows }: { rows: JourneyRow[] }) {
+  const groups = [...new Set(rows.filter((r) => r.subject).map((r) => `${r.subject} ${SISTEM[r.aliran_label!] ?? r.aliran_label}`))]
+    .sort((a, b) => a.localeCompare(b));
+  const key = (r: JourneyRow) => (r.subject ? `${r.subject} ${SISTEM[r.aliran_label!] ?? r.aliran_label}` : "Semua");
+  const val = (k: string, st: string) => {
+    const r = rows.find((x) => key(x) === k && x.stage === st);
+    return r && r.ng !== null ? Math.round(Number(r.ng) * 100) / 100 : null;
+  };
+  const keys = ["Semua", ...(groups.length > 1 ? groups.slice(0, LINE_COLORS.length) : [])];
+  const data = STAGES.map(([st, label]) => ({ label, ...Object.fromEntries(keys.map((k) => [k, val(k, st)])) }));
+  const series = keys.map((k, i) => ({ key: k, label: k === "Semua" ? "Semua (unit)" : k, color: i === 0 ? "#1b2266" : LINE_COLORS[i - 1] }));
+  return (
+    <Card title="Pergerakan min NG: TOV → D1 → D2 → PSPM" className="mt-6"
+      hint="Min NG pelajar sepanjang semester. Garis gelap = semua pelajar dalam pilihan; garis lain = setiap subjek dan sistem.">
+      <TrendLines rows={data} series={series} />
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer font-medium text-navy-700">Jadual nilai</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="tbl">
+            <thead><tr><th>Subjek · sistem</th>{STAGES.map(([, l]) => <th key={l} className="num">{l}</th>)}</tr></thead>
+            <tbody>{keys.map((k) => (
+              <tr key={k}><td className={k === "Semua" ? "font-semibold" : ""}>{k === "Semua" ? "Semua (unit)" : k}</td>
+                {STAGES.map(([st, l]) => <td key={l} className="num">{fmt.n2(val(k, st))}</td>)}</tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>
+    </Card>
   );
 }
