@@ -24,7 +24,7 @@ type General = {
 
 /**
  * "Tap for details": the students behind any number in the app.
- * With a subject (sub): one row per student with SPM basis, TOV, ETR, PSPM in both semesters, skor and ETR status.
+ * With a subject (sub): one row per student with SPM basis, TOV, Sasaran, PSPM in both semesters, skor and Sasaran status.
  * Without: PNGS / PNGK and every subject grade for the semester.
  */
 export default async function StudentList({ searchParams }: { searchParams: Promise<Search> }) {
@@ -122,7 +122,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     f.tov && { label: `TOV ${f.tov}`, drop: { tov: "" } },
     f.grade && { label: `PSPM ${f.grade}`, drop: { grade: "" } },
     f.band && { label: `Band ${f.band}`, drop: { band: "" } },
-    f.etr && { label: f.etr === "capai" ? "Capai ETR" : "Belum capai ETR", drop: { etr: undefined } },
+    f.etr && { label: f.etr === "capai" ? "Capai sasaran" : "Belum capai sasaran", drop: { etr: undefined } },
     f.bin !== null && { label: `PNGS ${PNGS_BINS[f.bin].label}`, drop: { bin: undefined } },
     f.below !== null && { label: `PNGS < ${f.below.toFixed(2)}`, drop: { below: undefined } },
   ].filter(Boolean) as { label: string; drop: Partial<ListFilter> }[];
@@ -197,7 +197,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         {f.sub ? (
           <>
             <div className="stat"><p className="stat-label">Min NG {f.sub}</p><p className="stat-value">{fmt.n2(meanNg)}</p></div>
-            <div className="stat"><p className="stat-label">Capai ETR</p><p className="stat-value">{etrN ? `${Math.round((100 * etrYes) / etrN)}%` : "—"}</p><p className="stat-sub">{etrYes} / {etrN}</p></div>
+            <div className="stat"><p className="stat-label">Capai sasaran</p><p className="stat-value">{etrN ? `${Math.round((100 * etrYes) / etrN)}%` : "—"}</p><p className="stat-sub">{etrYes} / {etrN}</p></div>
           </>
         ) : (
           <>
@@ -208,7 +208,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
       </div>}
 
       {!n ? (nAll && isLect ? null : <Empty>Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.</Empty>) : f.sub ? (
-        <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status ETR berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
+        <Card title={`Keputusan ${f.sub}`} hint={`Skor dan status sasaran berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
         </Card>
       ) : (
@@ -220,7 +220,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
                   <th className="w-8">#</th><th>Pelajar</th><th>Kelas</th>
                   <th className="num">PNGS I</th><th className="num">PNGS II</th><th className="num">PNGK</th>
                   {subjCols.map((s) => <th key={s} className="text-center"><Link href={listHref({ ...base, sub: s })} className="hover:underline">{s}</Link></th>)}
-                  <th className="num">ETR</th>
+                  <th className="num">Capai sasaran</th>
                 </tr>
               </thead>
               <tbody>
@@ -245,7 +245,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
                   <p className="min-w-0 font-medium leading-snug text-navy-900">{g.name}</p>
                   <p className="text-lg font-bold tabular-nums text-navy-900">{fmt.n2(g.pngs)}</p>
                 </div>
-                <p className="mt-0.5 text-xs text-muted">{g.class} · {SHORT[g.label]} · {g.aliran} · PNGK {fmt.n2(g.pngk)} · ETR {g.etr_ok}/{g.etr_n}</p>
+                <p className="mt-0.5 text-xs text-muted">{g.class} · {SHORT[g.label]} · {g.aliran} · PNGK {fmt.n2(g.pngk)} · capai sasaran {g.etr_ok}/{g.etr_n}</p>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                   {Object.entries(g.grades ?? {}).sort().map(([s, gr]) => <span key={s}><span className="text-muted">{s}</span> {gradeCell(gr)}</span>)}
                 </div>

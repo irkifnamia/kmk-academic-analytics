@@ -7,7 +7,7 @@ export const metadata = { title: "Panduan" };
 
 const SECTIONS = [
   ["asas", "Gred dan NG"],
-  ["tov", "TOV dan ETR"],
+  ["tov", "TOV dan Sasaran"],
   ["lonjakan", "Lonjakan dan band"],
   ["beza", "Beza"],
   ["prestasi", "Prestasi min dan lonjakan"],
@@ -90,11 +90,11 @@ export default async function GuidePage() {
             </dl>
           </Sec>
 
-          <Sec id="tov" title="TOV dan ETR">
+          <Sec id="tov" title="TOV dan Sasaran">
             <dl>
               <Term t="TOV">Target Operational Value: gred permulaan pelajar bagi sesuatu subjek, diambil daripada gred SPM subjek yang berkaitan, kemudian ditukar ke skala PSPM.</Term>
-              <Term t="ETR / Sasaran">Expected Target Result: TOV naik satu gred (maksimum A). Contoh: TOV B → ETR B+.</Term>
-              <Term t="Capai ETR">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada ETR. Dipaparkan sebagai peratus calon yang mempunyai TOV.</Term>
+              <Term t="Sasaran">Gred sasaran pelajar: TOV naik satu gred (maksimum A). Contoh: TOV B → sasaran B+.</Term>
+              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus calon yang mempunyai TOV.</Term>
             </dl>
             <p className="mt-3 font-medium text-navy-900">Subjek SPM yang memberi TOV</p>
             <div className="overflow-x-auto">
@@ -103,7 +103,7 @@ export default async function GuidePage() {
                 <tbody>{tov.map((t) => <tr key={t.spm_subject}><td className="text-left">{t.spm_subject}</td><td className="text-left">{t.subjects}</td></tr>)}</tbody>
               </table>
             </div>
-            <p className="hint">Pelajar tanpa gred SPM bagi subjek berkaitan tiada TOV, jadi tiada lonjakan atau ETR untuk subjek itu dan tidak dikira dalam peratus Capai ETR.</p>
+            <p className="hint">Pelajar tanpa gred SPM bagi subjek berkaitan tiada TOV, jadi tiada lonjakan atau sasaran untuk subjek itu dan tidak dikira dalam peratus Capai sasaran.</p>
           </Sec>
 
           <Sec id="lonjakan" title="Lonjakan dan band">
@@ -175,10 +175,10 @@ export default async function GuidePage() {
             <dl>
               <Term t="Min markah">Purata markah peratus calon.</Term>
               <Term t="Lulus">Markah 50 ke atas (gred C ke atas).</Term>
-              <Term t="Capai ETR">Gred diagnostik sama atau lebih tinggi daripada ETR pelajar bagi subjek itu.</Term>
+              <Term t="Capai sasaran">Gred diagnostik sama atau lebih tinggi daripada sasaran pelajar bagi subjek itu.</Term>
               <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>
             </dl>
-            <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, ETR ialah B+, jadi pelajar ini sudah capai ETR.</Eg>
+            <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, sasarannya B+, jadi pelajar ini sudah capai sasaran.</Eg>
           </Sec>
 
           <Sec id="sistem" title="Sistem dan semester">

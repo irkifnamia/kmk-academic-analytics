@@ -114,7 +114,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
             <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" />
             <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
             <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
-            <Stat label="Capai ETR" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
+            <Stat label="Capai sasaran" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
             <Stat label="Skor vs TOV" value={fmt.sign(k.score)} sub="NG − NG TOV" />
           </div>
 
@@ -132,7 +132,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                       <span><span className="font-semibold text-navy-900">{s.subject}</span> <span className="text-xs text-muted">{SHORT[s.aliran_label]} · {s.n} calon</span></span>
                       <span className="text-right tabular-nums"><span className="font-semibold">{fmt.n2(s.ng)}</span>
                         <span className={`ml-1 text-xs ${diff === null ? "text-muted" : diff >= 0 ? "pos" : "neg"}`}>{diff === null ? "" : `${fmt.sign(diff)} BMKPM`}</span></span>
-                      <span className="w-16 text-right text-xs tabular-nums text-muted">ETR {fmt.n0(s.pct_etr)}%</span>
+                      <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted">capai sasaran {fmt.n0(s.pct_etr)}%</span>
                     </Link>
                   );
                 })}
@@ -163,7 +163,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                     <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
                     <div className="mt-2 overflow-x-auto">
                       <table className="tbl">
-                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">ETR</th><th className="num">Skor</th></tr></thead>
+                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">Capai sasaran</th><th className="num">Skor</th></tr></thead>
                         <tbody>{lecturers.map((l) => (
                           <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
                             <td className={l.visible ? "" : "text-muted"}>{l.visible ? <Link href={listHref({ session, t, sub, p: prog, staff: l.code })} className="text-navy-700 hover:underline">{lecLabel.get(l.staff_id)}</Link> : lecLabel.get(l.staff_id)}</td>
@@ -177,7 +177,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </Card>
 
                 <div className="grid gap-6">
-                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai ETR. Tekan nombor untuk senarai pelajar.">
+                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar.">
                     <div className="overflow-x-auto">
                       <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
                         <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{gradeCols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>
@@ -208,7 +208,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               <Card title="Kelas" className="mt-6" hint="Tekan kelas untuk senarai pelajar dengan TOV, sasaran dan PSPM.">
                 <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
-                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">ETR</th><th className="num">Skor vs TOV</th></tr></thead>
+                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Skor vs TOV</th></tr></thead>
                     <tbody>{classes.map((c) => (
                       <tr key={c.class + c.aliran_label}>
                         <td><Link href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="text-muted">{SHORT[c.aliran_label]}</td>
@@ -226,7 +226,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                         <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} calon</span></p>
                         <p className="font-semibold tabular-nums">{fmt.sign(c.score)}<Go /></p>
                       </div>
-                      <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · ETR {fmt.n0(c.pct_etr)}%</p>
+                      <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · capai sasaran {fmt.n0(c.pct_etr)}%</p>
                       <p className="mt-0.5 truncate text-xs text-muted">{(c.lecturers ?? []).map((l) => lecLabel.get(l.id) ?? "—").join(", ")}</p>
                     </Link>
                   ))}
@@ -234,7 +234,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               </Card>
             </section>
           )}
-          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. ETR = satu gred di atas TOV. Skor vs TOV = NG PSPM − NG TOV.</p>
+          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. Sasaran = satu gred di atas TOV. Skor vs TOV = NG PSPM − NG TOV.</p>
         </>
       )}
     </>

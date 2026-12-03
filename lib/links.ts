@@ -3,7 +3,7 @@ export type ListFilter = {
   session?: string; t?: number | string;
   /** programme label (SDS-1|2 …), aliran code (M001 …), class, subject, lecturer code */
   p?: string; aliran?: string; class?: string; sub?: string; staff?: string;
-  /** subject mode only: TOV grade, PSPM grade, achievement band, ETR status */
+  /** subject mode only: TOV grade, PSPM grade, achievement band, Sasaran status */
   tov?: string; grade?: string; band?: string; etr?: "capai" | "belum";
   /** general mode only: PNGS bin index (see PNGS_BINS) or "below" a risk threshold */
   bin?: number | string; below?: number | string;

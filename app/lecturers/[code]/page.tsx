@@ -302,7 +302,7 @@ export default async function LecturerDetail({
                 <thead>
                   <tr>
                     <th>Kelas</th><th>Sistem</th><th className="num">Calon</th><th className="num">Min NG</th><th className="num">% A</th>
-                    <th className="num">Capai ETR</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza</th>
+                    <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -330,7 +330,7 @@ export default async function LecturerDetail({
                     <p className="text-xs text-muted">{c.n} calon<Go /></p>
                   </div>
                   <div className="mt-2 grid grid-cols-4 gap-2 text-center">
-                    {([["Min NG", fmt.n2(c.ng)], ["% A", `${fmt.n0(c.pct_a)}%`], ["ETR", `${fmt.n0(c.pct_etr)}%`]] as const).map(([k, v]) => (
+                    {([["Min NG", fmt.n2(c.ng)], ["% A", `${fmt.n0(c.pct_a)}%`], ["Capai sasaran", `${fmt.n0(c.pct_etr)}%`]] as const).map(([k, v]) => (
                       <div key={k} className="rounded-lg bg-paper py-1.5"><p className="text-[10px] text-muted">{k}</p><p className="text-sm font-bold tabular-nums text-navy-900">{v}</p></div>
                     ))}
                     <div className="rounded-lg bg-paper py-1.5">
@@ -366,7 +366,7 @@ export default async function LecturerDetail({
           </Card>
 
           <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
-            hint={`Min = min NG PSPM yang ada. ETR dinilai pada PSPM terkini. ${students.filter((r) => etrOk(r) === false).length} pelajar belum capai ETR.`}>
+            hint={`Min = min NG PSPM yang ada. Sasaran dinilai pada PSPM terkini. ${students.filter((r) => etrOk(r) === false).length} pelajar belum capai sasaran.`}>
             <StudentResults rows={students} session={session} />
           </Card>
         </>

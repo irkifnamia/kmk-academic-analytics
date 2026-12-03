@@ -90,7 +90,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <TrendLines rows={sRows} domain={[3.4, 4]} series={[{ key: "pngs", label: "Min PNGS", color: "#3b47b0" }, { key: "ng", label: "Min NG subjek", color: "#c99000" }]} />
         </Card>
         <Card title="Peratus pelajar">
-          <TrendLines rows={sRows} pct domain={[0, 100]} series={[{ key: "etr", label: "Capai ETR", color: "#3b47b0" }, { key: "pct4", label: "PNGS 4.00", color: "#e0242b" }]} />
+          <TrendLines rows={sRows} pct domain={[0, 100]} series={[{ key: "etr", label: "Capai sasaran", color: "#3b47b0" }, { key: "pct4", label: "PNGS 4.00", color: "#e0242b" }]} />
         </Card>
         <Card title="PNGS mengikut program">
           <TrendLines rows={progRows} domain={[3.4, 4]} series={Object.keys(SHORT).map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
@@ -132,7 +132,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <summary className="cursor-pointer font-medium text-navy-700">Jadual perubahan</summary>
           <div className="mt-2 overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th>Program</th><th>Subjek</th><th className="num">NG I</th><th className="num">NG II</th><th className="num">Δ NG</th><th className="num">ETR I</th><th className="num">ETR II</th><th className="num">Δ ETR</th></tr></thead>
+              <thead><tr><th>Program</th><th>Subjek</th><th className="num">NG I</th><th className="num">NG II</th><th className="num">Δ NG</th><th className="num">Capai sasaran I</th><th className="num">Capai sasaran II</th><th className="num">Δ capai sasaran</th></tr></thead>
               <tbody>{subj.map((s) => {
                 const d1 = s.ng1 && s.ng2 ? Number(s.ng2) - Number(s.ng1) : null;
                 const d2 = s.etr1 && s.etr2 ? Number(s.etr2) - Number(s.etr1) : null;

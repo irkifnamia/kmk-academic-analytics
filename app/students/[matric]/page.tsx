@@ -133,7 +133,7 @@ export default async function StudentProfile({
           <Stat key={t.term} label={`PNGS ${semName(t.term)}`} value={fmt.n2(t.pngs)} sub={`min aliran ${fmt.n2(t.avg_aliran)}`} />
         ))}
         <Stat label="PNGK" value={fmt.n2(last?.pngk)} sub={last ? `kedudukan ${last.rank} / ${last.of} dalam ${s.aliran}` : undefined} />
-        <Stat label="Capai ETR" value={`${reached.length} / ${reached.length + below.length}`} sub="subjek, keputusan terkini" tone={below.length ? "neg" : undefined} />
+        <Stat label="Capai sasaran" value={`${reached.length} / ${reached.length + below.length}`} sub="subjek, keputusan terkini" tone={below.length ? "neg" : undefined} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr] print:mt-4 print:grid-cols-2 print:gap-4">
@@ -144,7 +144,7 @@ export default async function StudentProfile({
         <Card title="Ringkasan">
           <ul className="space-y-3 text-sm">
             <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600" />
-              <span>{reached.length ? <>Mencapai ETR dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Belum mencapai ETR dalam mana-mana subjek."}</span></li>
+              <span>{reached.length ? <>Mencapai sasaran dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Belum mencapai sasaran dalam mana-mana subjek."}</span></li>
             {below.length > 0 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kred-600" />
               <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${r.etr})`).join(", ")}</b>.</span></li>}
             {terms.length === 2 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kgold-ink" />
@@ -163,10 +163,10 @@ export default async function StudentProfile({
         </div>
       </Card>
 
-      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. ETR = satu gred di atas TOV. Skor = NG PSPM − NG TOV. Min kelas untuk perbandingan.">
+      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. Sasaran = satu gred di atas TOV. Skor = NG PSPM − NG TOV. Min kelas untuk perbandingan.">
         <div className="hidden overflow-x-auto md:block print:block">
           <table className="tbl">
-            <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">ETR</th>
+            <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th>
               <th className="text-center">PSPM {semName(1).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Min kelas</th>
               <th className="text-center">PSPM {semName(2).replace("Sem ", "")}</th><th className="num">Skor</th><th className="num">Min kelas</th></tr></thead>
             <tbody>{subjects.map((r) => (
@@ -190,7 +190,7 @@ export default async function StudentProfile({
             <div key={r.subject} className="px-5 py-3">
               <div className="flex items-center justify-between">
                 <p><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span></p>
-                <p className="text-xs text-muted">TOV <GradePill g={r.tov} /> · ETR {r.etr ?? "—"}</p>
+                <p className="text-xs text-muted">TOV <GradePill g={r.tov} /> · Sasaran {r.etr ?? "—"}</p>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p>{r.l1 && <p className="mt-1 leading-snug text-navy-900">{r.l1}</p>}</div>

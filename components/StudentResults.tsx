@@ -16,7 +16,7 @@ export const minNg = (r: StudentRow) => {
   const v = [r.ng1, r.ng2].filter((x): x is string => x !== null).map(Number);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
-/** ETR reached? Judged on the given semester's PSPM, or the latest one when no semester is given. null without TOV/ETR. */
+/** Sasaran reached? Judged on the given semester's PSPM, or the latest one when no semester is given. null without TOV/sasaran. */
 export const etrOk = (r: StudentRow, term?: 1 | 2) => {
   const last = term === 1 ? r.ng1 : term === 2 ? r.ng2 : r.ng2 ?? r.ng1;
   return r.etr_ng === null || last === null ? null : Number(last) >= Number(r.etr_ng);
@@ -36,7 +36,7 @@ function Etr({ r, term }: { r: StudentRow; term?: 1 | 2 }) {
     : <span className="rounded-full bg-kred-50 px-2 py-0.5 text-xs font-semibold text-kred-700">Belum</span>;
 }
 
-/** Every student the lecturer teaches: SPM basis, TOV, ETR, PSPM in both semesters, min NG and ETR status. */
+/** Every student the lecturer teaches: SPM basis, TOV, Sasaran, PSPM in both semesters, min NG and Sasaran status. */
 /** Skor = NG PSPM − NG TOV for the given (or latest) semester. */
 export const skorOf = (r: StudentRow, term?: 1 | 2) => {
   const ng = term === 1 ? r.ng1 : term === 2 ? r.ng2 : r.ng2 ?? r.ng1;
@@ -58,9 +58,9 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
           <thead>
             <tr>
               <th className="w-8">#</th><th>Pelajar</th><th>Kelas</th><th>SPM (asas TOV)</th>
-              <th className="text-center">TOV</th><th className="text-center">ETR</th>
+              <th className="text-center">TOV</th><th className="text-center">Sasaran</th>
               <th className="text-center">PSPM I / III</th><th className="text-center">PSPM II / IV</th>
-              <th className="num">Min NG</th><th className="num">Skor</th><th className="text-center">ETR</th>
+              <th className="num">Min NG</th><th className="num">Skor</th><th className="text-center">Capai?</th>
             </tr>
           </thead>
           <tbody>
@@ -97,7 +97,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
             </p>
             <div className="mt-2 grid grid-cols-5 gap-1 text-center text-[11px] text-muted">
               <div>TOV<div className="mt-0.5"><G g={r.tov} /></div></div>
-              <div>ETR<div className="mt-0.5"><G g={r.etr} /></div></div>
+              <div>Sasaran<div className="mt-0.5"><G g={r.etr} /></div></div>
               <div>PSPM {sem(r, 1)}<div className="mt-0.5"><G g={r.g1} /></div></div>
               <div>PSPM {sem(r, 2)}<div className="mt-0.5"><G g={r.g2} /></div></div>
               <div>Min NG<div className="mt-0.5 text-sm font-bold text-navy-900 tabular-nums">{n2(minNg(r))}</div></div>

@@ -31,7 +31,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
     withTov += c.n;
     const d = idx(c.tov) - idx(c.grade); // > 0 = better than TOV
     if (d > 0) up += c.n; else if (d === 0) same += c.n; else down += c.n;
-    if (d >= 1 || idx(c.tov) === 0 && d === 0) etr += c.n; // ETR = one grade above TOV (A stays A)
+    if (d >= 1 || idx(c.tov) === 0 && d === 0) etr += c.n; // Sasaran = one grade above TOV (A stays A)
   }
   const pct = (n: number) => (withTov ? `${Math.round((100 * n) / withTov)}%` : "—");
 
@@ -93,7 +93,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "rgba(59,71,176,.6)" }} />Naik {up} ({pct(up)})</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#c3c7d6" }} />Sama {same} ({pct(same)})</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: "rgba(224,36,43,.6)" }} />Turun {down} ({pct(down)})</span>
-            <span>· Capai ETR {pct(etr)}</span>
+            <span>· Capai sasaran {pct(etr)}</span>
           </div>
         </>
       )}

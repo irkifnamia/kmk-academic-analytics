@@ -140,7 +140,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                 {unitRows.map((u) => (
                   <Link key={u.unit} href={`/lecturers?${qs({ unit: u.unit })}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
                     <span><span className="font-semibold text-navy-900">{u.unit}</span> <span className="text-xs text-muted">{u.lecturers} pensyarah</span></span>
-                    <span className="text-xs tabular-nums text-muted">ETR {fmt.n0(u.pct_etr)}%</span>
+                    <span className="text-xs tabular-nums text-muted">capai sasaran {fmt.n0(u.pct_etr)}%</span>
                     <span className="w-14 text-right font-semibold tabular-nums">{fmt.sign(u.score)}</span>
                   </Link>
                 ))}
@@ -152,7 +152,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <div className="hidden overflow-x-auto md:block">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Calon</th>
-                  <th className="num">NG</th><th className="num">% A</th><th className="num">ETR</th><th className="num">Skor vs TOV</th><th className="num">Beza</th></tr></thead>
+                  <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Skor vs TOV</th><th className="num">Beza</th></tr></thead>
                 <tbody>{rows.map((r, i) => (
                   <tr key={r.code}>
                     <td className="text-muted">{i + 1}</td>
@@ -174,7 +174,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                   <span className="w-6 text-xs text-muted">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-navy-900">{r.name}</p>
-                    <p className="text-xs text-muted">{r.code} · {r.subjects} · {r.classes} kelas · ETR {fmt.n0(r.pct_etr)}%</p>
+                    <p className="text-xs text-muted">{r.code} · {r.subjects} · {r.classes} kelas · capai sasaran {fmt.n0(r.pct_etr)}%</p>
                   </div>
                   <p className={`text-lg font-bold tabular-nums ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</p>
                 </Link>

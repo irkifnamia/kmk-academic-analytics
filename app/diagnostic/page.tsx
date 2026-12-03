@@ -111,7 +111,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
             <Stat label="Calon (D1 → D2)" value={pair("n", (v) => String(v))} />
             <Stat label="Min markah" value={pair("mark", (v) => (v === null ? "—" : `${Number(v).toFixed(1)}%`))} sub={`Min NG ${fmt.n2(d1?.ng)} → ${fmt.n2(d2?.ng)}`} />
             <Stat label="Lulus (C ke atas)" value={pair("pct_pass", pct)} sub={`Gred A ${pct(d1?.pct_a)} → ${pct(d2?.pct_a)}`} />
-            <Stat label="Capai ETR" value={pair("pct_etr", pct)} sub={pspm[0]?.n ? `PSPM: min NG ${fmt.n2(pspm[0].ng)}` : "PSPM belum ada"} />
+            <Stat label="Capai sasaran" value={pair("pct_etr", pct)} sub={pspm[0]?.n ? `PSPM: min NG ${fmt.n2(pspm[0].ng)}` : "PSPM belum ada"} />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -178,7 +178,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
               <div className="overflow-x-auto">
                 <table className="tbl text-sm">
                   <thead><tr><th>Kelas</th><th>Program</th><th className="num">Calon</th><th className="num">D1 %</th><th className="num">D2 %</th>
-                    <th className="num">Lulus D2</th><th className="num">ETR D2</th><th className="num">NG PSPM</th></tr></thead>
+                    <th className="num">Lulus D2</th><th className="num">Capai sasaran D2</th><th className="num">NG PSPM</th></tr></thead>
                   <tbody>
                     {classes.map((c) => (
                       <tr key={c.class + c.aliran_label} className={c.class === cls ? "bg-navy-50" : ""}>
@@ -203,7 +203,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
               {names.length > 0 && (
                 <div className="overflow-x-auto">
                   <table className="tbl text-sm">
-                    <thead><tr><th>#</th><th>Pelajar</th><th className="text-center">TOV</th><th className="text-center">ETR</th>
+                    <thead><tr><th>#</th><th>Pelajar</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th>
                       <th className="num">D1</th><th className="num">D2</th><th className="text-center">PSPM</th></tr></thead>
                     <tbody>
                       {names.map((r, i) => (
