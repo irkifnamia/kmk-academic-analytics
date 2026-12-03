@@ -81,6 +81,10 @@ select.input { @apply pr-8; }
 
 /* Print: A4 profile reports */
 .print-only { display: none; }
+/* Set just before printing (PrintButton): lay the page out at A4 width so charts redraw to fit */
+html.print-sim main { width: 186mm !important; max-width: 186mm !important; margin-left: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+html.print-sim .card, html.print-sim .stat, html.print-sim .card-tight { padding: 12px !important; }
+
 @media print {
   @page { size: A4; margin: 14mm 12mm; }
   body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

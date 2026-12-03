@@ -47,8 +47,12 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
           {used.map((c, i) => (
             <Bar key={c.key} dataKey={c.label} stackId="s" fill={c.color} stroke="#fff" strokeWidth={1}
               radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={false}>
-              <LabelList dataKey={c.label} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
-                style={{ fill: c.light ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
+              {/* Label only when the segment is wide enough to hold it (narrow on phones and in PDFs) */}
+              <LabelList dataKey={c.label} content={(p) => {
+                const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
+                if (!value || width < 30) return null;
+                return <text x={x + width / 2} y={y + height / 2 + 3.5} textAnchor="middle" fill={c.light ? "#1a1f3d" : "#fff"} fontSize={10} fontWeight={600}>{`${Math.round(Number(value))}%`}</text>;
+              }} />
             </Bar>
           ))}
         </BarChart>
@@ -308,9 +312,22 @@ export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov:
   );
 }
 
+/**
+ * Charts measure their width on screen, so printing straight away leaves them at screen width and they
+ * run off the A4 page. Narrow the page to the A4 printable width first, let the charts redraw, then print.
+ */
+function printSized() {
+  const html = document.documentElement;
+  html.classList.add("print-sim");
+  window.dispatchEvent(new Event("resize"));
+  const done = () => { html.classList.remove("print-sim"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(() => window.print(), 450);
+}
+
 export function PrintButton({ label = "Simpan PDF", className = "", ghost = false }: { label?: string; className?: string; ghost?: boolean }) {
   return (
-    <button type="button" onClick={() => window.print()} className={`${ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
+    <button type="button" onClick={printSized} className={`${ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
       </svg>

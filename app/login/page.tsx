@@ -5,6 +5,9 @@ import { USER_COOKIE, signUser, pwVersionOf } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { Orbit } from "@/components/ui";
+import "@fontsource-variable/bricolage-grotesque";
+
+const DISPLAY = { fontFamily: "'Bricolage Grotesque Variable', 'Plus Jakarta Sans Variable', sans-serif" };
 
 export const metadata = { title: "Log masuk" };
 
@@ -39,9 +42,14 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <span className="block text-sm text-navy-100/80">Kolej Matrikulasi Kedah</span>
           </span>
         </div>
-        <div className="relative max-w-md">
-          <h1 className="text-4xl font-bold leading-tight">Analisis akademik untuk setiap kelas, subjek dan pelajar.</h1>
-          <p className="mt-4 text-navy-100/80">Keputusan PSPM berbanding TOV dan min nasional, dalam satu tempat untuk warga kerja KMK.</p>
+        <div className="relative max-w-xl">
+          <h1 style={DISPLAY} className="text-[4.25rem] font-extrabold leading-[0.95] tracking-[-0.02em]">Analisis Akademik Menyeluruh</h1>
+          <p style={DISPLAY} className="mt-6 text-2xl font-semibold text-kgold">Kolej Matrikulasi Kedah</p>
+          <p className="mt-10 flex items-center gap-4 text-base font-medium text-navy-100/90">
+            {["Bersepadu", "Berpusat", "Selamat"].map((w, i) => (
+              <span key={w} className="flex items-center gap-4">{i > 0 && <span className="h-4 w-px bg-kgold/70" aria-hidden />}{w}</span>
+            ))}
+          </p>
         </div>
         <p className="text-xs text-navy-100/60">Kualiti Menjana Kecemerlangan</p>
       </section>
