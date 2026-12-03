@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, jur, sapText, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, byJurusan, jur, sapText, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
 import { XproCheck, type CheckRow } from "@/components/XproCheck";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "XPRO" };
-type Search = { session?: string; t?: string; sis?: string; sub?: string };
+type Search = { session?: string; t?: string; sis?: string; sub?: string; jur?: string };
 
 /**
  * One subject in one sistem: every lecturer as a dot on a common scale, with reference lines (BMKPM min, band edges).
@@ -68,7 +68,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s));
   const sis = sistems.includes(sp.sis ?? "") ? sp.sis! : "";
   const sub = subjects.includes(sp.sub ?? "") ? sp.sub! : "";
-  const rows = all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub));
+  const jurs = JURUSAN_ORDER.filter((j) => all.some((r) => r.sap.some((c) => c.jurusan === j)));
+  const jr = jurs.includes(sp.jur ?? "") ? sp.jur! : "";
+  const rows = byJurusan(all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub)), jr);
 
   const groups: Group[] = [];
   for (const r of rows) {
@@ -87,7 +89,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const exam = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const recipients = rows.filter(hasAward);
   const C = (k: AwardKind) => AWARD_STYLE[k].fill;
-  const qs = new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v))).toString();
+  const qs = new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v))).toString();
   // Sapphire categories: subject × sistem × jurusan, each with its lecturers' figures for that jurusan's students
   type SapEntry = { r: AwardRow; ng: number; n: number; rank: number; won: boolean };
   const sapMap = new Map<string, { key: string; subject: string; aliran_label: string; jurusan: string; rows: SapEntry[] }>();
@@ -130,9 +132,13 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
           <select name="sub" defaultValue={sub} className="input">
             <option value="">Semua subjek</option>{subjects.map((s) => <option key={s}>{s}</option>)}
           </select>
+          <select name="jur" defaultValue={jr} className="input">
+            <option value="">Semua jurusan</option>{jurs.map((j) => <option key={j} value={j}>{jur(j)}</option>)}
+          </select>
         </Filters>
       </PageHeader>
 
+      {jr && <p className="mb-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-800">Jurusan <b>{jur(jr)}</b>: pensyarah yang mengajar pelajar {jur(jr)}. Sapphire bagi kategori {jur(jr)} sahaja; Emas, Opal{term === 2 ? " dan Amethyst" : ""} tetap dinilai atas semua pelajar pensyarah dalam subjek dan sistem itu.</p>}
       {!rows.length ? <Empty>Tiada keputusan PSPM untuk pilihan ini.</Empty> : (
         <>
           <div className={`grid grid-cols-2 gap-3 ${kinds.length === 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
@@ -242,7 +248,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
           </Card>
 
           <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}
-            action={<Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v)))}`}
+            action={<Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`}
               target="_blank" rel="noopener" className="btn-ghost no-print whitespace-nowrap">
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
               Download senarai penerima

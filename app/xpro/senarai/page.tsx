@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardsFor, hasAward, awardLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, JURUSAN_ORDER, awardLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { Restricted, Empty } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "@/app/kecemerlangan/cetak/AutoPrint";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Senarai penerima anugerah XPRO" };
 
 /** Official list of XPRO award recipients (KMK letterhead), same filters and scope as the XPRO page. Ready to save as PDF. */
-export default async function XproRecipients({ searchParams }: { searchParams: Promise<{ session?: string; t?: string; sis?: string; sub?: string }> }) {
+export default async function XproRecipients({ searchParams }: { searchParams: Promise<{ session?: string; t?: string; sis?: string; sub?: string; jur?: string }> }) {
   const user = await requireUser();
   if (!canBoard(user, "xpro")) return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO dan ketua.</Restricted>;
   const sp = await searchParams;
@@ -22,10 +22,11 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
   const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "";
   const sub = all.some((r) => r.subject === sp.sub) ? sp.sub! : "";
   const kinds = awardsFor(term);
-  const rows = all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub) && hasAward(r));
+  const jr = JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "";
+  const rows = byJurusan(all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub)), jr).filter(hasAward);
   const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
-  const scope = [sub ? `Subjek ${sub}` : units ? `Unit ${units.join(", ")}` : "Semua subjek", sis ? SISTEM[sis] : "Semua sistem"].join(" · ");
-  const back = `/xpro?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v)))}`;
+  const scope = [sub ? `Subjek ${sub}` : units ? `Unit ${units.join(", ")}` : "Semua subjek", sis ? SISTEM[sis] : "Semua sistem", jr ? `Jurusan ${jur(jr)}` : ""].filter(Boolean).join(" · ");
+  const back = `/xpro?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`;
 
   return (
     <>

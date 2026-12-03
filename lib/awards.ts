@@ -31,6 +31,17 @@ export const JURUSAN: Record<string, string> = {
 };
 export const JURUSAN_ORDER = ["SAINS HAYAT", "SAINS FIZIKAL", "SAINS TEKNOLOGI", "SAINS KOMPUTER", "PERAKAUNAN"];
 export const jur = (j: string) => JURUSAN[j] ?? j;
+/**
+ * Jurusan filter for XPRO: keep lecturers who teach students of that jurusan, and narrow Sapphire to that jurusan's category.
+ * Emas, Opal and Amethyst are still judged on all of the lecturer's students in the subject and sistem.
+ */
+export function byJurusan(rows: AwardRow[], jr: string): AwardRow[] {
+  if (!jr) return rows;
+  return rows.filter((r) => r.sap.some((c) => c.jurusan === jr)).map((r) => {
+    const sap = r.sap.filter((c) => c.jurusan === jr);
+    return { ...r, sap, sapphire: sap.some((c) => c.won), rank: sap[0]?.rank ?? r.rank, of: sap[0]?.of ?? r.of };
+  });
+}
 /** "Hayat 2/15 · Fizikal 4/10" */
 export const sapText = (r: AwardRow) => r.sap.map((c) => `${jur(c.jurusan)} ${c.rank}/${c.of}`).join(" · ");
 /** One label per Sapphire category won, e.g. ["Sapphire Hayat #1", "Sapphire Teknologi #3"]. */

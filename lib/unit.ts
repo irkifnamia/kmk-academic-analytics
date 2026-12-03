@@ -24,7 +24,7 @@ export async function unitSubjects(unit: string) {
 export type Exam = "pspm" | "d1" | "d2";
 export const EXAM_LABEL: Record<Exam, string> = { pspm: "PSPM", d1: "Diagnostik 1", d2: "Diagnostik 2" };
 
-const DIAG = `(select d.*, a.jurusan from v_diag d join aliran a on a.code = d.aliran)`;
+export const DIAG = `(select d.*, a.jurusan from v_diag d join aliran a on a.code = d.aliran)`;
 
 /** One row per student × subject for the chosen exam, with the same columns whatever the exam. */
 export function source(exam: Exam) {
@@ -41,7 +41,7 @@ export function source(exam: Exam) {
 
 /** Every student × subject of the semester (from PSPM or diagnostic rows) with its TOV, so TOV analysis works before PSPM. */
 const RCOLS = `session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng`;
-const ROSTER = `(select distinct on (session, term, matric, subject) ${RCOLS}
+export const ROSTER = `(select distinct on (session, term, matric, subject) ${RCOLS}
   from (select ${RCOLS} from v_result union all select ${RCOLS} from ${DIAG} x) r
   order by session, term, matric, subject)`;
 

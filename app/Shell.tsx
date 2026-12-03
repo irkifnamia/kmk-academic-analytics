@@ -45,6 +45,7 @@ const I = {
   award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1",
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   unit: "M3 21h18M5 21V8l7-4 7 4v13M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
+  tov: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -61,6 +62,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   const main = [
     { href: "/", label: "Ringkasan", icon: I.home },
     { href: "/exam", label: "PSPM", icon: I.exam },
+    { href: "/tov", label: "TOV", icon: I.tov },
     { href: "/students", label: "Pelajar", icon: I.students },
     ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
     ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),

@@ -92,6 +92,7 @@ export default async function GuidePage() {
           </Sec>
 
           <Sec id="tov" title="TOV dan Sasaran">
+            <p>Halaman <b>TOV</b> menunjukkan TOV setiap semester mengikut subjek, sumber (SPM, Diagnostik 1, PSPM I / III), jurusan, sistem dan aliran, dan boleh digunakan sebelum PSPM keluar.</p>
             <dl>
               <Term t="TOV">Gred permulaan pelajar bagi sesuatu subjek dalam sesuatu semester. Sumbernya bergantung pada semester dan jurusan.</Term>
             </dl>

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, byJurusan, JURUSAN_ORDER, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 
 /** JK XPRO checking sheet: every lecturer in scope with the figures behind each award, plus the class breakdown. */
 export async function GET(req: NextRequest) {
@@ -15,7 +15,8 @@ export async function GET(req: NextRequest) {
   const units = await boardUnits(user, "xpro");
   const [all, cls] = await Promise.all([lecturerAwards(session, term, undefined, units), awardClasses(session, term, units)]);
   const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis : "";
-  const rows = all.filter((r) => (!sis || r.aliran_label === sis) && (!sp.sub || r.subject === sp.sub));
+  const jr = JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur : "";
+  const rows = byJurusan(all.filter((r) => (!sis || r.aliran_label === sis) && (!sp.sub || r.subject === sp.sub)), jr);
   const kinds = awardsFor(term);
   const num = (v: string | null) => (v === null ? null : Number(v));
 
