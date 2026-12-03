@@ -54,7 +54,7 @@ export default async function GuidePage() {
     q<{ grade: string; min_mark: number; max_mark: number }>(
       `select grade, min_mark, coalesce(lag(min_mark) over (order by min_mark desc) - 1, 100) max_mark from diag_scale order by min_mark desc`),
     q<{ spm_subject: string; subjects: string }>(
-      `select spm_subject, string_agg(subject, ', ' order by subject) subjects from tov_map group by spm_subject order by spm_subject`),
+      `select spm_subject, string_agg(subject, ', ' order by subject) subjects from tov_map where subject in ('SB','SK','SM','SP','DB','DK','DM','DP') group by spm_subject order by spm_subject`),
   ]);
   const ng = (g: string) => Number(grades.find((x) => x.grade === g)?.ng ?? 0).toFixed(2);
 
@@ -93,18 +93,35 @@ export default async function GuidePage() {
 
           <Sec id="tov" title="TOV dan Sasaran">
             <dl>
-              <Term t="TOV">Target Operational Value: gred permulaan pelajar bagi sesuatu subjek, diambil daripada gred SPM subjek yang berkaitan, kemudian ditukar ke skala PSPM.</Term>
-              <Term t="Sasaran">Gred sasaran pelajar: TOV naik satu gred (maksimum A). Contoh: TOV B → sasaran B+.</Term>
-              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus pelajar yang mempunyai TOV.</Term>
+              <Term t="TOV">Gred permulaan pelajar bagi sesuatu subjek dalam sesuatu semester. Sumbernya bergantung pada semester dan jurusan.</Term>
             </dl>
-            <p className="mt-3 font-medium text-navy-900">Subjek SPM yang memberi TOV</p>
+            <div className="my-3 overflow-x-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="text-left">Semester</th><th className="text-left">Jurusan</th><th className="text-left">Subjek</th><th className="text-left">Sumber TOV</th></tr></thead>
+                <tbody>
+                  <tr><td className="text-left" rowSpan={3}>I / III</td><td className="text-left">Sains Hayat, Sains Fizikal, Sains Teknologi (SDS, SES 1|2, SES 3|4)</td>
+                    <td className="text-left">Fizik (SP, DP), Kimia (SK, DK), Biologi (SB, DB), Matematik (SM, DM)</td><td className="text-left font-medium">Gred SPM subjek berkaitan</td></tr>
+                  <tr><td className="text-left">Sains Fizikal, Sains Teknologi</td><td className="text-left">Sains Komputer (SC, DC)</td><td className="text-left font-medium">Gred Diagnostik 1</td></tr>
+                  <tr><td className="text-left">Perakaunan, Sains Komputer</td><td className="text-left">Semua subjek, termasuk AM dan SM</td><td className="text-left font-medium">Gred Diagnostik 1</td></tr>
+                  <tr><td className="text-left">II / IV</td><td className="text-left">Semua</td><td className="text-left">Semua subjek</td><td className="text-left font-medium">Gred PSPM I / III subjek yang sama</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 font-medium text-navy-900">Subjek SPM bagi TOV Sains (Semester I / III)</p>
             <div className="overflow-x-auto">
               <table className="tbl text-sm">
                 <thead><tr><th className="text-left">Subjek SPM</th><th className="text-left">Kod subjek KMK</th></tr></thead>
                 <tbody>{tov.map((t) => <tr key={t.spm_subject}><td className="text-left">{t.spm_subject}</td><td className="text-left">{t.subjects}</td></tr>)}</tbody>
               </table>
             </div>
-            <p className="hint">Pelajar tanpa gred SPM bagi subjek berkaitan tiada TOV, jadi tiada lonjakan atau sasaran untuk subjek itu dan tidak dikira dalam peratus Capai sasaran.</p>
+            <p className="hint mt-1">Gred SPM ditukar ke skala PSPM. Gred Diagnostik 1 diperoleh daripada markah mengikut skala dalam bahagian Diagnostik.</p>
+            <dl className="mt-3">
+              <Term t="Tiada TOV">Pelajar yang tiada gred dari sumber di atas (contohnya tiada gred SPM, tiada markah Diagnostik 1, atau tidak menduduki PSPM I / III) ditanda <b>Tiada TOV</b>. Subjek itu tiada sasaran dan lonjakan, dan tidak dikira dalam peratus Capai sasaran.</Term>
+              <Term t="Sasaran">Gred sasaran pelajar: TOV semester itu naik satu gred (maksimum A). Contoh: TOV B → sasaran B+.</Term>
+              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus pelajar yang mempunyai TOV.</Term>
+            </dl>
+            <Eg>Pelajar Sains Hayat, subjek SK. Semester I: SPM Kimia A− → TOV A−, sasaran A. PSPM I mendapat B+. Semester II: TOV = B+ (PSPM I), sasaran A−.</Eg>
+            <Eg>Pelajar Perakaunan, subjek AM. Semester I: Diagnostik 1 = 68% → B → TOV B, sasaran B+.</Eg>
           </Sec>
 
           <Sec id="lonjakan" title="Lonjakan dan band">

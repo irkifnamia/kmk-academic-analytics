@@ -22,6 +22,15 @@ function GradePill({ g }: { g: string | null }) {
 }
 
 /** Lecturer(s) for a subject: one line when the same in both semesters, else one per semester. */
+function NoTov() {
+  return <span className="whitespace-nowrap rounded-full bg-kred-50 px-2 py-0.5 text-[11px] font-semibold text-kred-700">Tiada TOV</span>;
+}
+/** Semester-one TOV with where it came from (SPM subject and grade, or the Diagnostik 1 mark). */
+function TovCell({ g, src, basis, has }: { g: string | null; src: string | null; basis: string | null; has: boolean }) {
+  if (!g) return has ? <NoTov /> : <span className="text-muted">—</span>;
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><GradePill g={g} /><span className="text-[11px] leading-tight text-muted">{src}<br />{basis}</span></span>;
+}
+
 function Lecturers({ r, semName }: { r: { l1: string | null; l2: string | null }; semName: (t: number) => string }) {
   if (!r.l1 && !r.l2) return null;
   if (!r.l2 || r.l1 === r.l2) return <p className="mt-0.5 text-xs text-muted">{r.l1 ?? r.l2}</p>;
@@ -73,13 +82,18 @@ export default async function StudentProfile({
      from student_term st where st.session = $1 and st.matric = $2 order by st.term`, [session, s.matric, s.aliran]);
 
   const subjectsP = q<{
-    subject: string; unit: string | null; spm_subject: string | null; spm_grade: string | null; tov: string | null; etr: string | null;
-    tov_ng: string | null; etr_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
+    subject: string; unit: string | null;
+    tov1: string | null; etr1: string | null; tov1_ng: string | null; etr1_ng: string | null; src1: string | null; basis1: string | null;
+    tov2: string | null; etr2: string | null; tov2_ng: string | null; etr2_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
     s1: string | null; s2: string | null; b1: string | null; b2: string | null; c1: string | null; c2: string | null;
     l1: string | null; l2: string | null;
   }>(
-    `select v.subject, max(v.unit) unit, max(t.spm_subject) spm_subject, max(t.spm_grade) spm_grade,
-            max(v.tov_grade) tov, max(v.etr_grade) etr, max(v.tov_ng) tov_ng, max(v.etr_ng) etr_ng,
+    `select v.subject, max(v.unit) unit,
+            max(v.tov_grade) filter (where v.term = 1) tov1, max(v.etr_grade) filter (where v.term = 1) etr1,
+            max(v.tov_ng) filter (where v.term = 1) tov1_ng, max(v.etr_ng) filter (where v.term = 1) etr1_ng,
+            max(t.source) filter (where v.term = 1) src1, max(t.basis) filter (where v.term = 1) basis1,
+            max(v.tov_grade) filter (where v.term = 2) tov2, max(v.etr_grade) filter (where v.term = 2) etr2,
+            max(v.tov_ng) filter (where v.term = 2) tov2_ng, max(v.etr_ng) filter (where v.term = 2) etr2_ng,
             max(v.grade) filter (where v.term = 1) g1, max(v.grade) filter (where v.term = 2) g2,
             max(v.ng) filter (where v.term = 1) ng1, max(v.ng) filter (where v.term = 2) ng2,
             max(v.score) filter (where v.term = 1) s1, max(v.score) filter (where v.term = 2) s2,
@@ -90,7 +104,7 @@ export default async function StudentProfile({
               where tc.session = v.session and tc.term = 1 and tc.class = max(v.class) filter (where v.term = 1) and tc.subject = v.subject) l1,
             (select string_agg(st.name, ', ' order by st.name) from teaching tc join staff st on st.id = tc.staff_id
               where tc.session = v.session and tc.term = 2 and tc.class = max(v.class) filter (where v.term = 2) and tc.subject = v.subject) l2
-     from v_result v left join v_tov t on t.matric = v.matric and t.subject = v.subject
+     from v_result v left join v_tov t on t.session = v.session and t.term = v.term and t.matric = v.matric and t.subject = v.subject
      where v.session = $1 and v.matric = $2 group by v.session, v.subject order by v.subject`, [session, s.matric]);
 
   // Diagnostik 1 / 2 and PSPM per subject and semester
@@ -103,11 +117,13 @@ export default async function StudentProfile({
   const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);
   const lastTerm = last?.term ?? 1;
-  const finalNg = (r: (typeof subjects)[number]) => Number(lastTerm === 2 ? r.ng2 ?? r.ng1 : r.ng1);
-  const reached = subjects.filter((r) => r.etr_ng !== null && finalNg(r) >= Number(r.etr_ng));
-  const below = subjects.filter((r) => r.etr_ng !== null && finalNg(r) < Number(r.etr_ng));
-  const mx: MatrixCell[][] = (["g1", "g2"] as const).map((k) =>
-    subjects.filter((r) => r[k]).map((r) => ({ tov: r.tov, grade: r[k]!, n: 1, labels: [r.subject] })));
+  // Sasaran judged on the latest PSPM, against that semester's own TOV + 1 grade
+  const latest = (r: (typeof subjects)[number]) => (lastTerm === 2 && r.ng2 !== null
+    ? { ng: r.ng2, etr: r.etr2, etr_ng: r.etr2_ng } : { ng: r.ng1, etr: r.etr1, etr_ng: r.etr1_ng });
+  const reached = subjects.filter((r) => { const x = latest(r); return x.etr_ng !== null && x.ng !== null && Number(x.ng) >= Number(x.etr_ng); });
+  const below = subjects.filter((r) => { const x = latest(r); return x.etr_ng !== null && x.ng !== null && Number(x.ng) < Number(x.etr_ng); });
+  const mx: MatrixCell[][] = ([["g1", "tov1"], ["g2", "tov2"]] as const).map(([k, t]) =>
+    subjects.filter((r) => r[k]).map((r) => ({ tov: r[t], grade: r[k]!, n: 1, labels: [r.subject] })));
   const mxAxis = matrixAxis(mx);
   const genAt = new Date().toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long", timeStyle: "short" });
 
@@ -137,16 +153,16 @@ export default async function StudentProfile({
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr] print:mt-4 print:grid-cols-2 print:gap-4">
-        <Card title="Perjalanan gred" hint="Nilai gred setiap subjek: TOV (SPM) ke PSPM">
-          <SubjectJourney labels={["TOV", `PSPM ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(2).replace("Sem ", "")}`]}
-            rows={subjects.map((r) => ({ subject: r.subject, tov: r.tov_ng === null ? null : Number(r.tov_ng), p1: r.ng1 === null ? null : Number(r.ng1), p2: r.ng2 === null ? null : Number(r.ng2) }))} />
+        <Card title="Perjalanan gred" hint="Nilai gred setiap subjek: TOV semester pertama ke PSPM">
+          <SubjectJourney labels={[`TOV ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(2).replace("Sem ", "")}`]}
+            rows={subjects.map((r) => ({ subject: r.subject, tov: r.tov1_ng === null ? null : Number(r.tov1_ng), p1: r.ng1 === null ? null : Number(r.ng1), p2: r.ng2 === null ? null : Number(r.ng2) }))} />
         </Card>
         <Card title="Ringkasan">
           <ul className="space-y-3 text-sm">
             <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600" />
               <span>{reached.length ? <>Mencapai sasaran dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Belum mencapai sasaran dalam mana-mana subjek."}</span></li>
             {below.length > 0 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kred-600" />
-              <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${r.etr})`).join(", ")}</b>.</span></li>}
+              <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${latest(r).etr})`).join(", ")}</b>.</span></li>}
             {terms.length === 2 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kgold-ink" />
               <span>PNGS {Number(terms[1].pngs) >= Number(terms[0].pngs) ? "meningkat" : "menurun"} dari {fmt.n2(terms[0].pngs)} ke {fmt.n2(terms[1].pngs)} ({fmt.sign(Number(terms[1].pngs) - Number(terms[0].pngs))}).</span></li>}
             {terms.map((t) => [t.catatan1, t.catatan2].filter(Boolean).length > 0 && (
@@ -163,24 +179,29 @@ export default async function StudentProfile({
         </div>
       </Card>
 
-      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. Sasaran = satu gred di atas TOV. Lonjakan = NG PSPM − NG TOV. Min kelas untuk perbandingan.">
+      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. TOV semester pertama daripada SPM atau Diagnostik 1; TOV semester kedua = PSPM semester pertama. Sasaran = TOV + 1 gred. Lonjakan = NG PSPM − NG TOV.">
         <div className="hidden overflow-x-auto md:block print:block">
           <table className="tbl">
-            <thead><tr><th>Subjek</th><th>SPM (asas TOV)</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th>
-              <th className="text-center">PSPM {semName(1).replace("Sem ", "")}</th><th className="num">Lonjakan</th><th className="num">Min kelas</th>
-              <th className="text-center">PSPM {semName(2).replace("Sem ", "")}</th><th className="num">Lonjakan</th><th className="num">Min kelas</th></tr></thead>
+            <thead>
+              <tr><th rowSpan={2}>Subjek</th>
+                <th colSpan={5} className="border-l border-line text-center">{semName(1)}</th>
+                <th colSpan={4} className="border-l border-line text-center">{semName(2)}</th></tr>
+              <tr><th className="border-l border-line">TOV (asas)</th><th className="text-center">Sasaran</th><th className="text-center">PSPM</th><th className="num">Lonjakan</th><th className="num">Min kelas</th>
+                <th className="border-l border-line text-center">TOV</th><th className="text-center">Sasaran</th><th className="text-center">PSPM</th><th className="num">Lonjakan</th></tr>
+            </thead>
             <tbody>{subjects.map((r) => (
               <tr key={r.subject}>
                 <td><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span>
                   <Lecturers r={r} semName={semName} /></td>
-                <td className="text-xs text-muted">{r.spm_subject ? `${r.spm_subject}: ${r.spm_grade}` : "tiada"}</td>
-                <td className="text-center"><GradePill g={r.tov} /></td><td className="text-center text-xs font-semibold text-muted">{r.etr ?? "—"}</td>
+                <td className="border-l border-line"><TovCell g={r.tov1} src={r.src1} basis={r.basis1} has={r.g1 !== null} /></td>
+                <td className="text-center text-xs font-semibold text-muted">{r.etr1 ?? "—"}</td>
                 <td className="text-center"><GradePill g={r.g1} /></td>
                 <td className="num text-xs">{fmt.sign(r.s1)} {r.b1 && <span className="ml-1 rounded px-1 text-[10px] font-bold text-white" style={{ background: BAND_COLOR[r.b1] }}>{r.b1}</span>}</td>
                 <td className="num text-xs text-muted">{fmt.n2(r.c1)}</td>
+                <td className="border-l border-line text-center">{r.g2 !== null || r.tov2 ? <GradePill g={r.tov2} /> : null}{!r.tov2 && r.g2 !== null && <NoTov />}</td>
+                <td className="text-center text-xs font-semibold text-muted">{r.etr2 ?? "—"}</td>
                 <td className="text-center"><GradePill g={r.g2} /></td>
                 <td className="num text-xs">{fmt.sign(r.s2)} {r.b2 && <span className="ml-1 rounded px-1 text-[10px] font-bold text-white" style={{ background: BAND_COLOR[r.b2] }}>{r.b2}</span>}</td>
-                <td className="num text-xs text-muted">{fmt.n2(r.c2)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -190,11 +211,11 @@ export default async function StudentProfile({
             <div key={r.subject} className="px-5 py-3">
               <div className="flex items-center justify-between">
                 <p><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span></p>
-                <p className="text-xs text-muted">TOV <GradePill g={r.tov} /> · Sasaran {r.etr ?? "—"}</p>
+                <p className="text-right text-xs text-muted">TOV {r.tov1 ? <><GradePill g={r.tov1} /> <span>{r.src1} {r.basis1}</span></> : <NoTov />}</p>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p>{r.l1 && <p className="mt-1 leading-snug text-navy-900">{r.l1}</p>}</div>
-                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(2).replace("Sem ", "")}</p><p className="mt-1"><GradePill g={r.g2} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s2)}</span></p>{r.l2 && <p className="mt-1 leading-snug text-navy-900">{r.l2}</p>}</div>
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")} · sasaran {r.etr1 ?? "—"}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p>{r.l1 && <p className="mt-1 leading-snug text-navy-900">{r.l1}</p>}</div>
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(2).replace("Sem ", "")} · TOV {r.tov2 ?? "—"} · sasaran {r.etr2 ?? "—"}</p><p className="mt-1"><GradePill g={r.g2} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s2)}</span></p>{r.l2 && <p className="mt-1 leading-snug text-navy-900">{r.l2}</p>}</div>
               </div>
             </div>
           ))}

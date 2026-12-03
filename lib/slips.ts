@@ -23,7 +23,7 @@ export function slipRows(kind: "pencapaian" | "perancangan", session: string, te
        join enrolment e on e.session = tc.session and e.term = tc.term and e.class = tc.class
        join aliran a on a.code = e.aliran
        join subject sub on sub.code = tc.subject and sub.counted
-       left join v_tov tv on tv.matric = e.matric and tv.subject = tc.subject
+       left join v_tov tv on tv.session = tc.session and tv.term = tc.term and tv.matric = e.matric and tv.subject = tc.subject
        left join grade_scale gt on gt.grade = tv.grade
        left join grade_scale ge on ge.point = least(gt.point + 1, 10)
        where tc.session = $1 and tc.term = $2 and ($3::int[] is null or tc.staff_id = any($3)) and ($4::text[] is null or sub.unit = any($4))

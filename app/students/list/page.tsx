@@ -24,7 +24,7 @@ type General = {
 
 /**
  * "Tap for details": the students behind any number in the app.
- * With a subject (sub): one row per student with SPM basis, TOV, Sasaran, PSPM in both semesters, skor and Sasaran status.
+ * With a subject (sub): one row per student with TOV source, TOV, Sasaran, PSPM in both semesters, skor and Sasaran status.
  * Without: PNGS / PNGK and every subject grade for the semester.
  */
 export default async function StudentList({ searchParams }: { searchParams: Promise<Search> }) {
@@ -81,13 +81,13 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     if (f.band) w.push(`v.band = ${add(f.band)}`);
     if (f.etr === "capai") w.push(`v.ng >= v.etr_ng`);
     if (f.etr === "belum") w.push(`v.ng < v.etr_ng`);
-    const sql = `select v.matric, v.student_name, e.class, a.label aliran_label, v.subject, tv.spm_subject, tv.spm_grade,
+    const sql = `select v.matric, v.student_name, e.class, a.label aliran_label, v.subject, tv.source tov_src, tv.basis tov_basis,
               v.tov_grade tov, v.etr_grade etr, v.tov_ng, v.etr_ng, r1.grade g1, r2.grade g2, r1.ng ng1, r2.ng ng2
        from enrolment e join aliran a on a.code = e.aliran
        join v_result v on v.session = e.session and v.term = e.term and v.matric = e.matric
        left join v_result r1 on r1.session = v.session and r1.matric = v.matric and r1.subject = v.subject and r1.term = 1
        left join v_result r2 on r2.session = v.session and r2.matric = v.matric and r2.subject = v.subject and r2.term = 2
-       left join v_tov tv on tv.matric = v.matric and tv.subject = v.subject
+       left join v_tov tv on tv.session = v.session and tv.term = v.term and tv.matric = v.matric and tv.subject = v.subject
        where ${w.join(" and ")}
        order by e.class, a.label, v.student_name limit 1000`;
     [subjectRows, subjectAll] = await Promise.all([q<StudentRow>(scoped(sql), P), isLect ? q<StudentRow>(unscoped(sql), P) : Promise.resolve(null)])

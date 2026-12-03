@@ -125,13 +125,14 @@ export default async function LecturerDetail({
   // Every student this lecturer teaches in the selected semester, with the subject's results in both semesters
   const studentsP = q<StudentRow>(
     `with mine as (select distinct matric, student_name, class, aliran_label, subject from v_lecturer where session = $1 and term = $2 and staff_id = $3)
-     select m.matric, m.student_name, m.class, m.aliran_label, m.subject, max(t.spm_subject) spm_subject, max(t.spm_grade) spm_grade,
-            max(v.tov_grade) tov, max(v.etr_grade) etr, max(v.tov_ng) tov_ng, max(v.etr_ng) etr_ng,
+     select m.matric, m.student_name, m.class, m.aliran_label, m.subject, max(t.source) tov_src, max(t.basis) tov_basis,
+            max(v.tov_grade) filter (where v.term = $2) tov, max(v.etr_grade) filter (where v.term = $2) etr,
+            max(v.tov_ng) filter (where v.term = $2) tov_ng, max(v.etr_ng) filter (where v.term = $2) etr_ng,
             max(v.grade) filter (where v.term = 1) g1, max(v.grade) filter (where v.term = 2) g2,
             max(v.ng) filter (where v.term = 1) ng1, max(v.ng) filter (where v.term = 2) ng2
      from mine m
      join v_result v on v.session = $1 and v.matric = m.matric and v.subject = m.subject
-     left join v_tov t on t.matric = m.matric and t.subject = m.subject
+     left join v_tov t on t.session = $1 and t.term = $2 and t.matric = m.matric and t.subject = m.subject
      group by 1, 2, 3, 4, 5 order by m.subject, m.class, m.aliran_label, m.student_name`, [session, term, me.id]);
 
   // TOV × PSPM grade matrix for both semesters (all of this lecturer's classes)
@@ -405,8 +406,8 @@ export default async function LecturerDetail({
           </Card>
 
           <Card className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
-            hint={`Min = min NG PSPM yang ada. Sasaran dinilai pada PSPM terkini. ${students.filter((r) => etrOk(r) === false).length} pelajar belum capai sasaran.`}>
-            <StudentResults rows={students} session={session} />
+            hint={`Min = min NG PSPM yang ada. TOV, sasaran dan lonjakan bagi ${termName(term)}. ${students.filter((r) => etrOk(r, term as 1 | 2) === false).length} pelajar belum capai sasaran.`}>
+            <StudentResults rows={students} session={session} term={term as 1 | 2} />
           </Card>
         </>
       )}

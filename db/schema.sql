@@ -139,12 +139,54 @@ create table if not exists import_log (
   summary   jsonb
 );
 
+-- Diagnostic tests (Diagnostik 1 & 2 each semester), marks in % from lecturers
+-- Official STPM/Matrikulasi mark-to-grade scale: lowest mark for each grade
+create table if not exists diag_scale (
+  grade    text primary key references grade_scale(grade),
+  min_mark numeric(5,2) not null
+);
+create table if not exists diagnostic (
+  session    text not null references academic_session(code) on delete cascade,
+  term       smallint not null check (term in (1, 2)),
+  test       smallint not null check (test in (1, 2)),
+  matric     text not null references student(matric) on delete cascade,
+  subject    text not null references subject(code),
+  mark       numeric(5,2) not null check (mark between 0 and 100),
+  by_user    text,
+  updated_at timestamptz not null default now(),
+  primary key (session, term, test, matric, subject)
+);
+create index if not exists diagnostic_sts on diagnostic (session, term, subject);
+
 -- ───────────── Views ─────────────
-create or replace view v_tov as
-select sr.matric, tm.subject, g.pspm_grade as grade, sr.spm_subject, sr.grade as spm_grade
-from spm_result sr
-join tov_map tm on tm.spm_subject = sr.spm_subject
-join spm_grade_map g on g.spm_grade = sr.grade;
+-- TOV (starting grade) per session, semester, student and subject.
+--   Semester I / III: Jurusan Sains (Hayat, Fizikal, Teknologi) use SPM for Fizik, Kimia, Biologi and Add Maths subjects
+--                     (SP/DP, SK/DK, SB/DB, SM/DM via tov_map). Jurusan Perakaunan and Sains Komputer (all subjects, incl. AM/SM),
+--                     and SC/DC in every jurusan, use the Diagnostik 1 grade of Semester I / III.
+--   Semester II / IV: the PSPM I / III grade of the same subject.
+-- A student-subject with no row here has no TOV ("tiada TOV").
+drop view if exists v_tov cascade;
+create view v_tov as
+select e.session, 1 as term, e.matric, tm.subject, g.pspm_grade as grade, 'SPM'::text as source,
+       initcap(sr.spm_subject) || ' ' || sr.grade as basis
+from enrolment e
+join aliran a        on a.code = e.aliran
+join spm_result sr   on sr.matric = e.matric
+join tov_map tm      on tm.spm_subject = sr.spm_subject
+join spm_grade_map g on g.spm_grade = sr.grade
+where e.term = 1 and a.jurusan not in ('PERAKAUNAN', 'SAINS KOMPUTER') and tm.subject not in ('SC', 'DC')
+union all
+select d.session, 1, d.matric, d.subject, dg.grade, 'Diagnostik 1', trim(to_char(d.mark, 'FM990.##'), '.') || '%'
+from diagnostic d
+join enrolment e on e.session = d.session and e.term = 1 and e.matric = d.matric
+join aliran a    on a.code = e.aliran
+cross join lateral (select x.grade from diag_scale x where d.mark >= x.min_mark order by x.min_mark desc limit 1) dg
+where d.term = 1 and d.test = 1 and (a.jurusan in ('PERAKAUNAN', 'SAINS KOMPUTER') or d.subject in ('SC', 'DC'))
+union all
+select r.session, 2, r.matric, r.subject, r.grade, 'PSPM 1', 'PSPM I/III ' || r.grade
+from result r
+join grade_scale g on g.grade = r.grade
+where r.exam = 'PSPM1';
 
 -- Live definition; v_result itself is a materialized copy refreshed after each import (fast pages)
 create or replace view v_result_live as
@@ -168,7 +210,8 @@ join aliran a    on a.code = e.aliran
 join subject sub on sub.code = r.subject and sub.counted
 left join unit u on u.code = sub.unit
 left join grade_scale g  on g.grade = r.grade
-left join v_tov t        on t.matric = r.matric and t.subject = r.subject
+left join v_tov t        on t.session = r.session and t.term = case r.exam when 'PSPM1' then 1 else 2 end
+                        and t.matric = r.matric and t.subject = r.subject
 left join grade_scale gt on gt.grade = t.grade
 left join grade_scale ge on ge.point = least(gt.point + 1, 10);
 
@@ -202,23 +245,7 @@ create index if not exists teaching_class_idx on teaching (session, term, class,
 
 
 -- ───────── Diagnostic tests (Diagnostik 1 & 2 each semester), marks in % from lecturers ─────────
--- Official STPM/Matrikulasi mark-to-grade scale: lowest mark for each grade
-create table if not exists diag_scale (
-  grade    text primary key references grade_scale(grade),
-  min_mark numeric(5,2) not null
-);
-create table if not exists diagnostic (
-  session    text not null references academic_session(code) on delete cascade,
-  term       smallint not null check (term in (1, 2)),
-  test       smallint not null check (test in (1, 2)),
-  matric     text not null references student(matric) on delete cascade,
-  subject    text not null references subject(code),
-  mark       numeric(5,2) not null check (mark between 0 and 100),
-  by_user    text,
-  updated_at timestamptz not null default now(),
-  primary key (session, term, test, matric, subject)
-);
-create index if not exists diagnostic_sts on diagnostic (session, term, subject);
+
 
 -- One row per diagnostic mark, with grade/NG from the scale, class/programme of that semester, TOV and ETR.
 -- Stored (materialized) for speed; refreshed after every diagnostic upload and every other data upload.
@@ -238,7 +265,7 @@ join aliran a    on a.code = e.aliran
 join subject sub on sub.code = d.subject and sub.counted
 cross join lateral (select x.grade from diag_scale x where d.mark >= x.min_mark order by x.min_mark desc limit 1) dg
 join grade_scale g       on g.grade = dg.grade
-left join v_tov t        on t.matric = d.matric and t.subject = d.subject
+left join v_tov t        on t.session = d.session and t.term = d.term and t.matric = d.matric and t.subject = d.subject
 left join grade_scale gt on gt.grade = t.grade
 left join grade_scale ge on ge.point = least(gt.point + 1, 10);
 create unique index if not exists v_diag_pk on v_diag (session, term, test, matric, subject);

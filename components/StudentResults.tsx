@@ -4,7 +4,8 @@ import { fmt } from "@/components/ui";
 
 export type StudentRow = {
   matric: string; student_name: string; class: string; aliran_label: string; subject: string;
-  spm_subject: string | null; spm_grade: string | null; tov: string | null; etr: string | null;
+  /** TOV of the selected semester and where it came from: SPM, Diagnostik 1 or PSPM 1. */
+  tov_src: string | null; tov_basis: string | null; tov: string | null; etr: string | null;
   tov_ng: string | null; etr_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
 };
 
@@ -28,6 +29,10 @@ function G({ g }: { g: string | null }) {
     style={{ background: GRADE_COLOR[g] ?? "#e2e5ef", color: DARK.has(g) ? "#fff" : "#1a1f3d" }}>{g}</span>;
 }
 
+function NoTov() {
+  return <span className="whitespace-nowrap rounded-full bg-kred-50 px-2 py-0.5 text-[11px] font-semibold text-kred-700">Tiada TOV</span>;
+}
+
 function Etr({ r, term }: { r: StudentRow; term?: 1 | 2 }) {
   const ok = etrOk(r, term);
   if (ok === null) return <span className="text-xs text-muted">—</span>;
@@ -36,8 +41,8 @@ function Etr({ r, term }: { r: StudentRow; term?: 1 | 2 }) {
     : <span className="rounded-full bg-kred-50 px-2 py-0.5 text-xs font-semibold text-kred-700">Belum</span>;
 }
 
-/** Every student the lecturer teaches: SPM basis, TOV, Sasaran, PSPM in both semesters, min NG and Sasaran status. */
-/** Skor = NG PSPM − NG TOV for the given (or latest) semester. */
+/** Every student the lecturer teaches: TOV and its source, Sasaran, PSPM in both semesters, min NG and Sasaran status. */
+/** Lonjakan = NG PSPM − NG TOV for the given (or latest) semester. */
 export const skorOf = (r: StudentRow, term?: 1 | 2) => {
   const ng = term === 1 ? r.ng1 : term === 2 ? r.ng2 : r.ng2 ?? r.ng1;
   return ng === null || r.tov_ng === null ? null : Number(ng) - Number(r.tov_ng);
@@ -57,7 +62,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
         <table className="tbl text-sm">
           <thead>
             <tr>
-              <th className="w-8">#</th><th>Pelajar</th><th>Kelas</th><th>SPM (asas TOV)</th>
+              <th className="w-8">#</th><th>Pelajar</th><th>Kelas</th><th>Asas TOV</th>
               <th className="text-center">TOV</th><th className="text-center">Sasaran</th>
               <th className="text-center">PSPM I / III</th><th className="text-center">PSPM II / IV</th>
               <th className="num">Min NG</th><th className="num">Lonjakan</th><th className="text-center">Capai?</th>
@@ -70,7 +75,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
                 <td><Link href={href(r)} className="font-medium text-navy-900 hover:underline">{r.student_name}</Link>
                   <span className="block text-xs text-muted">{r.matric}</span></td>
                 <td className="whitespace-nowrap text-xs">{r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject && <span className="block text-muted">{r.subject}</span>}</td>
-                <td className="text-xs text-muted">{r.spm_subject ? `${r.spm_subject}: ${r.spm_grade}` : "tiada"}</td>
+                <td className="text-xs text-muted">{r.tov ? `${r.tov_src}: ${r.tov_basis}` : <NoTov />}</td>
                 <td className="text-center"><G g={r.tov} /></td>
                 <td className="text-center text-xs font-semibold text-muted">{r.etr ?? "—"}</td>
                 <td className="text-center"><G g={r.g1} /></td>
@@ -93,7 +98,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
               <Etr r={r} term={term} />
             </div>
             <p className="mt-0.5 text-xs text-muted">
-              {r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject ? ` · ${r.subject}` : ""} · SPM {r.spm_subject ? `${r.spm_subject} ${r.spm_grade}` : "tiada"}
+              {r.class} · {SHORT[r.aliran_label] ?? r.aliran_label}{multiSubject ? ` · ${r.subject}` : ""} · {r.tov ? `TOV ${r.tov_src} ${r.tov_basis}` : "Tiada TOV"}
             </p>
             <div className="mt-2 grid grid-cols-5 gap-1 text-center text-[11px] text-muted">
               <div>TOV<div className="mt-0.5"><G g={r.tov} /></div></div>
@@ -102,7 +107,7 @@ export function StudentResults({ rows, session, term }: { rows: StudentRow[]; se
               <div>PSPM {sem(r, 2)}<div className="mt-0.5"><G g={r.g2} /></div></div>
               <div>Min NG<div className="mt-0.5 text-sm font-bold text-navy-900 tabular-nums">{n2(minNg(r))}</div></div>
             </div>
-            {skorOf(r, term) !== null && <p className="mt-1.5 text-right text-[11px] text-muted">Skor vs TOV <span className={`font-semibold ${fmt.tone(skorOf(r, term))}`}>{fmt.sign(skorOf(r, term))}</span></p>}
+            {skorOf(r, term) !== null && <p className="mt-1.5 text-right text-[11px] text-muted">Lonjakan <span className={`font-semibold ${fmt.tone(skorOf(r, term))}`}>{fmt.sign(skorOf(r, term))}</span></p>}
           </Link>
         ))}
       </div>

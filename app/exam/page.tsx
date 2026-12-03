@@ -94,7 +94,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Analisis peperiksaan" sub="Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV (gred SPM) dan min nasional BMKPM.">
+      <PageHeader title="Analisis peperiksaan" sub="Prestasi PSPM mengikut subjek, kelas dan pensyarah, berbanding TOV dan min nasional BMKPM.">
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(t)} className="input">
@@ -234,7 +234,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               </Card>
             </section>
           )}
-          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV = gred SPM subjek berkaitan ditukar ke skala PSPM. Sasaran = satu gred di atas TOV. Lonjakan = NG PSPM − NG TOV. Beza lonjakan = lonjakan kumpulan tolak lonjakan min KMK.</p>
+          <p className="mt-6 text-xs text-muted">NG = nilai gred (A = 4.00). TOV Sem I / III = gred SPM (Sains) atau Diagnostik 1 (Perakaunan, Sains Komputer, SC/DC); TOV Sem II / IV = gred PSPM I / III. Sasaran = satu gred di atas TOV. Lonjakan = NG PSPM − NG TOV. Beza lonjakan = lonjakan kumpulan tolak lonjakan min KMK.</p>
         </>
       )}
     </>
