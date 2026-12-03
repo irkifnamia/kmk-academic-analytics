@@ -68,10 +68,10 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
     const tovV = k === "pct_am" ? roster.tov_am : k === "pct_fail" ? roster.tov_fail : null;
     return `${k === "ng" ? "" : `TOV ${tovV === null ? "—" : `${fmt.n0(tovV)}%`} · `}D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
   };
-  /** What the podium covers, e.g. "SM · SDS · Sem II / IV" */
-  const podScope = [scope.sub || `Semua subjek (${subjects.join(", ")})`, scope.sis ? SISTEM[scope.sis] : "", scope.jur ? jur(scope.jur) : "", sem].filter(Boolean).join(" · ");
   const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
+  /** What the podium covers, e.g. "SM · SDS · Sem II / IV" */
+  const podScope = [scope.sub || `Semua subjek (${subjects.join(", ")})`, scope.sis ? SISTEM[scope.sis] : "", scope.jur ? jur(scope.jur) : "", sem].filter(Boolean).join(" · ");
 
   const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
   const tov = rankWithin(d.tovClasses, (r) => (r.ng === null ? null : Number(r.ng)));
