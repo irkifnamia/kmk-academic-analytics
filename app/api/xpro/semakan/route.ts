@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, sapText, sapWon, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 
 /** JK XPRO checking sheet: every lecturer in scope with the figures behind each award, plus the class breakdown. */
 export async function GET(req: NextRequest) {
@@ -25,15 +25,15 @@ export async function GET(req: NextRequest) {
     { header: "Kod", key: "code", width: 8 }, { header: "Pensyarah", key: "name", width: 38 }, { header: "Unit", key: "unit", width: 18 },
     { header: "Subjek", key: "subject", width: 8 }, { header: "Sistem", key: "sistem", width: 9 }, { header: "Pelajar", key: "n", width: 8 },
     { header: "Min NG", key: "ng", width: 9 }, { header: "Min BMKPM", key: "bmkpm", width: 11 }, { header: "Beza BMKPM", key: "beza", width: 11 },
-    { header: "Lonjakan", key: "lj", width: 9 }, { header: "Band", key: "band", width: 6 }, { header: "Kedudukan", key: "rank", width: 10 },
-    ...kinds.map((k) => ({ header: AWARD_NAME[k], key: k, width: 10 })),
+    { header: "Lonjakan", key: "lj", width: 9 }, { header: "Band", key: "band", width: 6 }, { header: "Kedudukan Sapphire (jurusan)", key: "rank", width: 30 },
+    ...kinds.map((k) => ({ header: AWARD_NAME[k], key: k, width: k === "sapphire" ? 26 : 10 })),
   ];
   for (const r of rows) {
     ws.addRow({
       code: r.code, name: r.name, unit: r.unit, subject: r.subject, sistem: SISTEM[r.aliran_label], n: r.n,
       ng: num(r.ng), bmkpm: num(r.bmkpm), beza: r.bmkpm === null ? null : Math.round((Number(r.ng) - Number(r.bmkpm)) * 100) / 100,
-      lj: num(r.lonjakan), band: r.band, rank: `${r.rank} / ${r.of}`,
-      ...Object.fromEntries(kinds.map((k) => [k, r[k] ? "Ya" : ""])),
+      lj: num(r.lonjakan), band: r.band, rank: sapText(r),
+      ...Object.fromEntries(kinds.map((k) => [k, r[k] ? (k === "sapphire" ? `Ya: ${sapWon(r)}` : "Ya") : ""])),
     });
   }
   const ws2 = wb.addWorksheet("Kelas");

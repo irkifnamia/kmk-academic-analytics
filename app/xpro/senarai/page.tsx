@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardsFor, hasAward, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { lecturerAwards, awardsFor, hasAward, sapWon, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { Restricted, Empty } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "@/app/kecemerlangan/cetak/AutoPrint";
@@ -53,10 +53,10 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
 
         {!rows.length ? <div className="mt-6"><Empty>Tiada penerima untuk pilihan ini.</Empty></div> : (
           <table className="official mt-6 w-[99.5%] table-fixed text-[13px] print:text-[11px]">
-            <colgroup><col className="w-[6%]" /><col className="w-[33%]" /><col className="w-[15%]" /><col className="w-[8%]" /><col className="w-[9%]" /><col className="w-[11%]" /><col className="w-[18%]" /></colgroup>
+            <colgroup><col className="w-[6%]" /><col className="w-[34%]" /><col className="w-[15%]" /><col className="w-[8%]" /><col className="w-[9%]" /><col className="w-[28%]" /></colgroup>
             <thead><tr className="font-bold">
               <th className="w-10 text-center">Bil</th><th className="text-left">Pensyarah</th><th className="text-left">Unit</th>
-              <th className="text-center">Subjek</th><th className="text-center">Sistem</th><th className="text-center">Kedu&shy;dukan</th><th className="text-left">Anugerah</th>
+              <th className="text-center">Subjek</th><th className="text-center">Sistem</th><th className="text-left">Anugerah</th>
             </tr></thead>
             <tbody>
               {rows.map((r, i) => (
@@ -66,15 +66,14 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
                   <td>{r.unit}</td>
                   <td className="text-center">{r.subject}</td>
                   <td className="whitespace-nowrap text-center">{SISTEM[r.aliran_label]}</td>
-                  <td className="whitespace-nowrap text-center">{r.rank} / {r.of}</td>
-                  <td className="break-words">{kinds.filter((k) => r[k]).map((k) => AWARD_NAME[k]).join(", ")}</td>
+                                    <td className="break-words">{kinds.filter((k) => r[k]).map((k) => (k === "sapphire" ? `Sapphire (${sapWon(r)})` : AWARD_NAME[k])).join(", ")}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <p className="mt-4 text-[10px] text-gray-600">
-          Kedudukan: kedudukan min NG pensyarah dalam subjek dan sistem yang sama (seri berkongsi kedudukan).
+          Sapphire dinilai bagi setiap jurusan; nombor dalam kurungan ialah kedudukan min NG pensyarah bagi pelajar jurusan itu dalam subjek dan sistem yang sama (seri berkongsi kedudukan).
           Dijana {new Date().toLocaleDateString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "long" })} melalui KMK Academic Analytics.
         </p>
       </article>

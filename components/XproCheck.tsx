@@ -4,6 +4,8 @@ import { Fragment, useMemo, useState } from "react";
 export type CheckRow = {
   key: string; code: string; name: string; unit: string | null; subject: string; sistem: string; sistemOrder: number;
   n: number; ng: number; bmkpm: number | null; lonjakan: number | null; band: string | null; rank: number; of: number;
+  /** Sapphire rank in each jurusan, e.g. "Hayat 2/15 · Fizikal 4/10". */
+  sapText: string;
   awards: Record<string, boolean>;
   classes: { class: string; n: number; ng: number; lonjakan: number | null }[];
 };
@@ -25,7 +27,7 @@ export function XproCheck({ rows, kinds, names, colors }: { rows: CheckRow[]; ki
     { id: "bm", label: "Min BMKPM", num: true, get: (r) => r.bmkpm },
     { id: "beza", label: "Beza BMKPM", num: true, get: (r) => (r.bmkpm === null ? null : r.ng - r.bmkpm) },
     { id: "lj", label: "Lonjakan", num: true, get: (r) => r.lonjakan },
-    { id: "rank", label: "Kedudukan", num: true, get: (r) => r.rank },
+    { id: "rank", label: "Kedudukan (jurusan)", get: (r) => r.rank },
   ];
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 }>({ id: "sub", dir: 1 });
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -76,7 +78,7 @@ export function XproCheck({ rows, kinds, names, colors }: { rows: CheckRow[]; ki
                   <td className="num text-muted">{n2(r.bmkpm)}</td>
                   <td className={`num ${beza === null ? "" : beza > 0 ? "pos font-semibold" : "neg"}`}>{sign(beza)}</td>
                   <td className="num">{sign(r.lonjakan)} <span className="text-[11px] text-muted">{r.band ?? ""}</span></td>
-                  <td className="num whitespace-nowrap">{r.rank} / {r.of}</td>
+                  <td className="whitespace-nowrap text-left text-xs">{r.sapText}</td>
                   {kinds.map((k) => <td key={k} className="text-center">{mark(r.awards[k], k)}</td>)}
                 </tr>
                 {isOpen && (

@@ -206,7 +206,7 @@ export default async function GuidePage() {
               <Term t="Emas">Sem I / III dan II / IV. Min NG pensyarah lebih tinggi daripada min BMKPM bagi subjek dan sistem yang sama.</Term>
               <Term t="Opal">Sem I / III dan II / IV. Lonjakan cemerlang: lonjakan pensyarah +0.33 ke atas (band A atau A*).</Term>
               <Term t="Amethyst">Sem II / IV sahaja. Mencapai lonjakan: lonjakan pensyarah 0.00 hingga bawah +0.33 (band B). Band A atau A* menerima Opal, bukan Amethyst.</Term>
-              <Term t="Sapphire">Sem I / III dan II / IV. 5 min NG tertinggi bagi setiap subjek dan sistem, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi kedudukan, jadi penerima boleh lebih daripada 5 orang.</Term>
+              <Term t="Sapphire">Sem I / III dan II / IV. Dinilai berasingan bagi setiap jurusan (Sains Hayat, Sains Fizikal, Sains Teknologi, Sains Komputer, Perakaunan) dalam setiap subjek dan sistem: 5 min NG tertinggi pensyarah bagi pelajar jurusan itu, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi kedudukan, jadi penerima boleh lebih daripada 5 orang. Contoh: SK SDS mempunyai tiga kategori Sapphire, iaitu Hayat, Fizikal dan Teknologi.</Term>
               <Term t="Lencana">Penerima anugerah memaparkan lencana pada profil pensyarah bagi PSPM yang dipilih.</Term>
               <Term t="Gabungan gred">Gred empat subjek pelajar, dikira mengikut bilangan setiap gred. Disusun dari 4A, 3A 1A−, 3A 1B+ hingga 4F.</Term>
               <Term t="Near miss">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A. Boleh dinilai berdasarkan TOV (sebelum PSPM) atau keputusan PSPM.</Term>
@@ -215,7 +215,7 @@ export default async function GuidePage() {
               <Term t="Akses Kecemerlangan">JK Kecemerlangan (dilantik oleh admin, boleh lebih daripada seorang), Admin dan Pengurusan: semua pelajar dan semua subjek. Ketua Unit dan Ketua Jabatan: pelajar yang mengambil subjek unit atau jabatan sendiri, dan near miss bagi subjek itu sahaja.</Term>
               <Term t="Lantikan">Admin melantik ahli JK di halaman Pengguna. Satu unit boleh mempunyai lebih daripada seorang ahli JK XPRO. JK Kecemerlangan ialah satu jawatankuasa untuk seluruh kolej.</Term>
             </dl>
-            <Eg>Subjek SM SDS mempunyai min NG pensyarah 3.98, 3.96, 3.96, 3.93, 3.90, 3.90, 3.88. Kedudukan: 1, 2, 2, 3, 4, 4, 5. Ketujuh-tujuh pensyarah menerima Sapphire.</Eg>
+            <Eg>SM SDS, jurusan Hayat: min NG pensyarah bagi pelajar Hayat 3.98, 3.96, 3.96, 3.93, 3.90, 3.90, 3.88. Kedudukan: 1, 2, 2, 3, 4, 4, 5. Ketujuh-tujuh pensyarah menerima Sapphire (Hayat).</Eg>
           </Sec>
 
           <Sec id="sistem" title="Sistem dan semester">

@@ -7,16 +7,34 @@ import { q } from "./db";
  *  - EMAS:     lecturer's min NG is above the BMKPM (national) min NG for the same subject and sistem.
  *  - OPAL:     lecturer's lonjakan min (NG PSPM − NG TOV, 2 d.p.) is in band A or A* (Cemerlang).
  *  - AMETHYST: PSPM Sem II / IV only: lonjakan min in band B (Sangat Baik), i.e. reached lonjakan but below OPAL.
- *  - SAPPHIRE: lecturer's min NG (2 d.p.) is among the five highest values in that subject and sistem.
- *              Ties share a rank, so more than five lecturers can receive it.
+ *  - SAPPHIRE: judged separately for each jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) within a subject and sistem:
+ *              the lecturer's min NG over their students of that jurusan (2 d.p.) is among the five highest values.
+ *              Ties share a rank, so more than five lecturers can receive it. A lecturer can win it in several jurusan.
  */
 export type AwardRow = {
   staff_id: number; code: string; name: string; unit: string | null;
   subject: string; aliran_label: string; n: number; classes: number;
-  ng: string; bmkpm: string | null; rank: number; of: number;
+  ng: string; bmkpm: string | null;
+  /** Best (lowest) Sapphire rank over the lecturer's jurusan categories, and that category's size. */
+  rank: number; of: number;
+  /** Sapphire categories: one per jurusan the lecturer teaches in this subject and sistem. */
+  sap: SapCat[];
   lonjakan: string | null; band: string | null;
   emas: boolean; opal: boolean; amethyst: boolean; sapphire: boolean;
 };
+
+export type SapCat = { jurusan: string; n: number; ng: string; rank: number; of: number; won: boolean };
+
+/** Short jurusan names used in Sapphire categories. */
+export const JURUSAN: Record<string, string> = {
+  "SAINS HAYAT": "Hayat", "SAINS FIZIKAL": "Fizikal", "SAINS TEKNOLOGI": "Teknologi", "SAINS KOMPUTER": "Komputer", PERAKAUNAN: "Perakaunan",
+};
+export const JURUSAN_ORDER = ["SAINS HAYAT", "SAINS FIZIKAL", "SAINS TEKNOLOGI", "SAINS KOMPUTER", "PERAKAUNAN"];
+export const jur = (j: string) => JURUSAN[j] ?? j;
+/** "Hayat 2/15 · Fizikal 4/10" */
+export const sapText = (r: AwardRow) => r.sap.map((c) => `${jur(c.jurusan)} ${c.rank}/${c.of}`).join(" · ");
+/** Sapphire categories won, e.g. "Sapphire (Hayat #2, Fizikal #4)". */
+export const sapWon = (r: AwardRow) => r.sap.filter((c) => c.won).map((c) => `${jur(c.jurusan)} #${c.rank}`).join(", ");
 
 export type AwardKind = "emas" | "opal" | "amethyst" | "sapphire";
 export const AWARD_KINDS: AwardKind[] = ["emas", "opal", "amethyst", "sapphire"];
@@ -27,7 +45,7 @@ export const AWARD_RULE: Record<AwardKind, string> = {
   emas: "Melepasi min BMKPM",
   opal: "Lonjakan cemerlang (A / A*)",
   amethyst: "Mencapai lonjakan (B)",
-  sapphire: "5 min NG tertinggi",
+  sapphire: "5 min NG tertinggi setiap jurusan",
 };
 
 export const SISTEM: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
@@ -40,22 +58,37 @@ export async function lecturerAwards(session: string, term: number, staffId?: nu
        select staff_id, subject, aliran_label, count(distinct matric)::int n, count(distinct class)::int classes,
               round(avg(ng), 2) ng, round(avg(score), 2) lonjakan
        from v_lecturer where session = $1 and term = $2 group by 1, 2, 3),
-     ranked as (
-       select lr.*, dense_rank() over (partition by subject, aliran_label order by ng desc)::int rank,
-              count(*) over (partition by subject, aliran_label)::int "of",
-              (select b.code from achievement_band b where lr.lonjakan is not null and b.min_score <= lr.lonjakan order by b.min_score desc limit 1) band
-       from lr)
-     select r.staff_id, st.code, st.name, st.unit, r.subject, r.aliran_label, r.n, r.classes, r.ng, bm.ng_bmkpm bmkpm, r.rank, r."of",
+     banded as (
+       select lr.*, (select b.code from achievement_band b where lr.lonjakan is not null and b.min_score <= lr.lonjakan order by b.min_score desc limit 1) band
+       from lr),
+     -- Sapphire: ranked within subject × sistem × jurusan
+     lj as (
+       select staff_id, subject, aliran_label, jurusan, count(distinct matric)::int n, round(avg(ng), 2) ng
+       from v_lecturer where session = $1 and term = $2 group by 1, 2, 3, 4),
+     ljr as (
+       select lj.*, dense_rank() over (partition by subject, aliran_label, jurusan order by ng desc)::int rank,
+              count(*) over (partition by subject, aliran_label, jurusan)::int "of"
+       from lj),
+     sap as (
+       select staff_id, subject, aliran_label,
+              json_agg(json_build_object('jurusan', jurusan, 'n', n, 'ng', ng, 'rank', rank, 'of', "of", 'won', rank <= 5)
+                       order by array_position(array['SAINS HAYAT','SAINS FIZIKAL','SAINS TEKNOLOGI','SAINS KOMPUTER','PERAKAUNAN'], jurusan)) cats,
+              bool_or(rank <= 5) won, min(rank) best,
+              (array_agg("of" order by rank, "of" desc))[1] best_of
+       from ljr group by 1, 2, 3)
+     select r.staff_id, st.code, st.name, st.unit, r.subject, r.aliran_label, r.n, r.classes, r.ng, bm.ng_bmkpm bmkpm,
+            sp.best::int rank, sp.best_of::int "of", sp.cats sap,
             r.lonjakan, r.band,
             coalesce(r.ng > bm.ng_bmkpm, false) emas,
             coalesce(r.band in ('A', 'A*'), false) opal,
             coalesce($2::int = 2 and r.band = 'B', false) amethyst,
-            r.rank <= 5 sapphire
-     from ranked r join staff st on st.id = r.staff_id
+            coalesce(sp.won, false) sapphire
+     from banded r join staff st on st.id = r.staff_id
+     join sap sp on sp.staff_id = r.staff_id and sp.subject = r.subject and sp.aliran_label = r.aliran_label
      left join benchmark bm on bm.session = $1 and bm.term = $2 and bm.subject = r.subject and bm.aliran_label = r.aliran_label
      join subject sb on sb.code = r.subject
      where ($3::int is null or r.staff_id = $3) and ($4::text[] is null or sb.unit = any($4))
-     order by r.subject, array_position(array['SDS-1|2','SES-1|2','SES-3|4'], r.aliran_label), r.rank, st.code`,
+     order by r.subject, array_position(array['SDS-1|2','SES-1|2','SES-3|4'], r.aliran_label), sp.best, st.code`,
     [session, term, staffId ?? null, units]);
 }
 

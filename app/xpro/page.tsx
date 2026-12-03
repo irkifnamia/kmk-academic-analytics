@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardClasses, awardsFor, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
+import { lecturerAwards, awardClasses, awardsFor, jur, sapText, sapWon, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
 import { XproCheck, type CheckRow } from "@/components/XproCheck";
@@ -88,11 +88,23 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const recipients = rows.filter(hasAward);
   const C = (k: AwardKind) => AWARD_STYLE[k].fill;
   const qs = new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub }).filter(([, v]) => v))).toString();
+  // Sapphire categories: subject × sistem × jurusan, each with its lecturers' figures for that jurusan's students
+  type SapEntry = { r: AwardRow; ng: number; n: number; rank: number; won: boolean };
+  const sapMap = new Map<string, { key: string; subject: string; aliran_label: string; jurusan: string; rows: SapEntry[] }>();
+  for (const r of rows) for (const c of r.sap) {
+    const key = `${r.subject}|${r.aliran_label}|${c.jurusan}`;
+    let g = sapMap.get(key);
+    if (!g) sapMap.set(key, g = { key, subject: r.subject, aliran_label: r.aliran_label, jurusan: c.jurusan, rows: [] });
+    g.rows.push({ r, ng: Number(c.ng), n: c.n, rank: c.rank, won: c.won });
+  }
+  const sapGroups = [...sapMap.values()].sort((a, b) => a.subject.localeCompare(b.subject)
+    || SISTEM_ORDER.indexOf(a.aliran_label) - SISTEM_ORDER.indexOf(b.aliran_label) || JURUSAN_ORDER.indexOf(a.jurusan) - JURUSAN_ORDER.indexOf(b.jurusan));
+  for (const g of sapGroups) g.rows.sort((a, b) => a.rank - b.rank || a.r.code.localeCompare(b.r.code));
   const check: CheckRow[] = rows.map((r) => ({
     key: `${r.code}|${r.subject}|${r.aliran_label}`, code: r.code, name: r.name, unit: r.unit, subject: r.subject,
     sistem: SISTEM[r.aliran_label], sistemOrder: SISTEM_ORDER.indexOf(r.aliran_label), n: r.n, ng: Number(r.ng),
     bmkpm: r.bmkpm === null ? null : Number(r.bmkpm), lonjakan: r.lonjakan === null ? null : Number(r.lonjakan), band: r.band,
-    rank: r.rank, of: r.of, awards: Object.fromEntries(kinds.map((k) => [k, r[k]])),
+    rank: r.rank, of: r.of, sapText: sapText(r), awards: Object.fromEntries(kinds.map((k) => [k, r[k]])),
     classes: classRows.filter((c) => c.staff_id === r.staff_id && c.subject === r.subject && c.aliran_label === r.aliran_label)
       .map((c) => ({ class: c.class, n: c.n, ng: Number(c.ng), lonjakan: c.lonjakan === null ? null : Number(c.lonjakan) })),
   }));
@@ -153,7 +165,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                       emas: "Min NG PSPM pensyarah lebih tinggi daripada min BMKPM (nasional) bagi subjek dan sistem yang sama.",
                       opal: "Lonjakan min pelajar pensyarah (NG PSPM − NG TOV) +0.33 ke atas, iaitu band A (Cemerlang 1) atau A* (Cemerlang 2).",
                       amethyst: "Lonjakan min dalam band B (Sangat Baik): 0.00 hingga bawah +0.33. Pensyarah yang mencapai band A atau A* menerima Opal.",
-                      sapphire: "Lima nilai min NG tertinggi (2 titik perpuluhan) bagi setiap subjek dan sistem. Seri berkongsi kedudukan, jadi penerima boleh melebihi 5 orang.",
+                      sapphire: "Lima nilai min NG tertinggi (2 titik perpuluhan) bagi setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) dalam setiap subjek dan sistem, dikira daripada pelajar jurusan itu sahaja. Seri berkongsi kedudukan.",
                     }[k]}</p>
                   </div>
                 ))}
@@ -188,28 +200,28 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             </Card>
           </div>
 
-          <h2 className="section-title mt-8 inline-flex items-center gap-2"><AwardIcon kind="sapphire" className="h-5 w-5" />Sapphire: 5 min NG tertinggi</h2>
-          <p className="hint mb-3">Bar menunjukkan min NG pensyarah. Nombor dalam bulatan ialah kedudukan; kedudukan sama bermakna seri.</p>
+          <h2 className="section-title mt-8 inline-flex items-center gap-2"><AwardIcon kind="sapphire" className="h-5 w-5" />Sapphire: 5 min NG tertinggi setiap jurusan</h2>
+          <p className="hint mb-3">Dinilai berasingan bagi setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) dalam setiap subjek dan sistem. Bar ialah min NG pensyarah bagi pelajar jurusan itu (bilangan pelajar dalam kurungan). Nombor dalam bulatan ialah kedudukan; kedudukan sama bermakna seri.</p>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {groups.map((g) => {
-              const top = g.rows.filter((r) => r.sapphire);
-              const min = Math.min(...top.map((r) => Number(r.ng))) - 0.05;
+            {sapGroups.map((g) => {
+              const top = g.rows.filter((x) => x.won);
+              const min = Math.min(...top.map((x) => x.ng)) - 0.05;
               return (
-                <Card key={g.subject + g.aliran_label} title={`${g.subject} · ${SISTEM[g.aliran_label]}`}
-                  hint={`${g.rows.length} pensyarah${g.bmkpm !== null ? ` · min BMKPM ${g.bmkpm.toFixed(2)}` : ""}`}>
+                <Card key={g.key} title={`${g.subject} · ${SISTEM[g.aliran_label]} · ${jur(g.jurusan)}`}
+                  hint={`${g.rows.length} pensyarah mengajar pelajar ${jur(g.jurusan)}`}>
                   <ol className="space-y-2">
-                    {top.map((r) => (
-                      <li key={r.code} className="grid grid-cols-[1.75rem_1fr] items-center gap-2">
-                        <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${r.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{r.rank}</span>
+                    {top.map((x) => (
+                      <li key={x.r.code} className="grid grid-cols-[1.75rem_1fr] items-center gap-2">
+                        <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${x.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{x.rank}</span>
                         <div className="min-w-0">
                           <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <Who r={r} className="truncate font-medium text-navy-900">
-                              {r.code} <span className="font-normal text-muted">{r.name}</span>
+                            <Who r={x.r} className="truncate font-medium text-navy-900">
+                              {x.r.code} <span className="font-normal text-muted">{x.r.name}</span>
                             </Who>
-                            <span className="shrink-0 font-semibold tabular-nums text-navy-900">{fmt.n2(r.ng)}</span>
+                            <span className="shrink-0 font-semibold tabular-nums text-navy-900">{x.ng.toFixed(2)} <span className="text-[11px] font-normal text-muted">({x.n})</span></span>
                           </div>
                           <div className="mt-1 h-1.5 rounded-full bg-paper">
-                            <div className="h-full rounded-full" style={{ background: C("sapphire"), width: `${Math.max(4, ((Number(r.ng) - min) / (4 - min)) * 100)}%` }} />
+                            <div className="h-full rounded-full" style={{ background: C("sapphire"), width: `${Math.max(4, ((x.ng - min) / (4 - min)) * 100)}%` }} />
                           </div>
                         </div>
                       </li>
@@ -239,7 +251,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
               <table className="tbl text-sm">
                 <thead><tr>
                   <th className="text-left">Pensyarah</th><th className="text-left">Unit</th><th className="text-left">Subjek</th><th className="text-left">Sistem</th>
-                  <th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">Min BMKPM</th><th className="num">Lonjakan</th><th className="num">Kedudukan</th><th className="text-left">Anugerah</th>
+                  <th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">Min BMKPM</th><th className="num">Lonjakan</th><th className="text-left">Kedudukan (jurusan)</th><th className="text-left">Anugerah</th>
                 </tr></thead>
                 <tbody>
                   {recipients.map((r) => (
@@ -249,9 +261,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                       <td className="text-left">{r.subject}</td><td className="text-left">{SISTEM[r.aliran_label]}</td>
                       <td className="num">{r.n}</td><td className="num font-semibold">{fmt.n2(r.ng)}</td><td className="num">{fmt.n2(r.bmkpm)}</td>
                       <td className="num">{fmt.sign(r.lonjakan)} <span className="text-[11px] text-muted">{r.band}</span></td>
-                      <td className="num">{r.rank} / {r.of}</td>
+                      <td className="whitespace-nowrap text-left text-xs">{sapText(r)}</td>
                       <td className="text-left"><div className="flex flex-wrap gap-1">
-                        {kinds.filter((k) => r[k]).map((k) => <AwardBadge key={k} kind={k}>{AWARD_NAME[k]}</AwardBadge>)}
+                        {kinds.filter((k) => r[k]).map((k) => <AwardBadge key={k} kind={k}>{AWARD_NAME[k]}{k === "sapphire" ? ` (${sapWon(r)})` : ""}</AwardBadge>)}
                       </div></td>
                     </tr>
                   ))}

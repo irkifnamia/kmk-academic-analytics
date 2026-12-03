@@ -1,4 +1,4 @@
-import { lecturerAwards, awardsFor, hasAward, AWARD_NAME, SISTEM } from "@/lib/awards";
+import { lecturerAwards, awardsFor, hasAward, jur, AWARD_NAME, SISTEM } from "@/lib/awards";
 import { AwardBadge } from "@/components/AwardBadge";
 import Link from "next/link";
 import { GRADES } from "@/components/palette";
@@ -188,10 +188,10 @@ export default async function LecturerDetail({
         {awards.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`Anugerah XPRO, ${termName(term)}`}>
             {awards.flatMap((a) => [
-              ...awardsFor(term).filter((k) => a[k]).map((k) => (
-                <AwardBadge key={`${k}${a.subject}${a.aliran_label}`} kind={k}>
-                  {AWARD_NAME[k]}{k === "sapphire" ? ` #${a.rank}` : ""} · {a.subject} {SISTEM[a.aliran_label]}
-                </AwardBadge>)),
+              ...awardsFor(term).filter((k) => a[k] && k !== "sapphire").map((k) => (
+                <AwardBadge key={`${k}${a.subject}${a.aliran_label}`} kind={k}>{AWARD_NAME[k]} · {a.subject} {SISTEM[a.aliran_label]}</AwardBadge>)),
+              ...a.sap.filter((c) => c.won).map((c) => (
+                <AwardBadge key={`s${a.subject}${a.aliran_label}${c.jurusan}`} kind="sapphire">Sapphire #{c.rank} · {a.subject} {SISTEM[a.aliran_label]} {jur(c.jurusan)}</AwardBadge>)),
             ])}
           </div>
         )}
