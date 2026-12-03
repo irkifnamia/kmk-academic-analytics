@@ -25,7 +25,7 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
 
 export { default as Filters } from "./Filters";
 
-export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg" }) {
+export function Stat({ label, value, sub, tone }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg" }) {
   return (
     <div className="stat">
       <p className="stat-label">{label}</p>
