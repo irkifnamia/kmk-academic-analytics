@@ -29,6 +29,25 @@ function DownloadIcon() {
   );
 }
 
+/** Grade steps from Sasaran, most behind to furthest ahead. Red = below, grey = on target, blues = past it. */
+const LEPAS_CATS = [
+  { key: "-2", label: "Bawah ≥2 gred", color: "#b4232a" },
+  { key: "-1", label: "Bawah 1 gred", color: "#ef8a8a" },
+  { key: "0", label: "Tepat sasaran", color: "#c9cddb", light: true },
+  { key: "1", label: "Lepas 1 gred", color: "#8f97e0", light: true },
+  { key: "2", label: "Lepas 2 gred", color: "#3b47b0" },
+  { key: "3", label: "Lepas ≥3 gred", color: "#1b2266" },
+];
+
+/** Adds a "Keseluruhan" row (all classes pooled) when there is more than one class. Totals come from the counts. */
+function withTotal(rows: { label: string; counts: Record<string, number> }[]) {
+  const out = rows.map((r) => ({ ...r, total: Object.values(r.counts).reduce((a, b) => a + Number(b), 0) }));
+  if (out.length < 2) return out;
+  const counts: Record<string, number> = {};
+  for (const r of out) for (const [k, v] of Object.entries(r.counts)) counts[k] = (counts[k] ?? 0) + Number(v);
+  return [...out, { label: "Keseluruhan", counts, total: out.reduce((a, r) => a + r.total, 0) }];
+}
+
 export default async function LecturerDetail({
   params, searchParams,
 }: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; sys?: string }> }) {
@@ -64,18 +83,24 @@ export default async function LecturerDetail({
 
   const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
-    score: string; subject_mean: string; beza: string; grades: Record<string, number>; bmkpm: string | null; kmk_ng: string | null;
+    score: string; subject_mean: string; beza: string; grades: Record<string, number>; lepas: Record<string, number> | null; bmkpm: string | null; kmk_ng: string | null;
   }>(
     `with ${LECTURER_RESULTS_CTE},
      me as (select * from lr where staff_id = $3),
      g as (select class, subject, aliran_label, jsonb_object_agg(grade, c) grades
-           from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3)
+           from (select class, subject, aliran_label, grade, count(*) c from me group by 1, 2, 3, 4) x group by 1, 2, 3),
+     -- grade steps above (+) or below (-) Sasaran, capped at -2 / +3
+     l as (select class, subject, aliran_label, jsonb_object_agg(step, c) lepas
+           from (select me.class, me.subject, me.aliran_label, greatest(-2, least(3, gp.point - ge.point))::text step, count(*) c
+                 from me join grade_scale gp on gp.grade = me.grade join grade_scale ge on ge.grade = me.etr_grade
+                 group by 1, 2, 3, 4) x group by 1, 2, 3)
      select me.class, me.subject, me.aliran_label, count(*)::int n, avg(me.ng) ng, 100.0 * avg((me.grade = 'A')::int) pct_a,
             100.0 * avg((me.ng >= me.etr_ng)::int) filter (where me.etr_ng is not null) pct_etr,
-            avg(me.score) score, max(me.subject_mean) subject_mean, avg(me.beza) beza, max(g.grades::text)::jsonb grades,
+            avg(me.score) score, max(me.subject_mean) subject_mean, avg(me.beza) beza, max(g.grades::text)::jsonb grades, max(l.lepas::text)::jsonb lepas,
             max(bm.ng_bmkpm) bmkpm, max(km.ng) kmk_ng
      from me
      left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
+     left join l on l.class = me.class and l.subject = me.subject and l.aliran_label = me.aliran_label
      left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
        on km.session = me.session and km.term = me.term and km.subject = me.subject and km.aliran_label = me.aliran_label
      left join benchmark bm on bm.session = me.session and bm.term = me.term and bm.aliran_label = me.aliran_label and bm.subject = me.subject
@@ -290,8 +315,11 @@ export default async function LecturerDetail({
                   })()] : []),
                 ]} />
             </Card>
-            <Card title="Taburan gred setiap kelas" hint="Peratus calon mengikut gred PSPM">
-              <GradeSpread labelWidth={132} rows={classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, total: c.n, counts: c.grades ?? {} }))} />
+            <Card title="Taburan gred" hint="Peratus calon mengikut gred PSPM">
+              <GradeSpread labelWidth={132} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.grades ?? {} })))} />
+            </Card>
+            <Card title="Taburan lepas sasaran" hint="Peratus calon mengikut jarak gred PSPM dari gred sasaran. Calon tanpa TOV tidak dikira.">
+              <GradeSpread labelWidth={132} cats={LEPAS_CATS} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.lepas ?? {} })))} />
             </Card>
           </div>
 
