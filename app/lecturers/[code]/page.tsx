@@ -411,7 +411,7 @@ export default async function LecturerDetail({
             </div>
           </Card>
 
-          <Card id="keputusan" className="mt-6 print:mt-4 print:break-inside-auto" title={`Keputusan pelajar (${students.length})`}
+          <Card id="keputusan" className="mt-6 no-print" title={`Keputusan pelajar (${students.length})`}
             hint={`Min = min NG PSPM yang ada. TOV, sasaran dan lonjakan bagi ${termName(term)}. ${students.filter((r) => etrOk(r, term as 1 | 2) === false).length} pelajar belum capai sasaran.`}>
             <StudentResults rows={students} session={session} term={term as 1 | 2} />
           </Card>
