@@ -68,6 +68,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
     const tovV = k === "pct_am" ? roster.tov_am : k === "pct_fail" ? roster.tov_fail : null;
     return `${k === "ng" ? "" : `TOV ${tovV === null ? "—" : `${fmt.n0(tovV)}%`} · `}D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
   };
+  /** What the podium covers, e.g. "SM · SDS · Sem II / IV" */
+  const podScope = [scope.sub || `Semua subjek (${subjects.join(", ")})`, scope.sis ? SISTEM[scope.sis] : "", scope.jur ? jur(scope.jur) : "", sem].filter(Boolean).join(" · ");
   const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
 
@@ -112,8 +114,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <Podium title="Podium min NG PSPM" places={podium(d.podium, "ng")} fmtv={(v) => v.toFixed(2)} hasP={hasP} />
-            <Podium title="Podium lonjakan PSPM" places={podium(d.podium, "score")} fmtv={(v) => fmt.sign(v)} hasP={hasP} />
+            <Podium title="Podium min NG PSPM" scope={podScope} places={podium(d.podium, "ng")} fmtv={(v) => v.toFixed(2)} hasP={hasP} />
+            <Podium title="Podium lonjakan PSPM" scope={podScope} places={podium(d.podium, "score")} fmtv={(v) => fmt.sign(v)} hasP={hasP} />
           </div>
 
           <Journey rows={d.journey} />
@@ -326,12 +328,12 @@ const PLACE = {
 const nice = (n: string) => n.toLowerCase().replace(/(^|[\s'@/-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()).replace(/\b(Bin|Binti|A\/[lp])\b/g, (m) => m.toLowerCase());
 
 /** Top three lecturers (by PSPM min NG or lonjakan), drawn as a podium: 2nd · 1st · 3rd. Names shown to celebrate. */
-function Podium({ title, places, fmtv, hasP }: {
-  title: string; places: ReturnType<typeof podium>; fmtv: (v: number) => string; hasP: boolean;
+function Podium({ title, scope, places, fmtv, hasP }: {
+  title: string; scope: string; places: ReturnType<typeof podium>; fmtv: (v: number) => string; hasP: boolean;
 }) {
   const order = [2, 1, 3].map((p) => places.find((x) => x.place === p)).filter(Boolean) as typeof places;
   return (
-    <Card title={title} hint="Tahniah! Tiga tempat teratas dalam unit, semua kelas pensyarah digabung. Nilai seri berkongsi tempat.">
+    <Card title={title} hint={<>Tahniah! <b className="font-semibold text-navy-900">{scope}</b></>}>
       {!hasP || !places.length ? <p className="text-sm text-muted">Podium dipaparkan selepas keputusan PSPM keluar.</p> : (
         <div className="grid grid-cols-3 items-end gap-2 sm:gap-3">
           {order.map((pl) => {
