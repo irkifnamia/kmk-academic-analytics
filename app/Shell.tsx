@@ -19,6 +19,7 @@ const I = {
   key: "M15 7a4 4 0 1 1-3.5 6L3 21v-3h3v-3h3l2.5-2.5A4 4 0 0 1 15 7z",
   out: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d={d} /></svg>;
@@ -38,6 +39,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
+    { href: "/guide", label: "Panduan", icon: I.guide },
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
   const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }]

@@ -1,0 +1,214 @@
+import { requireUser } from "@/lib/session";
+import { q } from "@/lib/db";
+import { PageHeader, Card } from "@/components/ui";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Panduan" };
+
+const SECTIONS = [
+  ["asas", "Gred dan NG"],
+  ["tov", "TOV dan ETR"],
+  ["lonjakan", "Lonjakan dan band"],
+  ["beza", "Beza"],
+  ["prestasi", "Prestasi min dan lonjakan"],
+  ["kad", "Kad dan peratus"],
+  ["diagnostik", "Diagnostik"],
+  ["sistem", "Sistem dan semester"],
+  ["paparan", "Siapa nampak apa"],
+  ["muatnaik", "Muat naik data"],
+] as const;
+
+function Formula({ children }: { children: React.ReactNode }) {
+  return <p className="my-3 rounded-lg bg-paper px-4 py-3 font-medium text-navy-900">{children}</p>;
+}
+function Eg({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-3 rounded-lg border border-navy-100 px-4 py-3 text-sm">
+      <p className="mb-1 font-semibold text-navy-700">Contoh</p>
+      {children}
+    </div>
+  );
+}
+function Term({ t, children }: { t: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 border-t border-navy-50 py-2.5 first:border-t-0 sm:grid-cols-[9rem_1fr] sm:gap-4">
+      <dt className="font-semibold text-navy-900">{t}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
+  );
+}
+function Sec({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <div id={id} className="scroll-mt-20">
+      <Card title={title}><div className="max-w-3xl space-y-2 text-sm leading-relaxed">{children}</div></Card>
+    </div>
+  );
+}
+
+export default async function GuidePage() {
+  await requireUser();
+  const [grades, bands, diag, tov] = await Promise.all([
+    q<{ grade: string; ng: string; is_pass: boolean }>(`select grade, ng, is_pass from grade_scale order by point desc`),
+    q<{ min_score: string; code: string; label: string }>(`select min_score, code, label from achievement_band order by min_score desc`),
+    q<{ grade: string; min_mark: number; max_mark: number }>(
+      `select grade, min_mark, coalesce(lag(min_mark) over (order by min_mark desc) - 1, 100) max_mark from diag_scale order by min_mark desc`),
+    q<{ spm_subject: string; subjects: string }>(
+      `select spm_subject, string_agg(subject, ', ' order by subject) subjects from tov_map group by spm_subject order by spm_subject`),
+  ]);
+  const ng = (g: string) => Number(grades.find((x) => x.grade === g)?.ng ?? 0).toFixed(2);
+
+  return (
+    <div>
+      <PageHeader title="Panduan" sub="Maksud istilah dan cara setiap nombor di laman ini dikira." />
+
+      <div className="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
+        <nav aria-label="Kandungan" className="no-print mb-4 lg:mb-0">
+          <div className="card-tight flex gap-2 overflow-x-auto lg:sticky lg:top-6 lg:flex-col lg:gap-0.5 lg:overflow-visible">
+            {SECTIONS.map(([id, label]) => (
+              <a key={id} href={`#${id}`} className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-navy-700 hover:bg-paper">{label}</a>
+            ))}
+          </div>
+        </nav>
+
+        <div className="space-y-4">
+          <Sec id="asas" title="Gred dan NG">
+            <p>Setiap gred PSPM ditukar kepada <b>NG (nilai gred)</b>. Semua min, lonjakan dan perbandingan di laman ini dikira daripada NG, bukan daripada huruf gred.</p>
+            <div className="my-3 overflow-x-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="text-left">Gred</th>{grades.map((g) => <th key={g.grade}>{g.grade}</th>)}</tr></thead>
+                <tbody><tr><td className="text-left font-medium">NG</td>{grades.map((g) => <td key={g.grade} className={g.is_pass ? "" : "text-kred-600"}>{Number(g.ng).toFixed(2)}</td>)}</tr></tbody>
+              </table>
+            </div>
+            <p className="hint">Merah: gred di bawah C (tidak lulus).</p>
+            <dl className="mt-2">
+              <Term t="Min NG">Purata NG sekumpulan keputusan (kelas, subjek, program atau KMK). Contoh: A, B+ dan C → ({ng("A")} + {ng("B+")} + {ng("C")}) ÷ 3 = {((+ng("A") + +ng("B+") + +ng("C")) / 3).toFixed(2)}.</Term>
+              <Term t="Min KMK">Min NG semua pelajar KMK bagi subjek dan program yang sama, dalam semester yang sama.</Term>
+              <Term t="Min BMKPM">Min NG peringkat kebangsaan bagi subjek dan program itu, seperti yang dikeluarkan oleh BMKPM (dimuat naik oleh admin).</Term>
+              <Term t="PNGS">Purata nilai gred semester, seperti dalam keputusan rasmi PSPM.</Term>
+              <Term t="PNGK">Purata nilai gred kumulatif, seperti dalam keputusan rasmi PSPM. Kedudukan pelajar disusun ikut PNGK dalam program yang sama.</Term>
+              <Term t="Interpretasi">Gred tertinggi yang NG-nya tidak melebihi min. Contoh: min 3.50 → B+ (3.33), kerana A− (3.67) lebih tinggi daripada 3.50.</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="tov" title="TOV dan ETR">
+            <dl>
+              <Term t="TOV">Target Operational Value: gred permulaan pelajar bagi sesuatu subjek, diambil daripada gred SPM subjek yang berkaitan, kemudian ditukar ke skala PSPM.</Term>
+              <Term t="ETR / Sasaran">Expected Target Result: TOV naik satu gred (maksimum A). Contoh: TOV B → ETR B+.</Term>
+              <Term t="Capai ETR">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada ETR. Dipaparkan sebagai peratus calon yang mempunyai TOV.</Term>
+            </dl>
+            <p className="mt-3 font-medium text-navy-900">Subjek SPM yang memberi TOV</p>
+            <div className="overflow-x-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="text-left">Subjek SPM</th><th className="text-left">Kod subjek KMK</th></tr></thead>
+                <tbody>{tov.map((t) => <tr key={t.spm_subject}><td className="text-left">{t.spm_subject}</td><td className="text-left">{t.subjects}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <p className="hint">Pelajar tanpa gred SPM bagi subjek berkaitan tiada TOV, jadi tiada lonjakan atau ETR untuk subjek itu dan tidak dikira dalam peratus Capai ETR.</p>
+          </Sec>
+
+          <Sec id="lonjakan" title="Lonjakan dan band">
+            <dl>
+              <Term t="Skor (lonjakan pelajar)">Beza NG PSPM dengan NG TOV bagi seorang pelajar dalam satu subjek.</Term>
+            </dl>
+            <Formula>Skor = NG PSPM − NG TOV</Formula>
+            <dl>
+              <Term t="Lonjakan min">Purata skor semua pelajar dalam kumpulan itu (kelas, subjek, pensyarah atau KMK). Positif bermaksud pelajar secara purata melepasi gred permulaan mereka.</Term>
+              <Term t="Band">Kategori bagi skor atau lonjakan min, mengikut jadual di bawah.</Term>
+            </dl>
+            <div className="my-3 overflow-x-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="text-left">Band</th><th className="text-left">Label</th><th>Lonjakan</th></tr></thead>
+                <tbody>{bands.map((b, i) => (
+                  <tr key={b.code}>
+                    <td className="text-left font-medium">{b.code}</td><td className="text-left">{b.label}</td>
+                    <td>{Number(b.min_score) <= -9 ? `bawah ${Number(bands[i - 1]?.min_score ?? 0).toFixed(2)}` : `${Number(b.min_score).toFixed(2)} ke atas`}</td>
+                  </tr>))}</tbody>
+              </table>
+            </div>
+            <Eg>TOV B ({ng("B")}), PSPM A− ({ng("A-")}). Skor = {ng("A-")} − {ng("B")} = {(+ng("A-") - +ng("B")).toFixed(2)} → band {bands.find((b) => +ng("A-") - +ng("B") >= Number(b.min_score))?.code}.</Eg>
+            <p className="hint">Hanya had band A* yang telah disahkan; had band lain masih sementara.</p>
+          </Sec>
+
+          <Sec id="beza" title="Beza">
+            <p>Beza membandingkan lonjakan sesebuah kelas dengan lonjakan seluruh KMK bagi subjek dan program yang sama. Ia digunakan dalam senarai kelas dan susunan pensyarah.</p>
+            <Formula>Beza = lonjakan min kelas − lonjakan min KMK (subjek + program yang sama)</Formula>
+            <Eg>Kelas M1S3 Matematik: lonjakan min +0.40. Lonjakan min KMK Matematik SDS: +0.25. Beza = +0.15: pelajar kelas ini meningkat 0.15 NG lebih banyak berbanding purata KMK.</Eg>
+            <p className="hint">Beza mengambil kira tahap permulaan pelajar, jadi kelas yang bermula rendah tetapi meningkat banyak tetap mendapat beza positif.</p>
+          </Sec>
+
+          <Sec id="prestasi" title="Prestasi min dan prestasi lonjakan">
+            <dl>
+              <Term t="Prestasi min">Min NG PSPM kelas dibandingkan dengan dua penanda aras.</Term>
+            </dl>
+            <Formula>vs min KMK = min NG kelas − min NG KMK<br />vs min BMKPM = min NG kelas − min BMKPM</Formula>
+            <dl>
+              <Term t="Prestasi lonjakan">Lonjakan min kelas (atau semua kelas pensyarah) dibandingkan dengan lonjakan min KMK bagi subjek dan program yang sama.</Term>
+            </dl>
+            <Eg>Min NG kelas 3.20, min KMK 3.05, min BMKPM 3.10 → +0.15 berbanding KMK, +0.10 berbanding BMKPM.</Eg>
+            <dl className="mt-2">
+              <Term t="Keseluruhan">Bila beberapa kelas digabung, min dikira daripada semua calon sekali gus, jadi kelas yang lebih ramai calon memberi kesan lebih besar.</Term>
+              <Term t="Warna">Hijau: lebih baik. Merah: lebih rendah. Kelabu: perbezaan ±0.05 atau kurang, dikira setara.</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="kad" title="Kad dan peratus">
+            <dl>
+              <Term t="Bil. pelajar">Bilangan calon yang mempunyai gred PSPM bagi pilihan semasa.</Term>
+              <Term t="% A, % A−">Peratus calon yang mendapat gred tepat A, atau tepat A−.</Term>
+              <Term t="% C+ dan ke atas">Peratus calon dengan gred C+ atau lebih tinggi.</Term>
+              <Term t="Lulus (C ke atas)">Peratus calon dengan gred C atau lebih tinggi. Digunakan untuk diagnostik dan perbandingan dengan PSPM.</Term>
+              <Term t="Taburan gred">Bilangan calon bagi setiap gred. Klik pada bar untuk melihat senarai pelajar (jika anda dibenarkan melihat nama).</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="diagnostik" title="Diagnostik">
+            <p>Setiap semester ada Diagnostik 1 (D1) dan Diagnostik 2 (D2). Pensyarah memasukkan markah dalam peratus; laman ini menukarnya kepada gred dan NG mengikut skala rasmi STPM / Matrikulasi.</p>
+            <div className="my-3 overflow-x-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="text-left">Markah</th>{diag.map((d) => <th key={d.grade}>{d.grade}</th>)}</tr></thead>
+                <tbody>
+                  <tr><td className="text-left font-medium">Julat</td>{diag.map((d) => <td key={d.grade} className="whitespace-nowrap">{d.min_mark}–{d.max_mark}</td>)}</tr>
+                  <tr><td className="text-left font-medium">NG</td>{diag.map((d) => <td key={d.grade}>{ng(d.grade)}</td>)}</tr>
+                </tbody>
+              </table>
+            </div>
+            <dl>
+              <Term t="Min markah">Purata markah peratus calon.</Term>
+              <Term t="Lulus">Markah 50 ke atas (gred C ke atas).</Term>
+              <Term t="Capai ETR">Gred diagnostik sama atau lebih tinggi daripada ETR pelajar bagi subjek itu.</Term>
+              <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>
+            </dl>
+            <Eg>Markah 72% → B+ (NG {ng("B+")}). Jika TOV pelajar B, ETR ialah B+, jadi pelajar ini sudah capai ETR.</Eg>
+          </Sec>
+
+          <Sec id="sistem" title="Sistem dan semester">
+            <dl>
+              <Term t="SDS">Sistem Dua Semester: Semester I dan II dalam satu sesi.</Term>
+              <Term t="SES">Sistem Empat Semester: pelajar tahun pertama mengambil Semester I dan II (SES 1|2), pelajar tahun kedua mengambil Semester III dan IV (SES 3|4).</Term>
+              <Term t="PSPM 1 / PSPM 2">Peperiksaan hujung semester pertama (Sem I / III) dan kedua (Sem II / IV) dalam sesi.</Term>
+              <Term t="Keseluruhan">Gabungan SDS dan SES. Pada slip, ditulis &ldquo;Sistem Dua &amp; Empat Semester&rdquo;.</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="paparan" title="Siapa nampak apa">
+            <dl>
+              <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain.</Term>
+              <Term t="Ketua Jabatan / Unit">Semua statistik dan nama pelajar. Profil pensyarah: pensyarah dalam jabatan atau unit masing-masing.</Term>
+              <Term t="Pensyarah">Statistik keseluruhan boleh dilihat, tetapi nama dan keputusan individu hanya untuk pelajar dalam kelas yang anda ajar.</Term>
+              <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="muatnaik" title="Muat naik data">
+            <dl>
+              <Term t="PSPM, SPM, BMKPM, mengajar">Dimuat naik oleh admin sahaja, di halaman Data.</Term>
+              <Term t="Diagnostik">Ketua Unit: semua kelas dan subjek unitnya. Pensyarah: kelas dan subjek yang diajar sahaja. Baris di luar skop ditolak semasa pratonton.</Term>
+              <Term t="Langkah">Pilih semester dan D1 / D2 → muat turun templat (pilihan) → pilih fail .xlsx atau .csv → Pratonton → <b>Sahkan &amp; simpan</b>. Data hanya disimpan selepas butang Sahkan &amp; simpan ditekan.</Term>
+              <Term t="Tindih">Markah baharu menggantikan markah lama bagi pelajar dan subjek yang ada dalam fail. Pelajar yang tiada dalam fail tidak terjejas.</Term>
+            </dl>
+          </Sec>
+        </div>
+      </div>
+    </div>
+  );
+}
