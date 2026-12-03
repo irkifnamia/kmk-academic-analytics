@@ -176,7 +176,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
               <table className="tbl text-sm">
                 <thead><tr>
                   <th className="text-left">Pensyarah</th><th className="text-left">Unit</th><th className="text-left">Subjek</th><th className="text-left">Sistem</th>
-                  <th className="num">Calon</th><th className="num">Min NG</th><th className="num">Min BMKPM</th><th className="num">Kedudukan</th><th className="text-left">Anugerah</th>
+                  <th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">Min BMKPM</th><th className="num">Kedudukan</th><th className="text-left">Anugerah</th>
                 </tr></thead>
                 <tbody>
                   {recipients.map((r) => (

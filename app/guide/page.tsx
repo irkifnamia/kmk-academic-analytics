@@ -95,7 +95,7 @@ export default async function GuidePage() {
             <dl>
               <Term t="TOV">Target Operational Value: gred permulaan pelajar bagi sesuatu subjek, diambil daripada gred SPM subjek yang berkaitan, kemudian ditukar ke skala PSPM.</Term>
               <Term t="Sasaran">Gred sasaran pelajar: TOV naik satu gred (maksimum A). Contoh: TOV B → sasaran B+.</Term>
-              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus calon yang mempunyai TOV.</Term>
+              <Term t="Capai sasaran">Pelajar yang gred PSPM (atau gred diagnostik) sama atau lebih tinggi daripada sasaran. Dipaparkan sebagai peratus pelajar yang mempunyai TOV.</Term>
             </dl>
             <p className="mt-3 font-medium text-navy-900">Subjek SPM yang memberi TOV</p>
             <div className="overflow-x-auto">
@@ -147,18 +147,18 @@ export default async function GuidePage() {
             </dl>
             <Eg>Min NG kelas 3.20, min KMK 3.05, min BMKPM 3.10 → +0.15 berbanding KMK, +0.10 berbanding BMKPM.</Eg>
             <dl className="mt-2">
-              <Term t="Keseluruhan">Bila beberapa kelas digabung, min dikira daripada semua calon sekali gus, jadi kelas yang lebih ramai calon memberi kesan lebih besar.</Term>
+              <Term t="Keseluruhan">Bila beberapa kelas digabung, min dikira daripada semua pelajar sekali gus, jadi kelas yang lebih ramai pelajar memberi kesan lebih besar.</Term>
               <Term t="Warna">Hijau: lebih baik. Merah: lebih rendah. Kelabu: perbezaan ±0.05 atau kurang, dikira setara.</Term>
             </dl>
           </Sec>
 
           <Sec id="kad" title="Kad dan peratus">
             <dl>
-              <Term t="Bil. pelajar">Bilangan calon yang mempunyai gred PSPM bagi pilihan semasa.</Term>
-              <Term t="% A, % A−">Peratus calon yang mendapat gred tepat A, atau tepat A−.</Term>
-              <Term t="% C+ dan ke atas">Peratus calon dengan gred C+ atau lebih tinggi.</Term>
-              <Term t="Lulus (C ke atas)">Peratus calon dengan gred C atau lebih tinggi. Digunakan untuk diagnostik dan perbandingan dengan PSPM.</Term>
-              <Term t="Taburan gred">Bilangan calon bagi setiap gred. Klik pada bar untuk melihat senarai pelajar (jika anda dibenarkan melihat nama).</Term>
+              <Term t="Bil. pelajar">Bilangan pelajar yang mempunyai gred PSPM bagi pilihan semasa.</Term>
+              <Term t="% A, % A−">Peratus pelajar yang mendapat gred tepat A, atau tepat A−.</Term>
+              <Term t="% C+ dan ke atas">Peratus pelajar dengan gred C+ atau lebih tinggi.</Term>
+              <Term t="Lulus (C ke atas)">Peratus pelajar dengan gred C atau lebih tinggi. Digunakan untuk diagnostik dan perbandingan dengan PSPM.</Term>
+              <Term t="Taburan gred">Bilangan pelajar bagi setiap gred. Klik pada bar untuk melihat senarai pelajar (jika anda dibenarkan melihat nama).</Term>
             </dl>
           </Sec>
 
@@ -174,7 +174,7 @@ export default async function GuidePage() {
               </table>
             </div>
             <dl>
-              <Term t="Min markah">Purata markah peratus calon.</Term>
+              <Term t="Min markah">Purata markah peratus pelajar.</Term>
               <Term t="Lulus">Markah 50 ke atas (gred C ke atas).</Term>
               <Term t="Capai sasaran">Gred diagnostik sama atau lebih tinggi daripada sasaran pelajar bagi subjek itu.</Term>
               <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>

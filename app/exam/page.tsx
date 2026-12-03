@@ -119,7 +119,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-            <Card title="Taburan gred mengikut subjek" hint="Peratus calon bagi setiap gred">
+            <Card title="Taburan gred mengikut subjek" hint="Peratus pelajar bagi setiap gred">
               <GradeSpread rows={subjects.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, total: s.n, counts: s.grades ?? {} }))} />
             </Card>
             <Card title="Prestasi subjek" hint="Pilih subjek untuk lihat kelas dan pensyarah">
@@ -129,7 +129,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                   return (
                     <Link key={s.aliran_label + s.subject} href={href({ sub: s.subject })}
                       className={`grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50 ${s.subject === sub ? "bg-navy-50" : ""}`}>
-                      <span><span className="font-semibold text-navy-900">{s.subject}</span> <span className="text-xs text-muted">{SHORT[s.aliran_label]} · {s.n} calon</span></span>
+                      <span><span className="font-semibold text-navy-900">{s.subject}</span> <span className="text-xs text-muted">{SHORT[s.aliran_label]} · {s.n} pelajar</span></span>
                       <span className="text-right tabular-nums"><span className="font-semibold">{fmt.n2(s.ng)}</span>
                         <span className={`ml-1 text-xs ${diff === null ? "text-muted" : diff >= 0 ? "pos" : "neg"}`}>{diff === null ? "" : `${fmt.sign(diff)} BMKPM`}</span></span>
                       <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted">capai sasaran {fmt.n0(s.pct_etr)}%</span>
@@ -163,7 +163,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                     <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
                     <div className="mt-2 overflow-x-auto">
                       <table className="tbl">
-                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Calon</th><th className="num">NG</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
+                        <thead><tr><th>Pensyarah</th><th className="num">Kelas</th><th className="num">Pelajar</th><th className="num">NG</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
                         <tbody>{lecturers.map((l) => (
                           <tr key={l.staff_id} className={l.staff_id === user.id ? "bg-amber-50" : ""}>
                             <td className={l.visible ? "" : "text-muted"}>{l.visible ? <Link href={listHref({ session, t, sub, p: prog, staff: l.code })} className="text-navy-700 hover:underline">{lecLabel.get(l.staff_id)}</Link> : lecLabel.get(l.staff_id)}</td>
@@ -177,7 +177,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                 </Card>
 
                 <div className="grid gap-6">
-                  <Card title="Dari TOV ke PSPM" hint="Bilangan calon. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar.">
+                  <Card title="Dari TOV ke PSPM" hint="Bilangan pelajar. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar.">
                     <div className="overflow-x-auto">
                       <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
                         <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{gradeCols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>
@@ -208,7 +208,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
               <Card title="Kelas" className="mt-6" hint="Tekan kelas untuk senarai pelajar dengan TOV, sasaran dan PSPM.">
                 <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
-                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Calon</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
+                    <thead><tr><th>Kelas</th><th>Program</th><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
                     <tbody>{classes.map((c) => (
                       <tr key={c.class + c.aliran_label}>
                         <td><Link href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="font-semibold text-navy-700 hover:underline">{c.class}</Link><Go /></td><td className="text-muted">{SHORT[c.aliran_label]}</td>
@@ -223,7 +223,7 @@ export default async function ExamPage({ searchParams }: { searchParams: Promise
                   {classes.map((c) => (
                     <Link key={c.class + c.aliran_label} href={listHref({ session, t, sub, class: c.class, p: c.aliran_label })} className="block px-5 py-3 active:bg-navy-50">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} calon</span></p>
+                        <p className="font-semibold text-navy-900">{c.class} <span className="text-xs font-normal text-muted">{SHORT[c.aliran_label]} · {c.n} pelajar</span></p>
                         <p className="font-semibold tabular-nums">{fmt.sign(c.score)}<Go /></p>
                       </div>
                       <p className="mt-0.5 text-xs text-muted">NG {fmt.n2(c.ng)} · A {fmt.n0(c.pct_a)}% · capai sasaran {fmt.n0(c.pct_etr)}%</p>

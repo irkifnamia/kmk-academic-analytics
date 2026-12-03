@@ -271,7 +271,7 @@ export default async function LecturerDetail({
                     <div key={k} className="px-2 text-center first:pl-0 last:pr-0">
                       <p className="text-2xl font-bold tabular-nums text-navy-900 sm:text-3xl">{tot ? `${((100 * n) / tot).toFixed(1)}%` : "—"}</p>
                       <p className="mt-0.5 text-xs font-medium text-navy-800">{k}</p>
-                      <p className="text-[11px] text-muted">{n} / {tot} calon</p>
+                      <p className="text-[11px] text-muted">{n} / {tot} pelajar</p>
                     </div>
                   ))}
                 </div>
@@ -289,7 +289,7 @@ export default async function LecturerDetail({
                   const vb = c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm);
                   return {
                     label: `${c.class} · ${c.subject} · ${p}`, kmk: vk, bmkpm: vb,
-                    detail: [`${c.n} calon · NG kelas ${fmt.n2(c.ng)}`,
+                    detail: [`${c.n} pelajar · NG kelas ${fmt.n2(c.ng)}`,
                       vk === null ? "Tiada min KMK" : `Min KMK ${fmt.n2(c.kmk_ng)} → ${fmt.sign(vk)}`,
                       vb === null ? "Tiada data BMKPM" : `Min BMKPM ${fmt.n2(c.bmkpm)} → ${fmt.sign(vb)}`],
                   };
@@ -304,7 +304,7 @@ export default async function LecturerDetail({
                   const k = wavg((c) => (c.kmk_ng === null ? null : Number(c.ng) - Number(c.kmk_ng)));
                   const b = wavg((c) => (c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm)));
                   return { label: "Keseluruhan", strong: true, kmk: k, bmkpm: b,
-                    detail: [`${n} calon, ${classes.length} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
+                    detail: [`${n} pelajar, ${classes.length} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
                 })()] : []),
               ]} />
             </Card>
@@ -315,21 +315,21 @@ export default async function LecturerDetail({
                   ...classes.map((c) => ({
                     label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`,
                     kelas: c.score === null ? null : Number(c.score), kmk: c.subject_mean === null ? null : Number(c.subject_mean),
-                    detail: [`${c.n} calon`, `Lonjakan kelas ${fmt.sign(c.score)}`, `Lonjakan KMK ${fmt.sign(c.subject_mean)}`, `Beza lonjakan ${fmt.sign(c.beza)}`],
+                    detail: [`${c.n} pelajar`, `Lonjakan kelas ${fmt.sign(c.score)}`, `Lonjakan KMK ${fmt.sign(c.subject_mean)}`, `Beza lonjakan ${fmt.sign(c.beza)}`],
                   })),
                   ...(classes.length > 1 ? [(() => {
                     const n = classes.reduce((a, c) => a + c.n, 0);
                     const w = (f: (c: typeof classes[number]) => string | null) => classes.reduce((a, c) => a + Number(f(c) ?? 0) * c.n, 0) / n;
                     const k = w((c) => c.score), m = w((c) => c.subject_mean);
                     return { label: "Keseluruhan", strong: true, kelas: k, kmk: m,
-                      detail: [`${n} calon, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza lonjakan ${fmt.sign(k - m)}`] };
+                      detail: [`${n} pelajar, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza lonjakan ${fmt.sign(k - m)}`] };
                   })()] : []),
                 ]} />
             </Card>
-            <Card title="Taburan gred" hint="Peratus calon mengikut gred PSPM">
+            <Card title="Taburan gred" hint="Peratus pelajar mengikut gred PSPM">
               <GradeSpread labelWidth={132} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.grades ?? {} })))} />
             </Card>
-            <Card title="Taburan lepas sasaran" hint="Peratus calon mengikut jarak gred PSPM dari gred sasaran. Calon tanpa TOV tidak dikira.">
+            <Card title="Taburan lepas sasaran" hint="Peratus pelajar mengikut jarak gred PSPM dari gred sasaran. Pelajar tanpa TOV tidak dikira.">
               <GradeSpread labelWidth={132} cats={LEPAS_CATS} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.lepas ?? {} })))} />
             </Card>
           </div>
@@ -340,7 +340,7 @@ export default async function LecturerDetail({
               <table className="tbl text-sm">
                 <thead>
                   <tr>
-                    <th>Kelas</th><th>Sistem</th><th className="num">Calon</th><th className="num">Min NG</th><th className="num">% A</th>
+                    <th>Kelas</th><th>Sistem</th><th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">% A</th>
                     <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza lonjakan</th>
                   </tr>
                 </thead>
@@ -366,7 +366,7 @@ export default async function LecturerDetail({
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-semibold text-navy-900">{c.class} · {c.subject}
                       <span className="chip ml-2 bg-navy-50 px-2 py-0.5 align-middle text-[11px] text-navy-800">{SHORT[c.aliran_label] ?? c.aliran_label}</span></p>
-                    <p className="text-xs text-muted">{c.n} calon<Go /></p>
+                    <p className="text-xs text-muted">{c.n} pelajar<Go /></p>
                   </div>
                   <div className="mt-2 grid grid-cols-4 gap-2 text-center">
                     {([["Min NG", fmt.n2(c.ng)], ["% A", `${fmt.n0(c.pct_a)}%`], ["Capai sasaran", `${fmt.n0(c.pct_etr)}%`]] as const).map(([k, v]) => (
@@ -398,7 +398,7 @@ export default async function LecturerDetail({
             <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />
           </Card>
 
-          <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan calon mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
+          <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan pelajar mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
             <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
               {mx.map((cells, i) => <GradeMatrix key={i} title={termName(i + 1)} cells={cells} axis={mxAxis} />)}
             </div>

@@ -25,7 +25,7 @@ export async function DiagSummary({ session, term, className = "" }: { session: 
       action={<Link href={`/diagnostic?session=${encodeURIComponent(session)}&t=${term}`} className="btn-ghost no-print py-1 text-xs">Butiran<Go /></Link>}>
       <div className="overflow-x-auto">
         <table className="tbl text-sm">
-          <thead><tr><th>Program</th><th className="num">Calon</th><th className="num">Markah D1 → D2</th><th className="num">Lulus D1 → D2</th><th className="num">Capai sasaran D2</th><th className="num">NG PSPM</th></tr></thead>
+          <thead><tr><th>Program</th><th className="num">Pelajar</th><th className="num">Markah D1 → D2</th><th className="num">Lulus D1 → D2</th><th className="num">Capai sasaran D2</th><th className="num">NG PSPM</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label ?? "all"} className={r.label ? "" : "font-semibold"}>

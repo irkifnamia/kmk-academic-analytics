@@ -85,7 +85,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
             <Stat label="Atas min" value={up} sub="beza lonjakan melebihi +0.05" />
             <Stat label="Bawah min" value={down} sub="beza lonjakan kurang daripada −0.05" tone={down ? "neg" : undefined} />
-            <Stat label="Calon" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
+            <Stat label="Pelajar" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
           </div>
 
           {(() => {
@@ -112,11 +112,11 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                   <BenchmarkBars labelWidth={byUnit ? 160 : 132} rows={[
                     ...items.map((x) => ({
                       label: x.label, kmk: dif(x.ng, x.kmk_ng), bmkpm: dif(x.ng_b, x.bmkpm),
-                      detail: [x.sub, `${x.n} calon · NG ${fmt.n2(x.ng)}`, `Min KMK ${fmt.n2(x.kmk_ng)} → ${fmt.sign(dif(x.ng, x.kmk_ng))}`,
+                      detail: [x.sub, `${x.n} pelajar · NG ${fmt.n2(x.ng)}`, `Min KMK ${fmt.n2(x.kmk_ng)} → ${fmt.sign(dif(x.ng, x.kmk_ng))}`,
                         x.bmkpm === null ? "Tiada data BMKPM" : `Min BMKPM ${fmt.n2(x.bmkpm)} → ${fmt.sign(dif(x.ng_b, x.bmkpm))}`],
                     })),
                     ...(items.length > 1 ? [{ label: "Keseluruhan", strong: true, kmk: all.kmk, bmkpm: all.bmkpm,
-                      detail: [`${total} calon`, `vs min KMK ${fmt.sign(all.kmk)}`, `vs min BMKPM ${fmt.sign(all.bmkpm)}`] }] : []),
+                      detail: [`${total} pelajar`, `vs min KMK ${fmt.sign(all.kmk)}`, `vs min BMKPM ${fmt.sign(all.bmkpm)}`] }] : []),
                   ]} />
                 </Card>
                 <Card title="Prestasi lonjakan" hint={`Lonjakan = min (NG PSPM − NG TOV). Setiap ${whom} berbanding lonjakan semua pelajar KMK bagi subjek dan program yang sama.`}>
@@ -124,10 +124,10 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                     rows={[
                       ...items.map((x) => ({
                         label: x.label, kelas: num(x.score), kmk: num(x.lj_kmk),
-                        detail: [x.sub, `${x.n} calon`, `Lonjakan ${fmt.sign(x.score)}`, `Lonjakan KMK ${fmt.sign(x.lj_kmk)}`, `Beza lonjakan ${fmt.sign(dif(x.score, x.lj_kmk))}`],
+                        detail: [x.sub, `${x.n} pelajar`, `Lonjakan ${fmt.sign(x.score)}`, `Lonjakan KMK ${fmt.sign(x.lj_kmk)}`, `Beza lonjakan ${fmt.sign(dif(x.score, x.lj_kmk))}`],
                       })),
                       ...(items.length > 1 ? [{ label: "Keseluruhan", strong: true, kelas: all.kelas, kmk: all.ljk,
-                        detail: [`${total} calon`, `Lonjakan ${fmt.sign(all.kelas)}`, `Lonjakan KMK ${fmt.sign(all.ljk)}`] }] : []),
+                        detail: [`${total} pelajar`, `Lonjakan ${fmt.sign(all.kelas)}`, `Lonjakan KMK ${fmt.sign(all.ljk)}`] }] : []),
                     ]} />
                 </Card>
               </div>
@@ -151,7 +151,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
           <Card className="mt-6" title={`Senarai pensyarah (${rows.length})`}>
             <div className="hidden overflow-x-auto md:block">
               <table className="tbl">
-                <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Calon</th>
+                <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Pelajar</th>
                   <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th></tr></thead>
                 <tbody>{rows.map((r, i) => (
                   <tr key={r.code}>

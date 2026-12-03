@@ -93,7 +93,7 @@ export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: stri
           <div key={d.subject} className="break-inside-avoid">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <p className="font-semibold text-navy-900">{d.paper} {d.unit}</p>
-              <p className="text-xs text-muted">{semester} · {d.n} calon</p>
+              <p className="text-xs text-muted">{semester} · {d.n} pelajar</p>
             </div>
             <div className="space-y-4">
               {d.tables.map((t) => (

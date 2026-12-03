@@ -47,7 +47,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
 
   return (
     <div className="break-inside-avoid">
-      <p className="mb-2 text-sm font-semibold text-navy-900">{title} <span className="text-xs font-normal text-muted">· {total} {cells.some((c) => c.labels) ? "subjek" : "calon"}</span></p>
+      <p className="mb-2 text-sm font-semibold text-navy-900">{title} <span className="text-xs font-normal text-muted">· {total} {cells.some((c) => c.labels) ? "subjek" : "pelajar"}</span></p>
       {!total ? <p className="rounded-lg bg-paper p-4 text-center text-xs text-muted">Belum ada keputusan.</p> : (
         <>
           <div className="overflow-x-auto">

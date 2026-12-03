@@ -108,21 +108,21 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Calon (D1 → D2)" value={pair("n", (v) => String(v))} />
+            <Stat label="Pelajar (D1 → D2)" value={pair("n", (v) => String(v))} />
             <Stat label="Min markah" value={pair("mark", (v) => (v === null ? "—" : `${Number(v).toFixed(1)}%`))} sub={`Min NG ${fmt.n2(d1?.ng)} → ${fmt.n2(d2?.ng)}`} />
             <Stat label="Lulus (C ke atas)" value={pair("pct_pass", pct)} sub={`Gred A ${pct(d1?.pct_a)} → ${pct(d2?.pct_a)}`} />
             <Stat label="Capai sasaran" value={pair("pct_etr", pct)} sub={pspm[0]?.n ? `PSPM: min NG ${fmt.n2(pspm[0].ng)}` : "PSPM belum ada"} />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <Card title="Taburan gred: D1, D2 dan PSPM" hint="Peratus calon mengikut gred. Gred diagnostik dikira daripada markah (A 80–100 … F 0–34).">
+            <Card title="Taburan gred: D1, D2 dan PSPM" hint="Peratus pelajar mengikut gred. Gred diagnostik dikira daripada markah (A 80–100 … F 0–34).">
               <GradeSpread rows={[
                 { label: "Diagnostik 1", total: d1?.n ?? 0, counts: counts(1) },
                 { label: "Diagnostik 2", total: d2?.n ?? 0, counts: counts(2) },
                 ...(pspm[0]?.n ? [{ label: "PSPM", total: pspm[0].n, counts: pspm[0].counts ?? {} }] : []),
               ]} />
             </Card>
-            <Card title="Taburan markah" hint="Bilangan calon mengikut julat markah (%).">
+            <Card title="Taburan markah" hint="Bilangan pelajar mengikut julat markah (%).">
               <GroupedBars int domain={[0, Math.max(1, ...bins.map((b) => b.c))]}
                 series={[{ key: "d1", label: "Diagnostik 1", color: "#9aa0bb" }, { key: "d2", label: "Diagnostik 2", color: "#3b47b0" }]}
                 rows={Array.from({ length: 10 }, (_, i) => ({
@@ -137,7 +137,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
             <Card className="mt-6" title="Mengikut subjek" hint="Min markah dan min NG bagi D1, D2 dan PSPM. Tekan subjek untuk butiran kelas.">
               <div className="hidden overflow-x-auto md:block">
                 <table className="tbl text-sm">
-                  <thead><tr><th>Subjek</th><th>Program</th><th className="num">Calon</th><th className="num">D1 %</th><th className="num">D2 %</th><th className="num">D1 → D2</th>
+                  <thead><tr><th>Subjek</th><th>Program</th><th className="num">Pelajar</th><th className="num">D1 %</th><th className="num">D2 %</th><th className="num">D1 → D2</th>
                     <th className="num">NG D1</th><th className="num">NG D2</th><th className="num">NG PSPM</th><th className="num">Lulus D2</th></tr></thead>
                   <tbody>
                     {subjects.map((s) => {
@@ -161,7 +161,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
                   <Link key={s.subject + s.aliran_label} href={href({ sub: s.subject, p: s.aliran_label })} className="block px-5 py-3 active:bg-navy-50">
                     <div className="flex items-center justify-between">
                       <p className="font-semibold text-navy-900">{s.subject} <span className="chip ml-1 bg-navy-50 px-2 py-0.5 text-[11px] text-navy-800">{SHORT[s.aliran_label]}</span></p>
-                      <p className="text-xs text-muted">{Math.max(s.n1, s.n2)} calon<Go /></p>
+                      <p className="text-xs text-muted">{Math.max(s.n1, s.n2)} pelajar<Go /></p>
                     </div>
                     <div className="mt-2 grid grid-cols-4 gap-2 text-center">
                       {([["D1", `${fmt.n1(s.m1)}%`], ["D2", `${fmt.n1(s.m2)}%`], ["NG D2", fmt.n2(s.g2)], ["NG PSPM", fmt.n2(s.pspm)]] as const).map(([k, v]) => (
@@ -177,7 +177,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
               <div className="mb-3 text-sm"><Link href={href({ sub: "", class: "" })} className="text-navy-700 hover:underline">← Semua subjek</Link></div>
               <div className="overflow-x-auto">
                 <table className="tbl text-sm">
-                  <thead><tr><th>Kelas</th><th>Program</th><th className="num">Calon</th><th className="num">D1 %</th><th className="num">D2 %</th>
+                  <thead><tr><th>Kelas</th><th>Program</th><th className="num">Pelajar</th><th className="num">D1 %</th><th className="num">D2 %</th>
                     <th className="num">Lulus D2</th><th className="num">Capai sasaran D2</th><th className="num">NG PSPM</th></tr></thead>
                   <tbody>
                     {classes.map((c) => (

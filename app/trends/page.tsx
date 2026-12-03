@@ -101,7 +101,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           </Card>
         )}
         {hasDiag && (
-          <Card title="Lulus (C ke atas): Diagnostik ke PSPM" hint="Peratus gred C ke atas bagi semua calon.">
+          <Card title="Lulus (C ke atas): Diagnostik ke PSPM" hint="Peratus gred C ke atas bagi semua pelajar.">
             <TrendLines rows={jRows} pct domain={[50, 100]} series={[{ key: "pass", label: "% lulus", color: "#3b47b0" }]} />
           </Card>
         )}

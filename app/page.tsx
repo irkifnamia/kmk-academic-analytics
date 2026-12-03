@@ -80,7 +80,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
       {mine && mine.n > 0 && (
         <Link href="/lecturers" className="mb-6 block rounded-2xl bg-navy-900 p-5 text-white">
-          <p className="text-sm text-navy-100/80">Kelas anda · {mine.classes} kelas, {mine.n} calon</p>
+          <p className="text-sm text-navy-100/80">Kelas anda · {mine.classes} kelas, {mine.n} pelajar</p>
           <div className="mt-3 grid grid-cols-3 gap-3">
             <div><p className="text-2xl font-bold tabular-nums">{fmt.sign(mine.beza)}</p><p className="text-xs text-navy-100/70">beza vs min KMK</p></div>
             <div><p className="text-2xl font-bold tabular-nums">{fmt.n0(mine.etr)}%</p><p className="text-xs text-navy-100/70">capai sasaran</p></div>
