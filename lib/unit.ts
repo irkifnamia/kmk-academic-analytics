@@ -1,7 +1,7 @@
 import "server-only";
 import { q } from "./db";
 import { PNGS_BINS } from "./students";
-import type { User } from "./session";
+import { staffScope, type User } from "./session";
 
 /**
  * Unit page: one unit's subjects (e.g. Matematik = AM, DM, SM) by class, jurusan, sistem and student.
@@ -68,6 +68,7 @@ export type DiagClass = ClassKey & { d1: string | null; d2: string | null; n1: n
 export type Cell = { jurusan: string | null; aliran_label: string | null; ng: string | null; n: number };
 
 export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "pspm"; ng: string | null; n: number };
+export type BezaRow = { id: number; code: string; name: string; visible: boolean; n: number; score: string | null; beza: string | null };
 export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null };
 
 /** Top three places by a value (2 d.p.); ties share a place, so a place can hold several lecturers. */
@@ -83,10 +84,11 @@ const CLASS_BY = `group by v.subject, v.aliran_label, v.class`;
 /**
  * Sasaran and lonjakan belong to TOV → PSPM only; diagnostics give NG and grade shares, never sasaran or lonjakan.
  */
-export async function loadUnit(s: Scope) {
+export async function loadUnit(s: Scope, user: User) {
   const a = args(s);
+  const sc = staffScope(user, "st", 7);
   const kpiOf = (e: Exam) => q<Measures>(`select ${MEASURES} from ${source(e)} v ${BM} where ${WHERE}`, a).then((r) => r[0]);
-  const [kpi, d1, d2, [kmk], [roster], journey, podium, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
+  const [kpi, d1, d2, [kmk], [roster], journey, podium, beza, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
     kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
     // KMK reference: every unit, PSPM of the same semester
     q<{ score: string | null; pct_etr: string | null }>(
@@ -113,6 +115,14 @@ export async function loadUnit(s: Scope) {
        join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
        join staff st on st.id = tc.staff_id and st.active
        where ${WHERE} group by st.id`, a),
+    // Beza lonjakan per lecturer: each student's lonjakan minus the KMK mean of the same subject and sistem, averaged.
+    // Names only where the viewer may see them (a lecturer sees only themself).
+    q<BezaRow>(
+      `select st.id, st.code, st.name, ${sc.sql} visible, count(*)::int n, avg(v.score) score, avg(v.beza) beza
+       from v_lecturer v join staff st on st.id = v.staff_id
+       where ${WHERE} and v.beza is not null group by st.id order by avg(v.beza) desc`, [...a, ...sc.params]),
+    q<{ tov: string; grade: string; n: number }>(
+      `select coalesce(v.tov_grade, '—') tov, v.grade, count(*)::int n from v_result v where ${WHERE} group by 1, 2`, a),
     q<PspmClass>(
       `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(*)::int n, avg(v.ng) ng, avg(v.score) score,
               100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
@@ -133,15 +143,16 @@ export async function loadUnit(s: Scope) {
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.ng) ng, count(*)::int n from v_result v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
   ]);
-  return { kpi, d1, d2, kmk, roster, journey, podium, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
+  return { kpi, d1, d2, kmk, roster, journey, podium, beza, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
 }
 
 /** Rank rows within each subject by a value, highest first; ties (to 2 d.p.) share a rank. */
 export function rankWithin<T extends { subject: string }>(rows: T[], value: (r: T) => number | null): (T & { rank: number })[] {
   const out: (T & { rank: number })[] = [];
-  const v = (r: T) => { const x = value(r); return x === null ? -1e9 : Math.round(x * 100); };
+  const v = (r: T) => { const x = value(r); return x === null ? -1e9 : Number(x.toFixed(2)); };
   for (const sub of [...new Set(rows.map((r) => r.subject))].sort()) {
-    const g = rows.filter((r) => r.subject === sub).sort((a, b) => v(b) - v(a));
+    const raw = (r: T) => value(r) ?? -1e9;
+    const g = rows.filter((r) => r.subject === sub).sort((a, b) => raw(b) - raw(a));
     g.forEach((r, i) => {
       const prev = i > 0 ? out[out.length - 1] : null;
       out.push({ ...r, rank: prev && v(prev) === v(r) ? prev.rank : i + 1 });

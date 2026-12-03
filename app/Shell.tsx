@@ -60,7 +60,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   const isAdmin = user.role === "admin";
   const main = [
     { href: "/", label: "Ringkasan", icon: I.home },
-    { href: "/exam", label: "Peperiksaan", icon: I.exam },
+    { href: "/exam", label: "PSPM", icon: I.exam },
     { href: "/students", label: "Pelajar", icon: I.students },
     ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
     ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),

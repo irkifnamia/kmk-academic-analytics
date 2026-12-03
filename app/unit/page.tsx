@@ -5,10 +5,10 @@ import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS } from "@/lib/students";
 import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
-  type Scope, type StudentFilter, type Cell, type JourneyRow,
+  type Scope, type StudentFilter, type Cell, type JourneyRow, type BezaRow,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
-import { GroupedBars, TrendLines } from "@/components/charts";
+import { GroupedBars, TrendLines, DivergingBars } from "@/components/charts";
 import { GRADES, GRADE_COLOR, BANDS, PROG_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
     sub: subjects.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
   };
   const f = parseStudentFilter(sp);
-  const [d, students] = await Promise.all([loadUnit(scope), loadStudents(scope, f, SHOW)]);
+  const [d, students] = await Promise.all([loadUnit(scope, user), loadStudents(scope, f, SHOW)]);
   const { kpi, kmk, roster } = d;
 
   const page = { session, t: String(term), u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
@@ -126,6 +126,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <MeanChart title="Min NG PSPM" cells={d.pspmCells} domain={domain}
               hint="Paksi sama dengan carta TOV, jadi jarak antara dua carta ialah lonjakan." />
           </div>
+
+          {hasP && (
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+              <BezaChart rows={d.beza} me={user.id} all={user.role !== "lecturer"} scopeText={podScope} />
+              <TovMatrix cells={d.matrix} href={(tov, g) => `/unit?${clean({ ...page, tov: tov === "—" ? "tiada" : tov, pspm: g })}#pelajar`} />
+            </div>
+          )}
 
           <Card title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
             {!pspm.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
@@ -390,6 +397,71 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
           </table>
         </div>
       </details>
+    </Card>
+  );
+}
+
+/** Lecturers by beza lonjakan. A lecturer sees only their own name; other lecturers appear as P1, P2 … */
+function BezaChart({ rows, me, all, scopeText }: { rows: BezaRow[]; me: number; all: boolean; scopeText: string }) {
+  let k = 0;
+  const label = new Map(rows.map((r) => [r.id, r.visible ? r.code : `P${++k}`]));
+  return (
+    <Card title="Pensyarah mengikut beza lonjakan"
+      hint={<>{scopeText}. Lonjakan pelajar pensyarah tolak lonjakan min KMK bagi subjek dan sistem yang sama.{all ? "" : " Hanya nama anda dipaparkan; pensyarah lain sebagai P1, P2 …"}</>}>
+      {!rows.length ? <p className="text-sm text-muted">Tiada data.</p> : (
+        <>
+          <DivergingBars rows={rows.map((r) => ({ label: label.get(r.id)!, value: Number(r.beza ?? 0), highlight: all || r.id === me }))} />
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-medium text-navy-700">Jadual pensyarah</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="tbl">
+                <thead><tr><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th></tr></thead>
+                <tbody>{rows.map((r) => (
+                  <tr key={r.id} className={r.id === me ? "bg-amber-50" : ""}>
+                    <td className={r.visible ? "" : "text-muted"}>{r.visible ? `${r.code} · ${r.name}` : label.get(r.id)}</td>
+                    <td className="num">{r.n}</td><td className="num">{fmt.sign(r.score)}</td>
+                    <td className={`num font-semibold ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** TOV grade (rows) × PSPM grade (columns). Gold frame = reached sasaran. Each number opens those students below. */
+function TovMatrix({ cells, href }: { cells: { tov: string; grade: string; n: number }[]; href: (tov: string, grade: string) => string }) {
+  const tovRows = GRADES.filter((g) => cells.some((m) => m.tov === g)).concat(cells.some((m) => m.tov === "—") ? ["—"] : []);
+  const cols = GRADES.filter((g) => cells.some((m) => m.grade === g));
+  const cell = (tv: string, g: string) => cells.find((m) => m.tov === tv && m.grade === g)?.n ?? 0;
+  const max = Math.max(1, ...cells.map((m) => m.n));
+  const etrIdx = (tv: string) => (tv === "—" ? -1 : Math.max(0, GRADES.indexOf(tv) - 1));
+  return (
+    <Card title="Dari TOV ke PSPM" hint="Bilangan pelajar. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar di bawah.">
+      <div className="overflow-x-auto">
+        <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
+          <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{cols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}</tr></thead>
+          <tbody>{tovRows.map((tv) => (
+            <tr key={tv}>
+              <td className="whitespace-nowrap text-left font-semibold text-navy-900">{tv === "—" ? "Tiada" : tv}</td>
+              {cols.map((g) => {
+                const n = cell(tv, g);
+                const hit = etrIdx(tv) >= 0 && GRADES.indexOf(g) <= etrIdx(tv);
+                const a = n ? 0.12 + 0.88 * (n / max) : 0;
+                return (
+                  <td key={g} className={`h-9 min-w-9 rounded-md p-0 ${hit && n ? "ring-2 ring-inset ring-kgold" : ""}`}
+                    style={{ background: n ? `rgba(44,54,145,${a})` : "#f5f6fa", color: a > 0.5 ? "#fff" : "#1a1f3d" }}>
+                    {n ? <Link href={href(tv, g)} className="flex h-9 items-center justify-center hover:underline">{n}</Link> : ""}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
     </Card>
   );
 }
