@@ -11,7 +11,25 @@ export type User = {
   jabatan: string | null; password_is_initial: boolean;
   /** Set when an admin is previewing the site as this user. */
   viewedBy?: { id: number; code: string };
+  /** Set when a Ketua Jabatan / Ketua Unit is viewing the site in a narrower role (e.g. as a lecturer of their own classes). */
+  homeRole?: Role;
 };
+
+export const MODE_COOKIE = "kas_mode";
+
+/** Roles a person may switch between: their own role and the narrower ones they also hold. */
+export function modesFor(role: Role): Role[] {
+  if (role === "ketua_jabatan") return ["ketua_jabatan", "ketua_unit", "lecturer"];
+  if (role === "ketua_unit") return ["ketua_unit", "lecturer"];
+  return [];
+}
+
+function applyMode(u: User, mode: string | undefined): User {
+  const m = mode as Role | undefined;
+  if (!m || m === u.role || !modesFor(u.role).includes(m)) return u;
+  if (m === "ketua_unit" && !u.unit) return u;
+  return { ...u, role: m, homeRole: u.role };
+}
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin", management: "Pengurusan", ketua_jabatan: "Ketua Jabatan",
@@ -33,6 +51,11 @@ export const realUser = cache(async function realUser(): Promise<User | null> {
 
 /** The user whose view the pages render: the signed-in user, or the person an admin is previewing. */
 export const currentUser = cache(async function currentUser(): Promise<User | null> {
+  const base = await baseUser();
+  return base && applyMode(base, (await cookies()).get(MODE_COOKIE)?.value);
+});
+
+const baseUser = cache(async function baseUser(): Promise<User | null> {
   const real = await realUser();
   if (!real || real.role !== "admin") return real;
   const target = await readViewAs((await cookies()).get(VIEW_COOKIE)?.value, real.id);
@@ -42,6 +65,12 @@ export const currentUser = cache(async function currentUser(): Promise<User | nu
      from staff s left join unit u on u.code = s.unit where s.id = $1 and s.active`, [target]);
   return t ? { ...t, viewedBy: { id: real.id, code: real.code } } : real;
 });
+
+/** Who an upload is done as: the signed-in person in their chosen role (an admin's "view as" preview never uploads as someone else). */
+export async function uploadUser(): Promise<User | null> {
+  const [real, cur] = await Promise.all([realUser(), currentUser()]);
+  return cur?.viewedBy ? real : cur;
+}
 
 export async function requireUser(roles?: Role[]): Promise<User> {
   const u = await currentUser();

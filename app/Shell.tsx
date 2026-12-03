@@ -4,7 +4,30 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[] };
+
+/** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
+function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
+  if (!user.modes || user.modes.length < 2) return null;
+  return (
+    <div className="mt-3">
+      <p className={`mb-1.5 text-xs ${dark ? "text-navy-100/60" : "text-muted"}`}>Lihat sebagai</p>
+      <div className={`flex gap-1 rounded-lg p-1 ${dark ? "bg-white/5" : "bg-paper"}`}>
+        {user.modes.map((m, i) => {
+          const on = m.role === user.role;
+          return (
+            <form key={m.role} method="post" action="/mode" className="flex-1">
+              <input type="hidden" name="mode" value={i === 0 ? "self" : m.role} />
+              <button aria-pressed={on} className={`w-full rounded-md px-1.5 py-1 text-[11px] font-medium leading-tight transition ${on
+                ? dark ? "bg-white text-navy-900" : "bg-navy-900 text-white"
+                : dark ? "text-navy-100/80 hover:bg-white/10" : "text-navy-700 hover:bg-white"}`}>{m.label}</button>
+            </form>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const I = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
@@ -76,6 +99,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
         <div className="mt-auto rounded-xl bg-white/5 p-3">
           <p className="truncate text-sm font-semibold text-white">{user.name}</p>
           <p className="text-xs text-navy-100/70">{user.code} · {user.roleLabel}</p>
+          <ModeSwitch user={user} dark />
           <div className="mt-3 flex gap-2">
             <Link href="/password" className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-center text-xs text-white hover:bg-white/15">Kata laluan</Link>
             <a href="/logout" className="flex-1 rounded-lg bg-white/10 px-2 py-1.5 text-center text-xs text-white hover:bg-white/15">Log keluar</a>
@@ -133,6 +157,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
           <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
             <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
+            <div className="px-2"><ModeSwitch user={user} /></div>
             <div className="mt-2 grid gap-1">
               {[...main.slice(4), ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
                 <Link key={m.href} href={m.href} onClick={() => setMore(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-navy-900 hover:bg-navy-50">

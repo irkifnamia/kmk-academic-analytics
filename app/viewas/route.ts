@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
   const [t] = await q<{ id: number; role: string; code: string }>(`select id, role, code from staff where id = $1 and active`, [id]);
   if (!t || t.id === admin.id) return NextResponse.redirect(new URL("/admin/users", req.url), 303);
   const res = NextResponse.redirect(new URL(t.role === "lecturer" ? "/" : "/lecturers", req.url), 303);
+  res.cookies.delete("kas_mode");
   res.cookies.set(VIEW_COOKIE, await signViewAs(admin.id, t.id), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 4 });
   return res;
 }

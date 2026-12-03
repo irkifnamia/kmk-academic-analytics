@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
-import { realUser, currentSession } from "@/lib/session";
+import { uploadUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { canUploadDiag, DIAG_COLUMNS } from "@/lib/diagnostic/upload";
 
@@ -9,7 +9,7 @@ import { canUploadDiag, DIAG_COLUMNS } from "@/lib/diagnostic/upload";
  * lecturer: own classes), with any mark already saved. Fill MARKAH (%) and upload.
  */
 export async function GET(req: NextRequest) {
-  const user = await realUser();
+  const user = await uploadUser();
   if (!user || !canUploadDiag(user)) return NextResponse.json({ error: "Tiada akses." }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const session = sp.get("session") || (await currentSession()) || "";

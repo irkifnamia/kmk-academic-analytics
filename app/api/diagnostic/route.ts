@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { realUser } from "@/lib/session";
+import { uploadUser } from "@/lib/session";
 import { tx } from "@/lib/db";
 import { readUpload } from "@/lib/importers/excel";
 import { parseDiag, canUploadDiag } from "@/lib/diagnostic/upload";
@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 /** Diagnostic upload: preview, then commit. Each (student, subject) in the file overwrites its existing mark. */
 export async function POST(req: NextRequest) {
-  const user = await realUser();
+  const user = await uploadUser();
   if (!user || !canUploadDiag(user)) return NextResponse.json({ error: "Tiada akses untuk memuat naik diagnostik." }, { status: 403 });
 
   const form = await req.formData();
