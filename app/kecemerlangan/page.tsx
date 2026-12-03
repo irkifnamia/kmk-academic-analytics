@@ -65,7 +65,7 @@ function Downloads({ href }: { href: (fmt: string) => string }) {
 export default async function ExcellencePage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   if (!canBoard(user, "kecemerlangan"))
-    return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Kecemerlangan unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK Kecemerlangan unit anda di halaman Pengguna.</Restricted>;
+    return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Kecemerlangan, pentadbir dan ketua. Minta admin melantik anda ke JK Kecemerlangan di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";

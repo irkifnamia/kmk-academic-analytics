@@ -76,10 +76,10 @@ export async function uploadUser(): Promise<User | null> {
 
 export const COMMITTEES = {
   xpro: "JK XPRO (unit)", xpro_ketua: "Ketua JK XPRO",
-  kecemerlangan: "JK Kecemerlangan (unit)", kecemerlangan_ketua: "Ketua JK Kecemerlangan",
+  kecemerlangan: "JK Kecemerlangan",
 } as const;
 export type Committee = keyof typeof COMMITTEES;
-/** The two committee pages. Each has unit members and a leader role. Any staff member may be named, several per unit. */
+/** The two committee pages. XPRO: unit members plus a leader. Kecemerlangan: one committee, every member sees everything. */
 export type Board = "xpro" | "kecemerlangan";
 
 /**
@@ -87,15 +87,17 @@ export type Board = "xpro" | "kecemerlangan";
  * the committee's leader, and members appointed for their unit.
  */
 export function canBoard(u: User, b: Board) {
-  return ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees?.includes(`${b}_ketua`)
-    || (u.committees?.includes(b) && !!u.unit);
+  if (["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role)) return true;
+  if (b === "kecemerlangan") return !!u.committees?.includes("kecemerlangan");
+  return !!u.committees?.includes("xpro_ketua") || (!!u.committees?.includes("xpro") && !!u.unit);
 }
 /**
  * Units whose subjects they see on that page. null = all (admin, management, committee leader).
  * Ketua Jabatan: units in their jabatan. Ketua Unit and unit members: their own unit.
  */
 export async function boardUnits(u: User, b: Board): Promise<string[] | null> {
-  if (u.role === "admin" || u.role === "management" || u.committees?.includes(`${b}_ketua`)) return null;
+  if (u.role === "admin" || u.role === "management") return null;
+  if (b === "kecemerlangan" ? u.committees?.includes("kecemerlangan") : u.committees?.includes("xpro_ketua")) return null;
   if (u.role === "ketua_jabatan") return (await q<{ code: string }>(`select code from unit where jabatan = $1`, [u.jabatan])).map((r) => r.code);
   return u.unit ? [u.unit] : [];
 }
