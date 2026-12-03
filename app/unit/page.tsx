@@ -4,8 +4,8 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS } from "@/lib/students";
 import {
-  unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, EXAM_LABEL, GRADE_GROUPS,
-  type Exam, type Scope, type StudentFilter, type Cell,
+  unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, GRADE_GROUPS,
+  type Scope, type StudentFilter, type Cell,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, fmt } from "@/components/ui";
 import { GroupedBars } from "@/components/charts";
@@ -15,7 +15,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Unit" };
 
 type Search = Record<string, string | undefined>;
-const EXAMS: Exam[] = ["d1", "d2", "pspm"];
 const LIGHT = new Set(["B+", "B", "B-"]);
 const SHOW = 200;
 const ALL_COLOR = "#9aa1b9";
@@ -46,7 +45,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  const exam: Exam = EXAMS.includes(sp.ex as Exam) ? (sp.ex as Exam) : "pspm";
   const subjects = await unitSubjects(unit);
   const scope: Scope = {
     session, term, unit,
@@ -54,16 +52,22 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
     sub: subjects.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
   };
   const f = parseStudentFilter(sp);
-  const [d, students] = await Promise.all([loadUnit(exam, scope), loadStudents(exam, scope, f, SHOW)]);
+  const [d, students] = await Promise.all([loadUnit(scope), loadStudents(scope, f, SHOW)]);
   const { kpi, kmk, roster } = d;
 
-  const page = { session, t: String(term), ex: exam, u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
+  const page = { session, t: String(term), u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
   const clean = (o: Record<string, string | undefined>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]);
   const classHref = (c: { class: string; subject: string; aliran_label: string }) => `/unit?${clean({ ...page, sub: c.subject, sis: c.aliran_label, kelas: c.class })}#pelajar`;
   const dl = (format: string) => `/api/unit/pelajar?${clean({ ...page, ...f, format })}`;
 
-  const ex = EXAM_LABEL[exam];
-  const vsBm = exam !== "pspm" || kpi.bmkpm === null || kpi.ng === null ? null : Number(kpi.ng) - Number(kpi.bmkpm);
+  const hasP = kpi.n > 0;
+  const vsBm = !hasP || kpi.bmkpm === null || kpi.ng === null ? null : Number(kpi.ng) - Number(kpi.bmkpm);
+  /** Small line under a card: the same measure for D1 and D2 (diagnostics have no sasaran or lonjakan). */
+  const diagLine = (k: "ng" | "pct_am" | "pct_fail") => {
+    const v = (m: typeof d.d1) => (!m.n || m[k] === null ? "—" : k === "ng" ? fmt.n2(m[k]) : `${fmt.n0(m[k])}%`);
+    return `D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
+  };
+  const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
 
   const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
@@ -86,27 +90,24 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>
-          <select name="ex" defaultValue={exam} className="input" aria-label="Ujian untuk kad dan senarai pelajar">
-            {EXAMS.map((e) => <option key={e} value={e}>Kad: {EXAM_LABEL[e]}</option>)}
-          </select>
           <select name="sub" defaultValue={scope.sub} className="input"><option value="">Semua subjek</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="sis" defaultValue={scope.sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
           <select name="jur" defaultValue={scope.jur} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
         </Filters>
       </PageHeader>
 
-      {!roster.classes ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
+      {!roster?.classes ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label="Pelajar" value={kpi.students || "—"} sub={kpi.n ? `${kpi.n} keputusan ${ex}` : `belum ada keputusan ${ex}`} />
+            <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
             <Stat label="Bil kelas" value={roster.classes} sub={scope.sub ? `subjek ${scope.sub}` : "semua subjek unit"} />
-            <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={kpi.no_tov ? `${kpi.no_tov} tiada TOV` : "titik mula semester"} />
-            <Stat label={`Min NG ${ex}`} value={fmt.n2(kpi.ng)} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
-              sub={vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : sem} />
-            <Stat label="Capai sasaran" value={fmt.pct(kpi.pct_etr)} sub={`KMK ${fmt.pct(kmk.pct_etr)}`} />
-            <Stat label="Lonjakan min" value={fmt.sign(kpi.score)} tone={Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${fmt.sign(kmk.score)}`} />
-            <Stat label="A dan A-" value={fmt.pct(kpi.pct_am)} sub={`NG ≥ 3.67 · ${ex}`} />
-            <Stat label="C- ke bawah" value={fmt.pct(kpi.pct_fail)} tone={Number(kpi.pct_fail) >= 10 ? "neg" : undefined} sub={`gagal · ${ex}`} />
+            <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
+            <Stat label="Min NG" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
+              sub={<>{diagLine("ng")}{vsBm !== null && <><br />{fmt.sign(vsBm)} berbanding BMKPM</>}</>} />
+            <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"} · TOV → PSPM`} />
+            <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
+            <Stat label="A dan A-" value={<Big v={fmt.pct(kpi.pct_am)} />} sub={diagLine("pct_am")} />
+            <Stat label="C- ke bawah" value={<Big v={fmt.pct(kpi.pct_fail)} />} tone={hasP && Number(kpi.pct_fail) >= 10 ? "neg" : undefined} sub={diagLine("pct_fail")} />
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -151,7 +152,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
       <section id="pelajar" className="mt-6 scroll-mt-4">
         <Card title="Senarai pelajar"
-          hint={`Satu baris bagi setiap pelajar × subjek. Status sasaran, lonjakan dan band ikut ${ex}. Muat turun untuk masukkan pelajar ke program.`}
+          hint="Satu baris bagi setiap pelajar × subjek. Status sasaran, lonjakan dan band dikira daripada TOV dan PSPM (— jika PSPM belum keluar). Muat turun untuk masukkan pelajar ke program."
           action={<div className="flex shrink-0 gap-2">
             <a href={dl("xlsx")} className="btn !min-h-9 !px-3 text-xs">Excel</a>
             <a href={dl("csv")} className="btn-ghost !min-h-9 !px-3 text-xs">CSV</a>
@@ -176,7 +177,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                     <td className="whitespace-nowrap"><GradeChip g={r.d1} mark={r.d1mark} /></td>
                     <td className="whitespace-nowrap"><GradeChip g={r.d2} mark={r.d2mark} /></td>
                     <td><GradeChip g={r.pspm} /></td>
-                    <td className={`num ${fmt.tone(r.score)}`}>{fmt.sign(r.score)}</td>
+                    <td className={`num ${fmt.tone(r.score)}`}>{r.pspm ? fmt.sign(r.score) : "—"}</td>
                     <td className="text-center">{r.band ?? "—"}</td>
                     <td className="num">{fmt.n2(r.pngs)}</td>
                   </tr>
@@ -249,7 +250,7 @@ function RankTable<T extends Base>({ rows, cols, href }: {
         <tbody>{rows.map((r, i) => {
           const first = i === 0 || rows[i - 1].subject !== r.subject;
           return (
-            <tr key={r.subject + r.class} className={first && i > 0 ? "[&>td]:border-t-2 [&>td]:border-t-navy-100" : ""}>
+            <tr key={r.subject + r.class + r.aliran_label} className={first && i > 0 ? "[&>td]:border-t-2 [&>td]:border-t-navy-100" : ""}>
               <td className={`tabular-nums ${r.rank === 1 ? "font-bold text-navy-900" : "text-muted"}`}>{r.rank}</td>
               <td><Link href={href(r)} className="font-semibold text-navy-700 hover:underline">{r.class}</Link></td>
               <td className="font-semibold text-navy-900">{r.subject}</td>
@@ -297,9 +298,9 @@ function StudentForm({ page, f, classes }: { page: Record<string, string>; f: St
       <GradeSelect name="tov" value={f.tov} label="TOV" none />
       <GradeSelect name="pspm" value={f.pspm} label="PSPM" />
       <select name="st" defaultValue={f.st} className="input">
-        <option value="">Status sasaran: semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option>
+        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option>
       </select>
-      <select name="band" defaultValue={f.band} className="input"><option value="">Band: semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
+      <select name="band" defaultValue={f.band} className="input"><option value="">Band (PSPM): semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
       <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>
       <MarkRange n={1} f={f} />
       <MarkRange n={2} f={f} />

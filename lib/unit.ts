@@ -40,9 +40,9 @@ export function source(exam: Exam) {
 }
 
 /** Every student × subject of the semester (from PSPM or diagnostic rows) with its TOV, so TOV analysis works before PSPM. */
-const ROSTER = `(select distinct on (session, term, matric, subject) session, term, matric, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng
-  from (select session, term, matric, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng from v_result
-        union all select session, term, matric, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng from ${DIAG} x) r
+const RCOLS = `session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng`;
+const ROSTER = `(select distinct on (session, term, matric, subject) ${RCOLS}
+  from (select ${RCOLS} from v_result union all select ${RCOLS} from ${DIAG} x) r
   order by session, term, matric, subject)`;
 
 /** Page-wide filters. $1 session · $2 term · $3 unit · $4 sistem · $5 subject · $6 jurusan */
@@ -71,17 +71,21 @@ export type Cell = { jurusan: string | null; aliran_label: string | null; ng: st
 const LOW = 2.67;
 const CLASS_BY = `group by v.subject, v.aliran_label, v.class`;
 
-export async function loadUnit(exam: Exam, s: Scope) {
-  const src = source(exam);
+/**
+ * Sasaran and lonjakan belong to TOV → PSPM only; diagnostics give NG and grade shares, never sasaran or lonjakan.
+ */
+export async function loadUnit(s: Scope) {
   const a = args(s);
-  const [[kpi], [kmk], [roster], pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
-    q<Measures>(`select ${MEASURES} from ${src} v ${BM} where ${WHERE}`, a),
-    // KMK reference: every unit, same exam and semester
+  const kpiOf = (e: Exam) => q<Measures>(`select ${MEASURES} from ${source(e)} v ${BM} where ${WHERE}`, a).then((r) => r[0]);
+  const [kpi, d1, d2, [kmk], [roster], pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
+    kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
+    // KMK reference: every unit, PSPM of the same semester
     q<{ score: string | null; pct_etr: string | null }>(
       `select avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr
-       from ${src} v where v.session = $1 and v.term = $2`, [s.session, s.term]),
-    q<{ classes: number; tov_ng: string | null }>(
-      `select count(distinct v.class)::int classes, avg(v.tov_ng) tov_ng from ${ROSTER} v where ${WHERE}`, a),
+       from v_result v where v.session = $1 and v.term = $2`, [s.session, s.term]),
+    q<{ classes: number; students: number; tov_ng: string | null; no_tov: number }>(
+      `select count(distinct v.class)::int classes, count(distinct v.matric)::int students, avg(v.tov_ng) tov_ng,
+              count(*) filter (where v.tov_ng is null)::int no_tov from ${ROSTER} v where ${WHERE}`, a),
     q<PspmClass>(
       `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(*)::int n, avg(v.ng) ng, avg(v.score) score,
               100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
@@ -102,7 +106,7 @@ export async function loadUnit(exam: Exam, s: Scope) {
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.ng) ng, count(*)::int n from v_result v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
   ]);
-  return { kpi, kmk, roster, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
+  return { kpi, d1, d2, kmk, roster, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
 }
 
 /** Rank rows within each subject by a value, highest first; ties (to 2 d.p.) share a rank. */
@@ -144,12 +148,15 @@ export const hasStudentFilter = (f: StudentFilter) => Object.values(f).some(Bool
 
 export type StudentRow = {
   matric: string; student_name: string; class: string; aliran_label: string; jurusan: string; subject: string;
-  tov_grade: string | null; etr_grade: string | null; grade: string; ng: string; score: string | null; band: string | null;
+  tov_grade: string | null; etr_grade: string | null; ng: string | null; score: string | null; band: string | null;
   d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; pspm: string | null; pngs: string | null;
 };
 
-/** Students of the unit matching the page filters and the student filters, one row per student × subject. */
-export async function loadStudents(exam: Exam, s: Scope, f: StudentFilter, limit?: number) {
+/**
+ * Students of the unit matching the page filters and the student filters, one row per student × subject.
+ * Every student of the semester is listed; sasaran status, lonjakan and band come from PSPM (empty before PSPM).
+ */
+export async function loadStudents(s: Scope, f: StudentFilter, limit?: number) {
   const cond: string[] = [];
   const params: unknown[] = args(s);
   const add = (sql: string, v: unknown) => { params.push(v); cond.push(sql.replace("?", `$${params.length}`)); };
@@ -161,10 +168,10 @@ export async function loadStudents(exam: Exam, s: Scope, f: StudentFilter, limit
   if (f.kelas) add("v.class = ?", f.kelas);
   grade(f.tov, "v.tov_grade", "v.tov_ng");
   grade(f.pspm, "p.grade", "p.ng");
-  if (f.st === "capai") cond.push("v.ng >= v.etr_ng");
-  if (f.st === "belum") cond.push("v.ng < v.etr_ng");
+  if (f.st === "capai") cond.push("p.ng >= v.etr_ng");
+  if (f.st === "belum") cond.push("p.ng < v.etr_ng");
   if (f.st === "tiada") cond.push("v.tov_ng is null");
-  if (f.band) add("v.band = ?", f.band);
+  if (f.band) add("p.band = ?", f.band);
   if (f.d1min) add("d1.mark >= ?", Number(f.d1min));
   if (f.d1max) add("d1.mark <= ?", Number(f.d1max));
   if (f.d2min) add("d2.mark >= ?", Number(f.d2min));
@@ -172,7 +179,7 @@ export async function loadStudents(exam: Exam, s: Scope, f: StudentFilter, limit
   const bin = PNGS_BINS[Number(f.pngs)];
   if (f.pngs !== "" && bin) { add("st.pngs >= ?", bin.lo); add("st.pngs < ?", bin.hi); }
   const where = [WHERE, ...cond].join(" and ");
-  const from = `from ${source(exam)} v
+  const from = `from ${ROSTER} v
     left join v_diag d1 on d1.session = v.session and d1.term = v.term and d1.test = 1 and d1.matric = v.matric and d1.subject = v.subject
     left join v_diag d2 on d2.session = v.session and d2.term = v.term and d2.test = 2 and d2.matric = v.matric and d2.subject = v.subject
     left join v_result p on p.session = v.session and p.term = v.term and p.matric = v.matric and p.subject = v.subject
@@ -180,7 +187,7 @@ export async function loadStudents(exam: Exam, s: Scope, f: StudentFilter, limit
     where ${where}`;
   const [rows, [{ n }]] = await Promise.all([
     q<StudentRow>(
-      `select v.matric, v.student_name, v.class, v.aliran_label, v.jurusan, v.subject, v.tov_grade, v.etr_grade, v.grade, v.ng, v.score, v.band,
+      `select v.matric, v.student_name, v.class, v.aliran_label, v.jurusan, v.subject, v.tov_grade, v.etr_grade, p.ng, p.score, p.band,
               d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, p.grade pspm, st.pngs
        ${from} order by v.subject, v.class, v.student_name ${limit ? `limit ${Number(limit)}` : ""}`, params),
     q<{ n: number }>(`select count(*)::int n ${from}`, params),

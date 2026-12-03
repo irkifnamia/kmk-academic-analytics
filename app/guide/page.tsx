@@ -203,10 +203,10 @@ export default async function GuidePage() {
             <dl>
               <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Tiada nama pensyarah dipaparkan.</Term>
               <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Ahli unit boleh melihat dan memuat turun nama pelajar yang mengambil subjek unitnya.</Term>
-              <Term t="Kad">Pilihan &ldquo;Kad&rdquo; (PSPM, Diagnostik 1 atau Diagnostik 2) menentukan ujian bagi kad min NG, capai sasaran, lonjakan, A dan A-, C- ke bawah, serta status sasaran, lonjakan dan band dalam senarai pelajar. Bil kelas dan min NG TOV tidak bergantung pada ujian.</Term>
+              <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG, A dan A-, dan C- ke bawah menunjukkan nilai yang sama bagi Diagnostik 1 dan 2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
               <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
               <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>
-              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek. Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel atau CSV untuk memasukkan pelajar ke program.</Term>
             </dl>
           </Sec>
 
