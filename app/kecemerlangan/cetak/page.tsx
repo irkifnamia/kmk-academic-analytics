@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, sistemName } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName } from "@/lib/excellence";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "./AutoPrint";
@@ -19,7 +19,7 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f = parseFilter(sp);
-  const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await boardUnits(user, "kecemerlangan"));
+  const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await (async () => { const v = await boardUnits(user, "kecemerlangan"); return effectiveUnits(v, f, await unitChoices(v)); })());
   const near = sp.list === "near";
   const items = near ? nearShown : list.map((p) => ({ p, miss: undefined }));
   const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;

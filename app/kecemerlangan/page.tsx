@@ -2,14 +2,14 @@ import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, type Pupil, type Subj, type Filter } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, type Pupil, type Subj, type Filter } from "@/lib/excellence";
 import { PageHeader, Card, Stat, Filters, Empty, Restricted, fmt } from "@/components/ui";
 import { GroupedBars } from "@/components/charts";
 import { PROG_COLOR, GRADE_COLOR } from "@/components/palette";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kecemerlangan" };
-type Search = { session?: string; t?: string; sis?: string; combo?: string; cls?: string; basis?: string; nmsub?: string };
+type Search = { session?: string; t?: string; sis?: string; combo?: string; cls?: string; basis?: string; nmsub?: string; jab?: string; unit?: string; jur?: string };
 
 const LIGHT = new Set(["B", "B-", "B+"]);
 const SHOW = 300;
@@ -72,7 +72,15 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f: Filter = parseFilter(sp as Record<string, string | undefined>);
-  const [all, units] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan")]);
+  const [all, viewer] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan")]);
+  const choices = await unitChoices(viewer);
+  const jabatans = [...new Set(choices.map((c) => c.jabatan).filter((j): j is string => !!j))];
+  if (f.jab && !jabatans.includes(f.jab)) f.jab = "";
+  const unitOpts = choices.filter((c) => !f.jab || c.jabatan === f.jab).map((c) => c.code);
+  if (f.unit && !unitOpts.includes(f.unit)) f.unit = "";
+  const jurusans = [...new Set(all.map((p) => p.jurusan).filter((j): j is string => !!j))].sort();
+  if (f.jur && !jurusans.includes(f.jur)) f.jur = "";
+  const units = effectiveUnits(viewer, f, choices);
   const sistems = SISTEM_ORDER.filter((s) => all.some((p) => p.aliran_label === s));
   const classes = [...new Set(applyFilter(all, { ...f, cls: "", combo: "" }, units).base.map((p) => p.class))].sort();
   if (f.cls && !classes.includes(f.cls)) f.cls = "";
@@ -125,6 +133,15 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           </select>
           <select name="sis" defaultValue={f.sis} className="input">
             <option value="">Semua sistem</option>{sistems.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}
+          </select>
+          {jabatans.length > 1 && <select name="jab" defaultValue={f.jab} className="input">
+            <option value="">Semua jabatan</option>{jabatans.map((j) => <option key={j} value={j}>{j}</option>)}
+          </select>}
+          {unitOpts.length > 1 && <select name="unit" defaultValue={f.unit} className="input">
+            <option value="">Semua unit</option>{unitOpts.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>}
+          <select name="jur" defaultValue={f.jur} className="input">
+            <option value="">Semua jurusan</option>{jurusans.map((j) => <option key={j} value={j}>{j}</option>)}
           </select>
           <select name="cls" defaultValue={f.cls} className="input">
             <option value="">Semua kelas</option>{classes.map((c) => <option key={c}>{c}</option>)}

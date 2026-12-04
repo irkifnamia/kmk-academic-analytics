@@ -65,7 +65,7 @@ export function nearMiss(p: Pupil, basis: Basis): Subj | null {
   return notA.length === 1 ? notA[0] : null;
 }
 
-export type Filter = { sis: string; combo: string; cls: string; basis: Basis; nmsub: string };
+export type Filter = { sis: string; combo: string; cls: string; basis: Basis; nmsub: string; jab: string; unit: string; jur: string };
 
 export function parseFilter(sp: Record<string, string | undefined>): Filter {
   return {
@@ -73,6 +73,7 @@ export function parseFilter(sp: Record<string, string | undefined>): Filter {
     combo: sp.combo ?? "", cls: sp.cls ?? "",
     basis: sp.basis === "pspm" ? "pspm" : "tov",
     nmsub: sp.nmsub ?? "",
+    jab: sp.jab ?? "", unit: sp.unit ?? "", jur: sp.jur ?? "",
   };
 }
 
@@ -82,7 +83,7 @@ export function parseFilter(sp: Record<string, string | undefined>): Filter {
  */
 export function applyFilter(all: Pupil[], f: Filter, units: string[] | null = null) {
   const inUnit = (s: Subj) => !units || units.includes(s.unit ?? "");
-  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.cls || p.class === f.cls) && p.subjects.some(inUnit));
+  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.jur || p.jurusan === f.jur) && (!f.cls || p.class === f.cls) && p.subjects.some(inUnit));
   const list = base.filter((p) => !f.combo || p.combo === f.combo);
   const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss && inUnit(x.miss));
   const nearShown = near.filter((x) => !f.nmsub || x.miss.subject === f.nmsub);
@@ -90,6 +91,22 @@ export function applyFilter(all: Pupil[], f: Filter, units: string[] | null = nu
 }
 
 export const sistemName = (a: string) => SISTEM[a] ?? a;
+
+/** Units and their jabatan, limited to what the viewer may see (viewer = null: all). */
+export async function unitChoices(viewer: string[] | null) {
+  const rows = await q<{ code: string; jabatan: string | null }>(`select code, jabatan from unit order by jabatan, code`);
+  return rows.filter((r) => !viewer || viewer.includes(r.code));
+}
+
+/**
+ * The units a filter narrows to: the chosen unit, else the chosen jabatan's units, always within the viewer's own scope.
+ * Same rule as unit members' scope: students taking at least one of these subjects; near misses only in these units.
+ */
+export function effectiveUnits(viewer: string[] | null, f: Filter, choices: { code: string; jabatan: string | null }[]): string[] | null {
+  const sel = f.unit ? [f.unit] : f.jab ? choices.filter((c) => c.jabatan === f.jab).map((c) => c.code) : null;
+  if (!sel) return viewer;
+  return viewer ? sel.filter((u) => viewer.includes(u)) : sel;
+}
 
 /** Flat rows for CSV / Excel / PDF downloads. Near-miss rows add the subject that is not A. */
 export function exportRows(items: { p: Pupil; miss?: Subj }[], basis?: Basis) {

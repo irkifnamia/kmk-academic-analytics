@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { loadPupils, applyFilter, parseFilter, exportRows } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, exportRows } from "@/lib/excellence";
 
 /** JK Kecemerlangan downloads: the student list or the near-miss list, as CSV or Excel, with the page's filters. */
 export async function GET(req: NextRequest) {
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f = parseFilter(sp);
-  const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await boardUnits(user, "kecemerlangan"));
+  const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await (async () => { const v = await boardUnits(user, "kecemerlangan"); return effectiveUnits(v, f, await unitChoices(v)); })());
   const near = sp.list === "near";
   const rows = near ? exportRows(nearShown, f.basis) : exportRows(list.map((p) => ({ p })));
   const name = `kecemerlangan_${near ? `nearmiss_${f.basis}${f.nmsub ? `_${f.nmsub}` : ""}` : f.combo ? `gabungan_${f.combo.replace(/\s+/g, "")}` : "pelajar"}_${session.replace("/", "-")}_pspm${term}`;
