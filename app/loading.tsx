@@ -1,6 +1,6 @@
 /** Shown instantly on every navigation while the page's data loads. */
 export default function Loading() {
-  const bar = "animate-pulse rounded-xl bg-navy-100/70";
+  const bar = "shimmer rounded-xl";
   return (
     <div aria-busy="true" aria-label="Memuatkan">
       <div className={`${bar} h-8 w-64`} />

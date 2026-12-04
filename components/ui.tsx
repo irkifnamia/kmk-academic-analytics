@@ -25,9 +25,9 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
 
 export { default as Filters } from "./Filters";
 
-export function Stat({ label, value, sub, tone, className = "" }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string }) {
+export function Stat({ label, value, sub, tone, className = "", style }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={`stat ${className}`}>
+    <div className={`stat ${className}`} style={style}>
       <p className="stat-label">{label}</p>
       <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{value}</p>
       {sub && <p className="stat-sub">{sub}</p>}
@@ -35,13 +35,13 @@ export function Stat({ label, value, sub, tone, className = "" }: { label: React
   );
 }
 
-export function Card({ title, hint, action, children, className = "", id }: {
-  title?: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string;
+export function Card({ title, hint, action, children, className = "", id, style }: {
+  title?: string; hint?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string; style?: React.CSSProperties;
   /** Anchor for JumpNav links */
   id?: string;
 }) {
   return (
-    <section id={id} className={`card ${id ? "scroll-mt-16" : ""} ${className}`}>
+    <section id={id} style={style} className={`card ${id ? "scroll-mt-16" : ""} ${className}`}>
       {(title || action) && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>

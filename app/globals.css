@@ -109,3 +109,21 @@ html.print-sim .card, html.print-sim .stat, html.print-sim .card-tight { padding
   .print\:break-inside-auto { break-inside: auto !important; }
   a { color: inherit !important; text-decoration: none !important; }
 }
+
+/* ── Motion (Ringkasan preview) ─────────────────────────────── */
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .7s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+.lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(27, 34, 102, .35); border-color: #c9cde6; }
+.stat.lift { position: relative; overflow: hidden; }
+.stat.lift::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
+  background: #ffe500; transform: scaleX(0); transform-origin: left; transition: transform .35s ease; }
+.stat.lift:hover::after { transform: scaleX(1); }
+/* the yellow orbit under page titles draws itself */
+@keyframes draw { from { stroke-dashoffset: 130; } to { stroke-dashoffset: 0; } }
+.orbit path { stroke-dasharray: 130; animation: draw 1s .15s cubic-bezier(.2,.8,.2,1) both; }
+/* loading placeholders: a soft sweep instead of a blink */
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.shimmer { background: linear-gradient(90deg, #e6e8f6 0%, #f6f7fc 45%, #e6e8f6 90%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rise, .shimmer, .orbit path { animation: none; } .lift, .stat.lift::after { transition: none; } }
+@media print { .rise, .orbit path { animation: none !important; } }

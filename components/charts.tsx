@@ -63,7 +63,9 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
 }
 
 /** KMK vs BMKPM NG per subject: horizontal pairs, readable on phones. */
-export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"], colors = ["#3b47b0", "#b9bed3"] }: {
+export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"], colors = ["#3b47b0", "#b9bed3"], animate }: {
+  /** Grow the bars in when the page opens */
+  animate?: boolean;
   rows: { label: string; kmk: number | null; bmkpm: number | null }[];
   /** Legend and tooltip names of the two bars (default: KMK vs BMKPM) */
   names?: [string, string]; colors?: [string, string];
@@ -77,10 +79,10 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
           <XAxis type="number" domain={[min, 4]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
           <YAxis type="category" dataKey="label" width={84} tick={tick} axisLine={false} tickLine={false} interval={0} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? names[0] : names[1]]} cursor={{ fill: "#f3f4fb" }} />
-          <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={false}>
+          <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out">
             <LabelList dataKey="kmk" position="right" formatter={(v) => Number(v).toFixed(2)} style={{ fill: INK, fontSize: 10 }} />
           </Bar>
-          <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={false} />
+          <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out" animationBegin={150} />
         </BarChart>
       </ResponsiveContainer>
       <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
@@ -209,7 +211,8 @@ export function Histogram({ bins, hrefs }: { bins: { label: string; n: number; a
 }
 
 /** Grouped vertical bars for a few named series (e.g. PNGS Sem I vs II per aliran). */
-export function GroupedBars({ rows, series, domain, int, tilt }: {
+export function GroupedBars({ rows, series, domain, int, tilt, animate }: {
+  animate?: boolean;
   rows: Record<string, string | number | null>[]; series: { key: string; label: string; color: string }[]; domain?: [number, number]; int?: boolean;
   /** Slant the category labels so long names do not collide on phones */
   tilt?: boolean;
@@ -224,7 +227,7 @@ export function GroupedBars({ rows, series, domain, int, tilt }: {
             {...(tilt ? { angle: -30, textAnchor: "end", height: 52 } : {})} />
           <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={f} allowDecimals={!int} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : f(v), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
-          {series.map((s) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={false} />)}
+          {series.map((s, i) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out" animationBegin={i * 150} />)}
         </BarChart>
       </ResponsiveContainer>
       <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />
@@ -255,7 +258,7 @@ export function TrendLines({ rows, series, domain, pct }: {
 }
 
 /** Band split (A*..D) as one 100% bar per row. */
-export function BandSpread({ rows }: { rows: { label: string; counts: Record<string, number>; strong?: boolean }[] }) {
+export function BandSpread({ rows, animate }: { rows: { label: string; counts: Record<string, number>; strong?: boolean }[]; animate?: boolean }) {
   const data = rows.map((r) => {
     const t = BANDS.reduce((a, b) => a + (r.counts[b] ?? 0), 0) || 1;
     return { label: nb(r.label), ...Object.fromEntries(BANDS.map((b) => [b, (100 * (r.counts[b] ?? 0)) / t])) };
@@ -274,7 +277,7 @@ export function BandSpread({ rows }: { rows: { label: string; counts: Record<str
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, `Band ${n}`]} cursor={{ fill: "#f3f4fb" }} />
           {BANDS.map((b, i) => (
             <Bar key={b} dataKey={b} stackId="b" fill={BAND_COLOR[b]} stroke="#fff" strokeWidth={1}
-              radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={false}>
+              radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out">
               <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
                 style={{ fill: b === "B" ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
             </Bar>

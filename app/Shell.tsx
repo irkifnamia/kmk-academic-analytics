@@ -148,16 +148,25 @@ export default function Shell({ user, children }: { user: U | null; children: Re
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-8 lg:pb-12 lg:pt-8">{children}</main>
 
       {/* Mobile bottom tabs */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Menu utama">
-        <div className="grid grid-cols-6">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/60 bg-white/75 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(27,34,102,.25)] backdrop-blur-xl lg:hidden" aria-label="Menu utama">
+        <div className="relative grid grid-cols-6">
+          {(() => {
+            const i = more ? BAR : main.slice(0, BAR).findIndex((m) => active(m.href));
+            return i < 0 ? null : (
+              <span aria-hidden className="pointer-events-none absolute inset-y-1.5 w-1/6 transition-[left] duration-500 ease-[cubic-bezier(.3,1.35,.45,1)]" style={{ left: `${(i * 100) / 6}%` }}>
+                <span className="mx-auto block h-full w-[84%] rounded-2xl bg-navy-100/80 ring-1 ring-white/70" />
+                <span className="absolute bottom-0.5 left-1/2 h-1 w-5 -translate-x-1/2 rounded-full bg-kgold shadow-[0_0_8px_rgba(255,229,0,.8)]" />
+              </span>
+            );
+          })()}
           {main.slice(0, BAR).map((m) => (
             <Link key={m.href} href={m.href} aria-current={active(m.href) ? "page" : undefined}
-              className={`flex min-w-0 flex-col items-center gap-0.5 truncate py-2 text-[11px] font-medium ${active(m.href) ? "text-navy-700" : "text-muted"}`}>
-              <span className={`rounded-full px-2.5 py-1 ${active(m.href) ? "bg-navy-100" : ""}`}><Icon d={m.icon} /></span>
+              className={`relative flex min-w-0 flex-col items-center gap-0.5 truncate py-2 text-[11px] font-medium transition-colors ${active(m.href) ? "text-navy-800" : "text-muted"}`}>
+              <span className={`rounded-full px-2.5 py-1 transition-transform duration-300 ${active(m.href) ? "-translate-y-0.5" : ""}`}><Icon d={m.icon} /></span>
               {m.short ?? m.label}
             </Link>
           ))}
-          <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${more ? "text-navy-700" : "text-muted"}`}>
+          <button onClick={() => setMore(true)} className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${more ? "text-navy-800" : "text-muted"}`}>
             <span className="rounded-full px-2.5 py-1"><Icon d={I.more} /></span>Lagi
           </button>
         </div>
