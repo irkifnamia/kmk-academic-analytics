@@ -97,7 +97,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Card title="NG KMK berbanding min nasional" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
+        <Card title="Min NG KMK vs Min NG BMKPM" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
           <CompareBars animate rows={subjects.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, kmk: Number(s.kmk), bmkpm: s.bmkpm === null ? null : Number(s.bmkpm) }))} />
         </Card>
         <div className="grid gap-6">
