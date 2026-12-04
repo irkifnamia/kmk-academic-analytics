@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DiagSummary } from "@/components/DiagSummary";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
-import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, fmt, kekalText } from "@/components/ui";
 import { CompareBars, BandSpread, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
@@ -39,7 +39,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             (select avg(pngs) from student_term where session = $1 and term = $2) pngs,
             (select 100.0 * avg((pngs >= 4)::int) from student_term where session = $1 and term = $2) pct4,
             (select 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) from v_result where session = $1 and term = $2) etr,
-            (select avg(score) from v_result where session = $1 and term = $2) score`, [session, term]);
+            (select avg(score) from v_result where session = $1 and term = $2) score,
+            (select count(*) from v_result where session = $1 and term = $2 and tov_grade = 'A') tova,
+            (select count(*) from v_result where session = $1 and term = $2 and tov_grade = 'A' and grade = 'A') kekal`, [session, term]);
 
   const subjectsP = q<{ subject: string; aliran_label: string; kmk: string; bmkpm: string | null }>(
     `select v.subject, v.aliran_label, avg(v.ng) kmk, max(b.ng_bmkpm) bmkpm from v_result v
@@ -85,12 +87,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </Link>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Pelajar" value={k.students} sub={`SDS ${k.sds} · SES ${k.ses}`} />
         <Stat label="Pensyarah" value={k.lecturers} sub="mengajar sesi ini" />
         <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
         <Stat label="Capai sasaran" value={`${fmt.n1(k.etr)}%`} sub="gred ≥ TOV + 1 gred" />
-        <Stat className="col-span-2 lg:col-span-1" label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
+        <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
+        <Stat label="Kekal A" value={kekalText(Number(k.kekal), Number(k.tova))} sub={`${k.kekal} / ${k.tova} pelajar TOV A kekal A`} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">

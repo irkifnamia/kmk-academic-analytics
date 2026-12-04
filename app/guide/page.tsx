@@ -10,6 +10,7 @@ const SECTIONS = [
   ["tov", "TOV dan Sasaran"],
   ["lonjakan", "Lonjakan dan band"],
   ["beza", "Beza lonjakan"],
+  ["kekal", "Kekal A"],
   ["prestasi", "Prestasi min dan lonjakan"],
   ["kad", "Kad dan peratus"],
   ["diagnostik", "Diagnostik"],
@@ -153,6 +154,17 @@ export default async function GuidePage() {
             <Formula>Beza lonjakan = lonjakan min kelas − lonjakan min KMK (subjek + program yang sama)</Formula>
             <Eg>Kelas M1S3 Matematik: lonjakan min +0.40. Lonjakan min KMK Matematik SDS: +0.25. Beza lonjakan = +0.15: pelajar kelas ini meningkat 0.15 NG lebih banyak berbanding purata KMK.</Eg>
             <p className="hint">Beza lonjakan mengambil kira tahap permulaan pelajar, jadi kelas yang bermula rendah tetapi meningkat banyak tetap mendapat beza lonjakan positif.</p>
+          </Sec>
+
+          <Sec id="kekal" title="Kekal A">
+            <p>Pelajar yang bermula dengan TOV A sudah berada di gred tertinggi, jadi lonjakan terbaik mereka ialah 0. Kelas atau pensyarah dengan ramai pelajar TOV A akan kelihatan mempunyai lonjakan rendah walaupun semua pelajar itu kekal A. <b>Kekal A</b> menilai tugas sebenar bagi pelajar ini: mengekalkan A mereka.</p>
+            <Formula>% Kekal A = bilangan pelajar TOV A yang mendapat A dalam PSPM ÷ bilangan pelajar TOV A × 100</Formula>
+            <dl className="space-y-2">
+              <Term t="Bilangan sahaja">Peratus hanya dipaparkan apabila terdapat sekurang-kurangnya 5 pelajar TOV A. Jika kurang, hanya bilangan dipaparkan (contohnya 3/4), supaya 1 daripada 1 tidak kelihatan seperti 100%.</Term>
+              <Term t="Podium Kekal A">Di halaman Unit, pensyarah dengan % Kekal A tertinggi (sekurang-kurangnya 5 pelajar TOV A).</Term>
+              <Term t="Carta lonjakan dan Kekal A">Setiap titik ialah seorang pensyarah. Garis putus ialah min KMK. Kanan atas: lonjakan dan Kekal A tinggi. Kiri atas: lonjakan rendah tetapi berjaya mengekalkan A, biasanya kelas dengan ramai pelajar TOV A.</Term>
+            </dl>
+            <Eg>Kelas dengan 30 pelajar, 24 daripadanya TOV A. 22 daripada 24 mendapat A dalam PSPM. Kekal A = 22/24 = 92%, walaupun lonjakan min kelas hanya +0.05.</Eg>
           </Sec>
 
           <Sec id="prestasi" title="Prestasi min dan prestasi lonjakan">

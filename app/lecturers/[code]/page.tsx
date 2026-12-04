@@ -10,7 +10,7 @@ import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
-import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted, JumpNav } from "@/components/ui";
+import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted, JumpNav, KekalBars, KekalCell, kekalText } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { GradeSpread, BenchmarkBars, PrintButton } from "@/components/charts";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
@@ -86,6 +86,7 @@ export default async function LecturerDetail({
   const classesP = q<{
     class: string; subject: string; aliran_label: string; n: number; ng: string; pct_a: string; pct_etr: string;
     score: string; subject_mean: string; beza: string; grades: Record<string, number>; lepas: Record<string, number> | null; bmkpm: string | null; kmk_ng: string | null;
+    tova: number; kekal: number; kmk_kekal: string | null;
   }>(
     `with ${LECTURER_RESULTS_CTE},
      me as (select * from lr where staff_id = $3),
@@ -99,11 +100,13 @@ export default async function LecturerDetail({
      select me.class, me.subject, me.aliran_label, count(*)::int n, avg(me.ng) ng, 100.0 * avg((me.grade = 'A')::int) pct_a,
             100.0 * avg((me.ng >= me.etr_ng)::int) filter (where me.etr_ng is not null) pct_etr,
             avg(me.score) score, max(me.subject_mean) subject_mean, avg(me.beza) beza, max(g.grades::text)::jsonb grades, max(l.lepas::text)::jsonb lepas,
-            max(bm.ng_bmkpm) bmkpm, max(km.ng) kmk_ng
+            max(bm.ng_bmkpm) bmkpm, max(km.ng) kmk_ng, max(km.pct_kekal) kmk_kekal,
+            count(*) filter (where me.tov_grade = 'A')::int tova, count(*) filter (where me.tov_grade = 'A' and me.grade = 'A')::int kekal
      from me
      left join g on g.class = me.class and g.subject = me.subject and g.aliran_label = me.aliran_label
      left join l on l.class = me.class and l.subject = me.subject and l.aliran_label = me.aliran_label
-     left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
+     left join (select session, term, subject, aliran_label, avg(ng) ng, 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal
+                from v_result where session = $1 group by 1, 2, 3, 4) km
        on km.session = me.session and km.term = me.term and km.subject = me.subject and km.aliran_label = me.aliran_label
      left join benchmark bm on bm.session = me.session and bm.term = me.term and bm.aliran_label = me.aliran_label and bm.subject = me.subject
      group by me.class, me.subject, me.aliran_label order by me.subject, me.class, me.aliran_label`, [session, term, me.id]);
@@ -230,7 +233,7 @@ export default async function LecturerDetail({
 
       {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 print:mt-4 print:grid-cols-5">
             {(() => {
               // Same figures as the charts below: weighted by candidates across this semester's classes
               const n = classes.reduce((t, c) => t + c.n, 0);
@@ -256,6 +259,10 @@ export default async function LecturerDetail({
                       ))}
                     </span>} />
                   <Stat label="Lonjakan Min" value={fmt.sign(lj)} />
+                  {(() => {
+                    const ta = classes.reduce((t, c) => t + c.tova, 0), ka = classes.reduce((t, c) => t + c.kekal, 0);
+                    return <Stat className="col-span-2 lg:col-span-1 print:col-span-1" label="Kekal A" value={kekalText(ka, ta)} sub={`${ka} / ${ta} pelajar TOV A`} />;
+                  })()}
                 </>
               );
             })()}
@@ -333,10 +340,17 @@ export default async function LecturerDetail({
                   })()] : []),
                 ]} />
             </Card>
+            <Card title="Kekal A" hint="Pelajar TOV A yang kekal A dalam PSPM. Peratus hanya bagi kelas dengan sekurang-kurangnya 5 pelajar TOV A.">
+              <KekalBars rows={[
+                ...classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, kekal: c.kekal, tova: c.tova,
+                  kmk: c.kmk_kekal === null ? null : Number(c.kmk_kekal) })),
+                ...(classes.length > 1 ? [{ label: "Keseluruhan", strong: true, kekal: classes.reduce((t, c) => t + c.kekal, 0), tova: classes.reduce((t, c) => t + c.tova, 0), kmk: null }] : []),
+              ]} />
+            </Card>
             <Card title="Taburan gred" hint="Peratus pelajar mengikut gred PSPM">
               <GradeSpread labelWidth={132} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.grades ?? {} })))} />
             </Card>
-            <Card title="Taburan lepas sasaran" hint="Peratus pelajar mengikut jarak gred PSPM dari gred sasaran. Pelajar tanpa TOV tidak dikira.">
+            <Card className="lg:col-span-2 print:col-span-2" title="Taburan lepas sasaran" hint="Peratus pelajar mengikut jarak gred PSPM dari gred sasaran. Pelajar tanpa TOV tidak dikira.">
               <GradeSpread labelWidth={132} cats={LEPAS_CATS} rows={withTotal(classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, counts: c.lepas ?? {} })))} />
             </Card>
           </div>
@@ -348,7 +362,7 @@ export default async function LecturerDetail({
                 <thead>
                   <tr>
                     <th>Kelas</th><th>Sistem</th><th className="num">Pelajar</th><th className="num">Min NG</th><th className="num">% A</th>
-                    <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza lonjakan</th>
+                    <th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Lonjakan KMK</th><th className="num">Beza lonjakan</th><th className="num">Kekal A</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -359,6 +373,7 @@ export default async function LecturerDetail({
                       <td className="num">{c.n}</td><td className="num font-semibold">{fmt.n2(c.ng)}</td><td className="num">{fmt.n0(c.pct_a)}%</td>
                       <td className="num">{fmt.n0(c.pct_etr)}%</td><td className="num">{fmt.sign(c.score)}</td><td className="num text-muted">{fmt.sign(c.subject_mean)}</td>
                       <td className={`num font-bold ${fmt.tone(c.beza)}`}>{fmt.sign(c.beza)}</td>
+                      <td className="num"><KekalCell kekal={c.kekal} tova={c.tova} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -384,6 +399,7 @@ export default async function LecturerDetail({
                       <p className="text-sm font-bold tabular-nums text-navy-900">{fmt.sign(c.score)}</p>
                       <p className={`text-[10px] font-semibold tabular-nums ${fmt.tone(c.beza) || "text-muted"}`}>{fmt.sign(c.beza)} vs KMK</p>
                     </div>
+                    <div className="col-span-4 rounded-lg bg-paper py-1 text-[11px] text-muted">Kekal A <b className="text-navy-900">{kekalText(c.kekal, c.tova)}</b>{c.tova >= 5 ? ` (${c.kekal}/${c.tova})` : ""}</div>
                   </div>
                 </Link>
               ))}

@@ -7,8 +7,8 @@ import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
   type Scope, type StudentFilter, type JourneyRow,
 } from "@/lib/unit";
-import { PageHeader, Stat, Card, Empty, Filters, Restricted, JumpNav, fmt } from "@/components/ui";
-import { TrendLines } from "@/components/charts";
+import { PageHeader, Stat, Card, Empty, Filters, Restricted, JumpNav, KekalCell, kekalText, fmt } from "@/components/ui";
+import { TrendLines, LonjakanKekal } from "@/components/charts";
 import { MeanChart } from "@/components/MeanChart";
 import { GRADES, GRADE_COLOR, BANDS } from "@/components/palette";
 
@@ -79,6 +79,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   const lp = rankWithin(d.lecPspm, (r) => (r.ng === null ? null : Number(r.ng)));
   const lt = rankWithin(d.lecTov, (r) => (r.ng === null ? null : Number(r.ng)));
   const ld = rankWithin(d.lecDiag, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
+  // Same P1, P2 … numbering as the PSPM lecturer table
+  let hid = 0;
+  const pName = new Map(lp.map((r) => [r.subject + r.id, r.visible ? `${r.code} · ${r.name}` : `P${++hid}`]));
+  const lkPoints = lp.filter((r) => r.tova >= 5 && r.score !== null).map((r) => ({
+    key: r.subject + r.id, label: pName.get(r.subject + r.id)!, sub: `${r.subject} · ${r.classes} kelas · ${r.kekal}/${r.tova} kekal A`,
+    x: Number(r.score), y: (100 * r.kekal) / r.tova, mine: r.id === user.id,
+  }));
   const lecNote = user.role === "lecturer" ? " Hanya nama anda dipaparkan; pensyarah lain sebagai P1, P2 …" : "";
   const classList = [...new Set(d.tovClasses.map((c) => c.class))].sort();
 
@@ -105,7 +112,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
       {!roster?.classes ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
             <Stat label="Bil kelas" value={roster.classes} sub={scope.sub ? `subjek ${scope.sub}` : "semua subjek unit"} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
@@ -113,6 +120,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               sub={<>{diagLine("ng")}{vsBm !== null && <><br />{fmt.sign(vsBm)} berbanding BMKPM</>}</>} />
             <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"} · TOV → PSPM`} />
             <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
+            <Stat className="col-span-2" label="Kekal A" value={<Big v={kekalText(kpi.kekal, kpi.tova)} />}
+              sub={hasP ? <>{kpi.kekal} daripada {kpi.tova} pelajar TOV A kekal A · KMK {fmt.pct(kmk.pct_kekal)}</> : "pelajar TOV A yang kekal A dalam PSPM"} />
           </div>
 
           <JumpNav items={[
@@ -120,9 +129,10 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             { id: "pensyarah", label: "Kedudukan pensyarah" }, { id: "kelas", label: "Kedudukan kelas" }, { id: "pelajar", label: "Senarai pelajar" },
           ]} />
 
-          <div id="podium" className="grid scroll-mt-16 gap-6 lg:grid-cols-2">
+          <div id="podium" className="grid scroll-mt-16 gap-6 lg:grid-cols-3">
             <Podium title="Podium min NG PSPM" scope={podScope} places={podium(d.podium, "ng")} fmtv={(v) => v.toFixed(2)} hasP={hasP} />
             <Podium title="Podium lonjakan PSPM" scope={podScope} places={podium(d.podium, "score")} fmtv={(v) => fmt.sign(v)} hasP={hasP} />
+            <Podium title="Podium Kekal A" scope={podScope} places={podium(d.podium, "kekal")} fmtv={(v) => `${v.toFixed(1)}%`} hasP={hasP} />
           </div>
 
           <Journey rows={d.journey} />
@@ -141,11 +151,19 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               <LecTable rows={lp} me={user.id} cols={[
                 { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
                 { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
+                { h: "Kekal A", v: (r) => <KekalCell kekal={r.kekal} tova={r.tova} /> },
                 { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
                 { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
               ]} />
             )}
           </Card>
+
+          {lkPoints.length > 0 && (
+            <Card title="Lonjakan dan Kekal A pensyarah" className="mt-6"
+              hint={`Setiap titik ialah seorang pensyarah bagi satu subjek (sekurang-kurangnya ${5} pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.${lecNote}`}>
+              <LonjakanKekal points={lkPoints} xRef={hasP && kmk.score !== null ? Number(kmk.score) : null} yRef={hasP && kmk.pct_kekal !== null ? Number(kmk.pct_kekal) : null} />
+            </Card>
+          )}
 
           <Card title="Kedudukan pensyarah · TOV" className="mt-6" hint={`Disusun ikut min NG TOV pelajar dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.${lecNote}`}>
             <LecTable rows={lt} me={user.id} cols={[
@@ -172,6 +190,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               <RankTable rows={pspm} href={classHref} cols={[
                 { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
                 { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
+                { h: "Kekal A", v: (r) => <KekalCell kekal={r.kekal} tova={r.tova} /> },
                 { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
                 { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
               ]} />
@@ -370,7 +389,7 @@ function StudentForm({ page, f, classes }: { page: Record<string, string>; f: St
       <GradeSelect name="tov" value={f.tov} label="TOV" none />
       <GradeSelect name="pspm" value={f.pspm} label="PSPM" />
       <select name="st" defaultValue={f.st} className="input">
-        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option>
+        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option><option value="kekal">Kekal A (TOV A → PSPM A)</option>
       </select>
       <select name="band" defaultValue={f.band} className="input"><option value="">Band (PSPM): semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
       <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>

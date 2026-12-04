@@ -4,8 +4,8 @@ import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
-import { PageHeader, Card, Stat, Filters, Empty, fmt } from "@/components/ui";
-import { BenchmarkBars } from "@/components/charts";
+import { PageHeader, Card, Stat, Filters, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
+import { BenchmarkBars, LonjakanKekal } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pensyarah" };
@@ -27,9 +27,10 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     scope.params)).map((r) => r.code);
   const unit = units.includes(sp.unit ?? "") ? sp.unit! : "";
 
-  const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string } & Bench>(
+  const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string; tova: number; kekal: number } & Bench>(
     `with ${LECTURER_RESULTS_CTE}
      select st.unit, count(distinct st.id)::int lecturers, count(*)::int n, avg(lr.ng) ng,
+            count(*) filter (where lr.tov_grade = 'A')::int tova, count(*) filter (where lr.tov_grade = 'A' and lr.grade = 'A')::int kekal,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr, avg(lr.score) score, avg(lr.beza) beza, avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk
      from lr join staff st on st.id = lr.staff_id
      left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
@@ -40,11 +41,12 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
 
   const rowsP = q<{
     code: string; name: string; unit: string; role: Role; subjects: string; classes: number; n: number;
-    ng: string; pct_a: string; pct_etr: string; score: string; beza: string; bands: Record<string, number> | null;
+    ng: string; pct_a: string; pct_etr: string; score: string; beza: string; bands: Record<string, number> | null; tova: number; kekal: number;
   } & Bench>(
     `with ${LECTURER_RESULTS_CTE}
      select st.code, st.name, st.unit, st.role, string_agg(distinct lr.subject, ', ') subjects,
             count(distinct lr.class)::int classes, count(*)::int n, avg(lr.ng) ng,
+            count(*) filter (where lr.tov_grade = 'A')::int tova, count(*) filter (where lr.tov_grade = 'A' and lr.grade = 'A')::int kekal,
             100.0 * avg((lr.grade = 'A')::int) pct_a,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr,
             avg(lr.score) score, avg(lr.beza) beza, avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk,
@@ -56,7 +58,10 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      where ${scope.sql} and ($3 = '' or st.unit = $3)
      group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params]);
 
-  const [unitRows, rows] = await Promise.all([unitRowsP, rowsP]);
+  const kmkP = q<{ pct_kekal: string | null }>(
+    `select 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal from v_result where session = $1 and term = $2`, [session, term]);
+  const [unitRows, rows, [kmk]] = await Promise.all([unitRowsP, rowsP, kmkP]);
+  const tovaAll = rows.reduce((a, r) => a + r.tova, 0), kekalAll = rows.reduce((a, r) => a + r.kekal, 0);
   const qs = (p: Partial<Search>) => new URLSearchParams({ session, t: String(term), unit, ...p } as Record<string, string>).toString();
 
   const up = rows.filter((r) => fmt.dir(r.beza) === "pos").length, down = rows.filter((r) => fmt.dir(r.beza) === "neg").length;
@@ -81,11 +86,12 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
 
       {!rows.length ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
             <Stat label="Atas min" value={up} sub="beza lonjakan melebihi +0.05" />
             <Stat label="Bawah min" value={down} sub="beza lonjakan kurang daripada −0.05" tone={down ? "neg" : undefined} />
             <Stat label="Pelajar" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
+            <Stat className="col-span-2 lg:col-span-1" label="Kekal A" value={kekalText(kekalAll, tovaAll)} sub={`${kekalAll} / ${tovaAll} gred TOV A · KMK ${fmt.pct(kmk?.pct_kekal)}`} />
           </div>
 
           {(() => {
@@ -134,13 +140,26 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             );
           })()}
 
+          {(() => {
+            const pts = rows.filter((r) => r.tova >= 5 && r.beza !== null).map((r) => ({
+              key: r.code, label: `${r.code} · ${r.name}`, sub: `${r.subjects} · ${r.kekal}/${r.tova} kekal A`, x: Number(r.beza), y: (100 * r.kekal) / r.tova,
+            }));
+            return pts.length > 1 && (
+              <Card className="mt-6" title="Lonjakan dan Kekal A"
+                hint="Setiap titik ialah seorang pensyarah (sekurang-kurangnya 5 pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.">
+                <LonjakanKekal points={pts} xRef={0} yRef={kmk?.pct_kekal == null ? null : Number(kmk.pct_kekal)}
+                  xLabel="Beza lonjakan (berbanding KMK, subjek dan program sama)" refNote="Garis putus = KMK" />
+              </Card>
+            );
+          })()}
+
           {unitRows.length > 1 && (
             <Card className="mt-6" title="Mengikut unit" hint="Tekan unit untuk lihat pensyarahnya.">
               <div className="-mx-5 divide-y divide-line">
                 {unitRows.map((u) => (
                   <Link key={u.unit} href={`/lecturers?${qs({ unit: u.unit })}`} className="grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm hover:bg-navy-50">
                     <span><span className="font-semibold text-navy-900">{u.unit}</span> <span className="text-xs text-muted">{u.lecturers} pensyarah</span></span>
-                    <span className="text-xs tabular-nums text-muted">capai sasaran {fmt.n0(u.pct_etr)}%</span>
+                    <span className="text-right text-xs tabular-nums text-muted">capai sasaran {fmt.n0(u.pct_etr)}%<br />kekal A {kekalText(u.kekal, u.tova)}</span>
                     <span className="w-14 text-right font-semibold tabular-nums">{fmt.sign(u.score)}</span>
                   </Link>
                 ))}
@@ -152,7 +171,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <div className="hidden overflow-x-auto md:block">
               <table className="tbl">
                 <thead><tr><th>#</th><th>Pensyarah</th><th>Unit</th><th>Subjek</th><th className="num">Kelas</th><th className="num">Pelajar</th>
-                  <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th></tr></thead>
+                  <th className="num">NG</th><th className="num">% A</th><th className="num">Capai sasaran</th><th className="num">Lonjakan</th><th className="num">Beza lonjakan</th><th className="num">Kekal A</th></tr></thead>
                 <tbody>{rows.map((r, i) => (
                   <tr key={r.code}>
                     <td className="text-muted">{i + 1}</td>
@@ -164,6 +183,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                     <td className="num">{r.classes}</td><td className="num">{r.n}</td><td className="num">{fmt.n2(r.ng)}</td>
                     <td className="num">{fmt.n1(r.pct_a)}</td><td className="num">{fmt.n0(r.pct_etr)}%</td>
                     <td className="num">{fmt.sign(r.score)}</td><td className={`num ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</td>
+                    <td className="num"><KekalCell kekal={r.kekal} tova={r.tova} /></td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -174,7 +194,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
                   <span className="w-6 text-xs text-muted">{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-navy-900">{r.name}</p>
-                    <p className="text-xs text-muted">{r.code} · {r.subjects} · {r.classes} kelas · capai sasaran {fmt.n0(r.pct_etr)}%</p>
+                    <p className="text-xs text-muted">{r.code} · {r.subjects} · {r.classes} kelas · capai sasaran {fmt.n0(r.pct_etr)}% · kekal A {kekalText(r.kekal, r.tova)}</p>
                   </div>
                   <p className={`text-lg font-bold tabular-nums ${fmt.tone(r.beza)}`}>{fmt.sign(r.beza)}</p>
                 </Link>

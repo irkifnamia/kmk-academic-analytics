@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import {
-  Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceArea, ReferenceLine,
+  ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
 } from "recharts";
 
 import { PROG_COLOR, GRADES, GRADE_COLOR, BANDS, BAND_COLOR } from "./palette";
@@ -343,5 +343,54 @@ export function PrintButton({ label = "Simpan PDF", className = "", ghost = fals
       </svg>
       {label}
     </button>
+  );
+}
+
+export type LKPoint = { key: string; label: string; sub: string; x: number; y: number; mine?: boolean };
+/**
+ * Lonjakan (across) against % Kekal A (up), one dot per lecturer × subject with at least 5 TOV A students.
+ * Dashed lines are the KMK means, splitting the plane into four groups.
+ */
+export function LonjakanKekal({ points, xRef, yRef, xLabel = "Lonjakan min (NG PSPM − NG TOV)", refNote = "Garis putus = min KMK" }: {
+  points: LKPoint[]; xRef: number | null; yRef: number | null; xLabel?: string; refNote?: string;
+}) {
+  const xs = points.map((p) => p.x).concat(xRef ?? []), ys = points.map((p) => p.y).concat(yRef ?? []);
+  const xPad = Math.max(0.05, (Math.max(...xs) - Math.min(...xs)) * 0.08);
+  const x0 = Math.floor((Math.min(...xs) - xPad) * 20) / 20, x1 = Math.ceil((Math.max(...xs) + xPad) * 20) / 20;
+  const y0 = Math.max(0, Math.floor((Math.min(...ys) - 4) / 5) * 5), y1 = 100;
+  const xr = xRef ?? (x0 + x1) / 2, yr = yRef ?? (y0 + y1) / 2;
+  const q = (x1_: number, x2: number, y1_: number, y2: number, value: string, position: "insideTopLeft" | "insideTopRight" | "insideBottomLeft" | "insideBottomRight", fill: string) =>
+    <ReferenceArea x1={x1_} x2={x2} y1={y1_} y2={y2} fill={fill} fillOpacity={0.05} stroke="none" ifOverflow="hidden"
+      label={{ value, position, fontSize: 10, fill: INK }} />;
+  const mine = points.filter((p) => p.mine), rest = points.filter((p) => !p.mine);
+  return (
+    <div>
+      <Swatches items={[{ label: "Pensyarah", color: "#3b47b0" }, ...(mine.length ? [{ label: "Anda", color: "#f5c400" }] : []), { label: refNote, color: "#b9bed3" }]} />
+      <ResponsiveContainer width="100%" height={340}>
+        <ScatterChart margin={{ top: 8, right: 16, bottom: 22, left: 0 }}>
+          <CartesianGrid stroke={GRID} />
+          {q(xr, x1, yr, y1, "Lonjakan & Kekal A tinggi", "insideTopRight", "#2a9d8f")}
+          {q(x0, xr, yr, y1, "Kekal A tinggi, lonjakan rendah", "insideTopLeft", "#3b47b0")}
+          {q(xr, x1, y0, yr, "Lonjakan tinggi, Kekal A rendah", "insideBottomRight", "#c99000")}
+          {q(x0, xr, y0, yr, "Perlu sokongan", "insideBottomLeft", "#e0242b")}
+          <XAxis type="number" dataKey="x" domain={[x0, x1]} tick={tick} tickFormatter={(v) => (v > 0 ? `+${v.toFixed(2)}` : v.toFixed(2))}
+            label={{ value: xLabel, position: "insideBottom", offset: -12, fontSize: 11, fill: INK }} />
+          <YAxis type="number" dataKey="y" domain={[y0, y1]} tick={tick} tickFormatter={(v) => `${v}%`} width={44} />
+          <ZAxis range={[70, 70]} />
+          {xRef !== null && <ReferenceLine x={xRef} stroke="#9aa0b8" strokeDasharray="4 4" />}
+          {yRef !== null && <ReferenceLine y={yRef} stroke="#9aa0b8" strokeDasharray="4 4" />}
+          <Tooltip cursor={{ strokeDasharray: "3 3" }} content={({ active, payload }) => {
+            const p = active && payload?.[0]?.payload as LKPoint | undefined;
+            if (!p) return null;
+            return <div style={tooltipStyle} className="bg-white px-3 py-2">
+              <p className="font-semibold text-navy-900">{p.label}</p><p className="text-xs text-muted">{p.sub}</p>
+              <p className="mt-1 text-xs">{xLabel.split(" (")[0]} <b>{p.x > 0 ? "+" : ""}{p.x.toFixed(2)}</b> · Kekal A <b>{p.y.toFixed(0)}%</b></p>
+            </div>;
+          }} />
+          <Scatter data={rest} fill="#3b47b0" fillOpacity={0.75} isAnimationActive={motionOK()} animationDuration={dur()} />
+          {mine.length > 0 && <Scatter data={mine} fill="#f5c400" stroke="#1b2266" strokeWidth={1.5} isAnimationActive={motionOK()} animationDuration={dur()} />}
+        </ScatterChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

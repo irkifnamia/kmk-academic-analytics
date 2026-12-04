@@ -155,3 +155,47 @@ export const fmt = {
     return d === "pos" ? "pos font-semibold" : d === "neg" ? "neg font-semibold" : "";
   },
 };
+
+/** Kekal A for a card or a table cell: a % only from 5 TOV A students, otherwise the count. */
+export function kekalText(kekal: number | null | undefined, tova: number | null | undefined) {
+  if (!tova) return "—";
+  return tova >= 5 ? `${Math.round((100 * Number(kekal)) / tova)}%` : `${kekal}/${tova}`;
+}
+export function KekalCell({ kekal, tova }: { kekal: number; tova: number }) {
+  if (!tova) return <span className="text-muted">—</span>;
+  return tova >= 5
+    ? <span className="whitespace-nowrap"><b>{Math.round((100 * kekal) / tova)}%</b> <span className="text-xs text-muted">{kekal}/{tova}</span></span>
+    : <span className="whitespace-nowrap">{kekal}/{tova}</span>;
+}
+
+/**
+ * Kekal A per row as plain bars (prints exactly as on screen). Rows with fewer than 5 TOV A students show the count only.
+ * The thin mark on each bar is the KMK % for the same subject and programme.
+ */
+export function KekalBars({ rows }: { rows: { label: string; kekal: number; tova: number; kmk: number | null; strong?: boolean }[] }) {
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#3b47b0]" />% Kekal A</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-navy-900" />KMK</span>
+      </div>
+      <div className="space-y-2">
+        {rows.map((r) => {
+          const pct = r.tova >= 5 ? (100 * r.kekal) / r.tova : null;
+          return (
+            <div key={r.label} className="grid grid-cols-[132px_1fr_4.5rem] items-center gap-2 text-xs">
+              <span className={`truncate text-right ${r.strong ? "font-bold text-navy-900" : "text-muted"}`} title={r.label}>{r.label}</span>
+              <div className="relative h-4 rounded bg-navy-50">
+                {pct !== null && <div className="h-full rounded bg-[#3b47b0] transition-[width] duration-700" style={{ width: `${pct}%` }} />}
+                {r.kmk !== null && <span className="absolute -top-0.5 h-5 w-0.5 bg-navy-900" style={{ left: `${r.kmk}%` }} title={`KMK ${r.kmk.toFixed(0)}%`} />}
+              </div>
+              <span className="whitespace-nowrap tabular-nums text-navy-900">
+                {!r.tova ? <span className="text-muted">tiada TOV A</span> : pct !== null ? <><b>{pct.toFixed(0)}%</b> <span className="text-muted">{r.kekal}/{r.tova}</span></> : <>{r.kekal}/{r.tova}</>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

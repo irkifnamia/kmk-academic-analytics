@@ -6,7 +6,7 @@ import { sessionMeta } from "@/lib/meta";
 import { PNGS_BINS } from "@/lib/students";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices } from "@/lib/unit";
-import { PageHeader, Stat, Card, Empty, Filters, fmt, Go } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, fmt, Go, kekalText } from "@/components/ui";
 import { GradeSpread, BandSpread, Histogram } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
@@ -43,12 +43,14 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
     q<Record<string, string>>(
       `select count(*) n, count(distinct matric) students, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
               100.0 * avg((ng >= 3.67)::int) pct_am, 100.0 * avg((ng >= 2)::int) pct_pass, avg(score) score,
-              100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr
+              100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) pct_etr,
+              count(*) filter (where tov_grade = 'A') tova, count(*) filter (where tov_grade = 'A' and grade = 'A') kekal
        from v_result v where ${W}`, base),
-    q<{ aliran_label: string; subject: string; unit: string; n: number; ng: string; pct_etr: string | null;
+    q<{ aliran_label: string; subject: string; unit: string; n: number; ng: string; pct_etr: string | null; tova: number; kekal: number;
         grades: Record<string, number>; bands: Record<string, number> | null; bmkpm: string | null }>(
       `with g as (select v.aliran_label, v.subject, v.unit, count(*)::int n, avg(v.ng) ng,
-                         100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr, max(bm.ng_bmkpm) bmkpm
+                         100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr, max(bm.ng_bmkpm) bmkpm,
+                         count(*) filter (where v.tov_grade = 'A')::int tova, count(*) filter (where v.tov_grade = 'A' and v.grade = 'A')::int kekal
                   from v_result v
                   left join benchmark bm on bm.session = v.session and bm.term = v.term and bm.aliran_label = v.aliran_label and bm.subject = v.subject
                   where ${W} group by 1, 2, 3),
@@ -94,20 +96,21 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
 
       {!subjects.length ? <Empty>Tiada keputusan untuk pilihan ini.</Empty> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Stat label="Min NG" value={fmt.n2(k.ng)} sub={`${k.students} pelajar · ${k.n} gred`} />
             <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" />
             <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
             <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
             <Stat label="Capai sasaran" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
             <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
+            <Stat label="Kekal A" value={kekalText(Number(k.kekal), Number(k.tova))} sub={`${k.kekal} / ${k.tova} pelajar TOV A`} />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
             <Card title="Taburan gred mengikut subjek" hint="Peratus pelajar bagi setiap gred">
               <GradeSpread rows={subjects.map((s) => ({ label: lbl(s), total: s.n, counts: s.grades ?? {} }))} />
             </Card>
-            <Card title="Prestasi subjek" hint="Min NG berbanding BMKPM. Tekan subjek untuk analisis kelas di halaman Unit (unit anda).">
+            <Card title="Prestasi subjek" hint="Min NG berbanding BMKPM; capai sasaran dan Kekal A (pelajar TOV A yang kekal A). Tekan subjek untuk analisis kelas di halaman Unit (unit anda).">
               <div className="-mx-5 divide-y divide-line">
                 {subjects.map((s) => {
                   const diff = s.bmkpm === null ? null : Number(s.ng) - Number(s.bmkpm);
@@ -117,7 +120,7 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
                       <span><span className="font-semibold text-navy-900">{s.subject}</span> <span className="text-xs text-muted">{SISTEM[s.aliran_label]} · {s.n} pelajar</span></span>
                       <span className="text-right tabular-nums"><span className="font-semibold">{fmt.n2(s.ng)}</span>
                         <span className={`ml-1 text-xs ${diff === null ? "text-muted" : diff >= 0 ? "pos" : "neg"}`}>{diff === null ? "" : `${fmt.sign(diff)} BMKPM`}</span></span>
-                      <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted">capai sasaran {fmt.n0(s.pct_etr)}%</span>
+                      <span className="shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted">capai sasaran {fmt.n0(s.pct_etr)}%<br />kekal A {kekalText(s.kekal, s.tova)}</span>
                     </>
                   );
                   const cls = "grid grid-cols-[1fr_auto_auto] items-center gap-3 px-5 py-2.5 text-sm";

@@ -51,17 +51,22 @@ const WHERE = `v.session = $1 and v.term = $2 and v.unit = $3 and ($4 = '' or v.
 const args = (s: Scope) => [s.session, s.term, s.unit, s.sis, s.sub, s.jur];
 const BM = `left join benchmark bm on bm.session = v.session and bm.term = v.term and bm.aliran_label = v.aliran_label and bm.subject = v.subject`;
 
-export type Measures = {
+/** Kekal A: students who started at TOV A and kept A in the exam. A % is only meaningful from 5 TOV A students. */
+export const KEKAL = `count(*) filter (where v.tov_grade = 'A')::int tova, count(*) filter (where v.tov_grade = 'A' and v.grade = 'A')::int kekal`;
+export const KEKAL_MIN = 5;
+export type Kekal = { tova: number; kekal: number };
+
+export type Measures = Kekal & {
   n: number; students: number; ng: string | null; bmkpm: string | null; pct_am: string | null; pct_fail: string | null;
   pct_etr: string | null; score: string | null; no_tov: number;
 };
 const MEASURES = `count(*)::int n, count(distinct v.matric)::int students, avg(v.ng) ng, avg(bm.ng_bmkpm) bmkpm,
   100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng < 2)::int) pct_fail,
   100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr,
-  avg(v.score) score, count(*) filter (where v.tov_ng is null)::int no_tov`;
+  avg(v.score) score, count(*) filter (where v.tov_ng is null)::int no_tov, ${KEKAL}`;
 
 type ClassKey = { subject: string; aliran_label: string; jurusan: string; class: string; n: number };
-export type PspmClass = ClassKey & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
+export type PspmClass = ClassKey & Kekal & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
 export type TovClass = ClassKey & { ng: string | null; pct_am: string | null; pct_low: string | null; no_tov: number };
 export type DiagClass = ClassKey & { d1: string | null; d2: string | null; n1: number; n2: number };
 /** Mean NG by jurusan × sistem, with subtotals: jurusan or aliran_label null = all. */
@@ -69,15 +74,15 @@ export type Cell = { jurusan: string | null; aliran_label: string | null; ng: st
 
 export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "pspm"; ng: string | null; n: number };
 type LecKey = { id: number; code: string; name: string; visible: boolean; subject: string; classes: number; n: number };
-export type LecPspm = LecKey & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
+export type LecPspm = LecKey & Kekal & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
 export type LecTov = LecKey & { ng: string | null; pct_am: string | null; pct_low: string | null; no_tov: number };
 export type LecDiag = LecKey & { d1: string | null; d2: string | null };
 const TEACH = `join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
   join staff st on st.id = tc.staff_id and st.active`;
-export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null };
+export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null; kekal: string | null };
 
 /** Top three places by a value (2 d.p.); ties share a place, so a place can hold several lecturers. */
-export function podium(rows: PodiumRow[], key: "ng" | "score") {
+export function podium(rows: PodiumRow[], key: "ng" | "score" | "kekal") {
   const vals = [...new Set(rows.filter((r) => r[key] !== null).map((r) => Number(r[key])))].sort((a, b) => b - a).slice(0, 3);
   return vals.map((v, i) => ({ place: i + 1, value: v, who: rows.filter((r) => r[key] !== null && Number(r[key]) === v) }));
 }
@@ -96,8 +101,9 @@ export async function loadUnit(s: Scope, user: User) {
   const [kpi, d1, d2, [kmk], [roster], journey, podium, lecPspm, lecTov, lecDiag, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
     kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
     // KMK reference: every unit, PSPM of the same semester
-    q<{ score: string | null; pct_etr: string | null }>(
-      `select avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr
+    q<{ score: string | null; pct_etr: string | null; pct_kekal: string | null }>(
+      `select avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr,
+              100.0 * avg((v.grade = 'A')::int) filter (where v.tov_grade = 'A') pct_kekal
        from v_result v where v.session = $1 and v.term = $2`, [s.session, s.term]),
     q<{ classes: number; students: number; tov_ng: string | null; no_tov: number; tov_am: string | null; tov_fail: string | null }>(
       `select count(distinct v.class)::int classes, count(distinct v.matric)::int students, avg(v.tov_ng) tov_ng,
@@ -115,7 +121,9 @@ export async function loadUnit(s: Scope, user: User) {
        group by grouping sets ((v.subject, v.aliran_label, v.stage), (v.stage))`, a),
     // Lecturers' PSPM results pooled over every class they teach in the selection (podium: names shown to celebrate)
     q<PodiumRow>(
-      `select st.id, st.code, st.name, count(*)::int n, round(avg(v.ng), 2) ng, round(avg(v.score), 2) score
+      `select st.id, st.code, st.name, count(*)::int n, round(avg(v.ng), 2) ng, round(avg(v.score), 2) score,
+              case when count(*) filter (where v.tov_grade = 'A') >= ${KEKAL_MIN}
+                   then round(100.0 * avg((v.grade = 'A')::int) filter (where v.tov_grade = 'A'), 1) end kekal
        from v_result v
        join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
        join staff st on st.id = tc.staff_id and st.active
@@ -124,7 +132,7 @@ export async function loadUnit(s: Scope, user: User) {
     // Names only where the viewer may see them (a lecturer sees only themself).
     q<LecPspm>(
       `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(*)::int n,
-              avg(v.ng) ng, avg(v.score) score, 100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
+              avg(v.ng) ng, avg(v.score) score, 100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low, ${KEKAL}
        from v_result v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
     q<LecTov>(
       `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(*)::int n,
@@ -140,7 +148,7 @@ export async function loadUnit(s: Scope, user: User) {
       `select coalesce(v.tov_grade, '—') tov, v.grade, count(*)::int n from v_result v where ${WHERE} group by 1, 2`, a),
     q<PspmClass>(
       `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(*)::int n, avg(v.ng) ng, avg(v.score) score,
-              100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low
+              100.0 * avg((v.ng >= 3.67)::int) pct_am, 100.0 * avg((v.ng <= ${LOW})::int) pct_low, ${KEKAL}
        from v_result v where ${WHERE} ${CLASS_BY}`, a),
     q<TovClass>(
       `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(*)::int n, avg(v.tov_ng) ng,
@@ -179,7 +187,7 @@ export function rankWithin<T extends { subject: string }>(rows: T[], value: (r: 
 /* ───────── Student list ───────── */
 
 export type StudentFilter = {
-  kelas: string; tov: string; pspm: string; st: "" | "capai" | "belum" | "tiada"; band: string; pngs: string;
+  kelas: string; tov: string; pspm: string; st: "" | "capai" | "belum" | "tiada" | "kekal"; band: string; pngs: string;
   d1min: string; d1max: string; d2min: string; d2max: string;
 };
 /** Grade filter values beyond single grades. */
@@ -191,7 +199,7 @@ export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) =>
 };
 
 export function parseStudentFilter(sp: Record<string, string | undefined>): StudentFilter {
-  const st = ["capai", "belum", "tiada"].includes(sp.st ?? "") ? (sp.st as StudentFilter["st"]) : "";
+  const st = ["capai", "belum", "tiada", "kekal"].includes(sp.st ?? "") ? (sp.st as StudentFilter["st"]) : "";
   const num = (v?: string) => (v && /^\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "");
   return {
     kelas: sp.kelas ?? "", tov: sp.tov ?? "", pspm: sp.pspm ?? "", st, band: sp.band ?? "", pngs: sp.pngs ?? "",
@@ -225,6 +233,7 @@ export async function loadStudents(s: Scope, f: StudentFilter, limit?: number) {
   if (f.st === "capai") cond.push("p.ng >= v.etr_ng");
   if (f.st === "belum") cond.push("p.ng < v.etr_ng");
   if (f.st === "tiada") cond.push("v.tov_ng is null");
+  if (f.st === "kekal") cond.push("v.tov_grade = 'A' and p.grade = 'A'");
   if (f.band) add("p.band = ?", f.band);
   if (f.d1min) add("d1.mark >= ?", Number(f.d1min));
   if (f.d1max) add("d1.mark <= ?", Number(f.d1max));
