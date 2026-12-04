@@ -108,17 +108,16 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
-            <Stat label="Min NG Diagnostik" value={<span className="flex flex-wrap items-baseline gap-x-3 text-[0.8em]">
-                <span className="whitespace-nowrap">{d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D1</span></span>
-                <span className="whitespace-nowrap">{d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D2</span></span></span>}
-              sub={d.d1.n && d.d2.n && d.d1.ng !== null && d.d2.ng !== null ? `D1 → D2 ${fmt.sign(Number(d.d2.ng) - Number(d.d1.ng))}` : "Diagnostik 1 dan 2"} />
+            <Stat label="Min NG Diagnostik" value={<span className="whitespace-nowrap text-[0.8em]">
+                {d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="mx-1.5 font-normal text-muted">→</span>{d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}</span>}
+              sub={d.d1.n && d.d1.ng !== null && d.d2.n && d.d2.ng !== null ? `D1 → D2 (${fmt.sign(Number(d.d2.ng) - Number(d.d1.ng))})` : "D1 → D2"} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
             <Stat label="Min NG PSPM" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
               sub={vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : "min nasional belum ada"} />
-            <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"} · TOV → PSPM`} />
-            <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
+            <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"}`} />
+            <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"}`} />
             <Stat className="col-span-2" label="Kekal A" value={<Big v={kekalText(kpi.kekal, kpi.tova)} />}
-              sub={hasP ? <>{kpi.kekal} daripada {kpi.tova} pelajar TOV A kekal A · KMK {fmt.pct(kmk.pct_kekal)}</> : "pelajar TOV A yang kekal A dalam PSPM"} />
+              sub={hasP ? <>{kpi.kekal} / {kpi.tova} pelajar TOV A kekal A · KMK {fmt.pct(kmk.pct_kekal)}</> : "pelajar TOV A yang kekal A dalam PSPM"} />
           </div>
 
           <JumpNav items={[
