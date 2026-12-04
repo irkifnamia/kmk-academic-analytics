@@ -53,7 +53,7 @@ export function Card({ title, hint, action, children, className = "", id, style 
   return (
     <section id={id} style={style} className={`card ${id ? "scroll-mt-16" : ""} ${className}`}>
       {(title || action) && (
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="card-head mb-4 flex items-start justify-between gap-3">
           <div>
             {title && <h2 className="section-title">{title}</h2>}
             {hint && <p className="hint mt-0.5">{hint}</p>}

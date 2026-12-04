@@ -114,6 +114,10 @@ html.print-sim .card, html.print-sim .stat, html.print-sim .card-tight { padding
   .print-compact td:first-child { min-width: 0 !important; width: 22%; }
   .recharts-tooltip-wrapper, .recharts-tooltip-cursor { display: none !important; }
   .print\:break-inside-auto { break-inside: auto !important; }
+  /* Keep every title with the start of what it introduces (never alone at the foot of a page) */
+  .card-head, h2, h3, .section-title { break-after: avoid; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
   a { color: inherit !important; text-decoration: none !important; }
 }
 
