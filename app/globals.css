@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* print: utilities also apply while a download lays the page out at A4 width (html.print-sim),
+   so charts measure the same card widths they will have on paper, on phones as well as laptops */
+@custom-variant print {
+  @media print { @slot; }
+  html.print-sim & { @slot; }
+}
+
 /* KMK palette, taken from the college logo */
 @theme {
   --color-navy-950: #141a4d;
