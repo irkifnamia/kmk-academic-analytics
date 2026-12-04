@@ -122,6 +122,25 @@ export default async function StudentProfile({
     ? { ng: r.ng2, etr: r.etr2, etr_ng: r.etr2_ng } : { ng: r.ng1, etr: r.etr1, etr_ng: r.etr1_ng });
   const reached = subjects.filter((r) => { const x = latest(r); return x.etr_ng !== null && x.ng !== null && Number(x.ng) >= Number(x.etr_ng); });
   const below = subjects.filter((r) => { const x = latest(r); return x.etr_ng !== null && x.ng !== null && Number(x.ng) < Number(x.etr_ng); });
+  // Two or three plain-language observations: standing in the aliran, biggest climb since TOV, weakest subject against the class
+  const insights: React.ReactNode[] = [];
+  if (last && last.of > 0) {
+    const gap = Number(last.pngs) - Number(last.avg_aliran), share = last.rank / last.of;
+    const where = share <= 0.25 ? "suku teratas" : share <= 0.5 ? "separuh atas" : share <= 0.75 ? "separuh bawah" : "suku terbawah";
+    insights.push(<>Berbanding aliran {s.aliran}: PNGS {semName(last.term)} {Math.abs(gap) < 0.005 ? "sama dengan min" : <><b>{fmt.n2(Math.abs(gap))} {gap > 0 ? "di atas" : "di bawah"}</b> min</>} ({fmt.n2(last.avg_aliran)}); PNGK di <b>{where}</b> (kedudukan {last.rank} / {last.of}).</>);
+  }
+  const latestGrade = (r: (typeof subjects)[number]) => (lastTerm === 2 && r.g2 ? { g: r.g2, ng: r.ng2, c: r.c2 } : { g: r.g1, ng: r.ng1, c: r.c1 });
+  const climb = subjects.filter((r) => r.tov1_ng !== null && latestGrade(r).ng !== null)
+    .map((r) => ({ r, d: Number(latestGrade(r).ng) - Number(r.tov1_ng) })).sort((a, b) => b.d - a.d)[0];
+  if (climb && climb.d > 0) insights.push(<>Lonjakan terbesar sejak TOV: <b>{climb.r.subject}</b> ({climb.r.tov1} → {latestGrade(climb.r).g}, {fmt.sign(climb.d)}).</>);
+  const vsClass = subjects.filter((r) => latestGrade(r).ng !== null && latestGrade(r).c !== null)
+    .map((r) => ({ r, d: Number(latestGrade(r).ng) - Number(latestGrade(r).c) })).sort((a, b) => a.d - b.d);
+  if (vsClass.length) {
+    const w = vsClass[0];
+    insights.push(w.d < -0.05
+      ? <>Paling jauh di bawah rakan sekelas: <b>{w.r.subject}</b> ({latestGrade(w.r).g}, {fmt.n2(Math.abs(w.d))} di bawah min kelas {fmt.n2(latestGrade(w.r).c)}).</>
+      : <>Setanding atau lebih baik daripada min kelas dalam semua subjek.</>);
+  }
   const mx: MatrixCell[][] = ([["g1", "tov1"], ["g2", "tov2"]] as const).map(([k, t]) =>
     subjects.filter((r) => r[k]).map((r) => ({ tov: r[t], grade: r[k]!, n: 1, labels: [r.subject] })));
   const mxAxis = matrixAxis(mx);
@@ -164,10 +183,9 @@ export default async function StudentProfile({
             {below.length > 0 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kred-600" />
               <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${latest(r).etr})`).join(", ")}</b>.</span></li>}
             {terms.length === 2 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kgold-ink" />
-              <span>PNGS {Number(terms[1].pngs) >= Number(terms[0].pngs) ? "meningkat" : "menurun"} dari {fmt.n2(terms[0].pngs)} ke {fmt.n2(terms[1].pngs)} ({fmt.sign(Number(terms[1].pngs) - Number(terms[0].pngs))}).</span></li>}
-            {terms.map((t) => [t.catatan1, t.catatan2].filter(Boolean).length > 0 && (
-              <li key={t.term} className="flex gap-3 text-muted"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-line" />
-                <span>{semName(t.term)}: {[t.catatan1, t.catatan2].filter(Boolean).join(" · ")}</span></li>
+              <span>{Math.abs(Number(terms[1].pngs) - Number(terms[0].pngs)) < 0.005 ? <>PNGS kekal {fmt.n2(terms[1].pngs)} bagi kedua-dua semester.</> : <>PNGS {Number(terms[1].pngs) > Number(terms[0].pngs) ? "meningkat" : "menurun"} dari {fmt.n2(terms[0].pngs)} ke {fmt.n2(terms[1].pngs)} ({fmt.sign(Number(terms[1].pngs) - Number(terms[0].pngs))}).</>}</span></li>}
+            {insights.map((t, i) => (
+              <li key={i} className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600/40" /><span>{t}</span></li>
             ))}
           </ul>
         </Card>
