@@ -96,7 +96,7 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
             <MeanChart title="Min NG TOV mengikut jurusan dan sistem" cells={cells} domain={domain}
-              hint="Kumpulan bar = jurusan, warna = sistem, setiap bar = satu aliran. Bar kelabu = semua sistem." />
+              hint="" />
             <Card title="Sumber TOV" hint={t === 1 ? "Sem I / III: SPM bagi subjek sains, Diagnostik 1 bagi Perakaunan, Sains Komputer dan SC/DC." : "Sem II / IV: gred PSPM I / III subjek yang sama."}>
               <GradeSpread rows={subjects.map((s) => ({ label: lbl(s), total: s.n, counts: s.sources ?? {} }))}
                 cats={SOURCES.filter((c) => subjects.some((s) => s.sources?.[c.key])).map((c) => ({ key: c.key, label: c.label, color: c.color }))} />

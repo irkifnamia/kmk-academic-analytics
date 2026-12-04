@@ -129,7 +129,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
           <div id="carta" className="mt-6 grid scroll-mt-16 gap-6 lg:grid-cols-2">
             <MeanChart title="Min NG TOV" cells={d.tovCells} domain={domain}
-              hint="Titik mula pelajar. Bandingkan jurusan (kumpulan bar), sistem (warna) dan aliran (jurusan × sistem)." />
+              hint="Titik mula pelajar." />
             <MeanChart title="Min NG PSPM" cells={d.pspmCells} domain={domain}
               hint="Paksi sama dengan carta TOV, jadi jarak antara dua carta ialah lonjakan." />
           </div>
@@ -438,7 +438,7 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
   const series = keys.map((k, i) => ({ key: k, label: k === "Semua" ? "Semua (unit)" : k, color: i === 0 ? "#1b2266" : LINE_COLORS[i - 1] }));
   return (
     <Card id="trend" title="Pergerakan min NG: TOV → D1 → D2 → PSPM" className="mt-6"
-      hint="Min NG pelajar sepanjang semester. Garis gelap = semua pelajar dalam pilihan; garis lain = setiap subjek dan sistem.">
+      hint="Min NG pelajar sepanjang semester.">
       <TrendLines rows={data} series={series} />
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer font-medium text-navy-700">Jadual nilai</summary>

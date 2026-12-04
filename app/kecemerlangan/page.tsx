@@ -178,6 +178,9 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
             {!near.length ? <Empty>Tiada pelajar near miss berdasarkan {basisLabel}.</Empty> : (
               <>
                 <p className="mb-3 text-sm"><b className="text-navy-900">{near.length}</b> pelajar. Subjek yang belum A dan gred {basisLabel} subjek itu:</p>
+                <div className="mb-3 flex flex-wrap gap-3 text-xs text-muted">
+                  {usedGrades.map((g) => <span key={g} className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: GRADE_COLOR[g] }} />{g}</span>)}
+                </div>
                 <div className="space-y-2">
                   {subRows.map((r) => (
                     <Link key={r.subject} href={qs({ nmsub: r.subject === f.nmsub ? "" : r.subject }, "#nearmiss")} scroll={false}
@@ -194,9 +197,6 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
                       <span className="text-right text-sm font-semibold tabular-nums text-navy-900">{r.n}</span>
                     </Link>
                   ))}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-3 text-xs text-muted">
-                  {usedGrades.map((g) => <span key={g} className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: GRADE_COLOR[g] }} />{g}</span>)}
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2">

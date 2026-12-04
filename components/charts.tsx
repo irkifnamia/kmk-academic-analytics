@@ -18,7 +18,7 @@ const tooltipStyle = { borderRadius: 12, border: "1px solid #e2e5ef", boxShadow:
 
 function Swatches({ items }: { items: { label: string; color: string }[] }) {
   return (
-    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
       {items.map((i) => (
         <span key={i.label} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: i.color }} />{i.label}
@@ -44,6 +44,7 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
   const data = rows.map((r) => ({ label: nb(r.label), total: r.total, ...Object.fromEntries(used.map((c) => [c.label, (100 * (r.counts[c.key] ?? 0)) / (r.total || 1)])) }));
   return (
     <div>
+      <Swatches items={used.map((c) => ({ label: c.label, color: c.color }))} />
       <ResponsiveContainer width="100%" height={height ?? Math.max(120, rows.length * 30 + 30)}>
         <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }} barCategoryGap={6}>
           <XAxis type="number" domain={[0, 100]} hide />
@@ -62,7 +63,6 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
           ))}
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={used.map((c) => ({ label: c.label, color: c.color }))} />
     </div>
   );
 }
@@ -78,6 +78,7 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
   const min = Math.max(0, Math.floor((Math.min(...rows.flatMap((r) => [r.kmk ?? 4, r.bmkpm ?? 4])) - 0.1) * 10) / 10);
   return (
     <div>
+      <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
       <ResponsiveContainer width="100%" height={rows.length * 30 + 30}>
         <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 36, top: 4, bottom: 4 }} barGap={1} barCategoryGap={5}>
           <CartesianGrid horizontal={false} stroke={GRID} />
@@ -90,7 +91,6 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
           <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" animationBegin={150} />
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
     </div>
   );
 }
@@ -225,6 +225,7 @@ export function GroupedBars({ rows, series, domain, int, tilt, animate }: {
   const f = (v: unknown) => (int ? String(Math.round(Number(v))) : Number(v).toFixed(2));
   return (
     <div>
+      <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />
       <ResponsiveContainer width="100%" height={tilt ? 270 : 240}>
         <BarChart data={rows} margin={{ left: -12, right: 8, top: 8, bottom: 0 }} barGap={2} barCategoryGap="20%">
           <CartesianGrid vertical={false} stroke={GRID} />
@@ -235,7 +236,6 @@ export function GroupedBars({ rows, series, domain, int, tilt, animate }: {
           {series.map((s, i) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" animationBegin={i * 150} />)}
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />
     </div>
   );
 }
@@ -246,6 +246,7 @@ export function TrendLines({ rows, series, domain, pct }: {
 }) {
   return (
     <div>
+      {series.length > 1 && <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />}
       <ResponsiveContainer width="100%" height={200}>
         <LineChart data={rows} margin={{ left: -12, right: 16, top: 12, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
@@ -257,7 +258,6 @@ export function TrendLines({ rows, series, domain, pct }: {
           ))}
         </LineChart>
       </ResponsiveContainer>
-      {series.length > 1 && <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />}
     </div>
   );
 }
@@ -270,6 +270,10 @@ export function BandSpread({ rows, animate }: { rows: { label: string; counts: R
   });
   return (
     <div>
+      <Swatches items={[
+        { label: "A* ≥ +0.67", color: BAND_COLOR["A*"] }, { label: "A ≥ +0.33", color: BAND_COLOR.A },
+        { label: "B ≥ 0", color: BAND_COLOR.B }, { label: "C ≥ −0.33", color: BAND_COLOR.C }, { label: "D", color: BAND_COLOR.D },
+      ]} />
       <ResponsiveContainer width="100%" height={rows.length * 32 + 16}>
         <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 4, bottom: 4 }} barCategoryGap={6}>
           <XAxis type="number" domain={[0, 100]} hide />
@@ -289,10 +293,6 @@ export function BandSpread({ rows, animate }: { rows: { label: string; counts: R
           ))}
         </BarChart>
       </ResponsiveContainer>
-      <Swatches items={[
-        { label: "A* ≥ +0.67", color: BAND_COLOR["A*"] }, { label: "A ≥ +0.33", color: BAND_COLOR.A },
-        { label: "B ≥ 0", color: BAND_COLOR.B }, { label: "C ≥ −0.33", color: BAND_COLOR.C }, { label: "D", color: BAND_COLOR.D },
-      ]} />
     </div>
   );
 }
@@ -313,7 +313,7 @@ export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov:
             <Line key={r.subject} dataKey={r.subject} stroke={colors[i % colors.length]} strokeWidth={2}
               dot={{ r: 4, fill: colors[i % colors.length], stroke: "#fff", strokeWidth: 2 }} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" connectNulls />
           ))}
-          <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
+          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, color: INK, paddingBottom: 8 }} iconType="circle" iconSize={8} />
         </LineChart>
       </ResponsiveContainer>
     </div>

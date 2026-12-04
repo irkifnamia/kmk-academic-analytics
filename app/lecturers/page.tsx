@@ -108,7 +108,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             const whom = byUnit ? "unit" : "pensyarah";
             return (
               <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <Card title="Prestasi min" hint={`Min NG PSPM setiap ${whom} tolak min NG subjek dan program yang sama: biru = KMK, emas = BMKPM (nasional).${byUnit ? " Unit mengajar semua pelajar subjeknya, jadi bandingan KMK hampir sifar; pilih unit untuk lihat setiap pensyarah." : ""}`}>
+                <Card title="Prestasi min" hint={`Min NG PSPM setiap ${whom} tolak min NG subjek dan program yang sama.${byUnit ? " Unit mengajar semua pelajar subjeknya, jadi bandingan KMK hampir sifar; pilih unit untuk lihat setiap pensyarah." : ""}`}>
                   <BenchmarkBars labelWidth={byUnit ? 160 : 132} rows={[
                     ...items.map((x) => ({
                       label: x.label, kmk: dif(x.ng, x.kmk_ng), bmkpm: dif(x.ng_b, x.bmkpm),

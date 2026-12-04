@@ -288,7 +288,7 @@ export default async function LecturerDetail({
           ]} />
           <div id="carta" className="grid scroll-mt-16 gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
             <Card title="Prestasi min"
-              hint="Min NG PSPM kelas tolak min NG subjek dan program yang sama: biru = KMK, emas = BMKPM (nasional).">
+              hint="Min NG PSPM kelas tolak min NG subjek dan program yang sama.">
               <BenchmarkBars rows={[
                 ...classes.map((c) => {
                   const p = SHORT[c.aliran_label] ?? c.aliran_label;
