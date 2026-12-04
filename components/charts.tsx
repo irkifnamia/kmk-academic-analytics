@@ -322,7 +322,8 @@ function printSized() {
   window.dispatchEvent(new Event("resize"));
   const done = () => { html.classList.remove("print-sim"); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
-  setTimeout(() => window.print(), 450);
+  // print() blocks until the dialog closes in most browsers; restore the layout then too, in case afterprint never fires
+  setTimeout(() => { window.print(); setTimeout(done, 300); }, 450);
 }
 
 export function PrintButton({ label = "Simpan PDF", className = "", ghost = false }: { label?: string; className?: string; ghost?: boolean }) {
