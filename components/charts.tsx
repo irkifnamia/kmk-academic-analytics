@@ -29,6 +29,11 @@ function Swatches({ items }: { items: { label: string; color: string }[] }) {
 }
 
 /** 100% stacked horizontal bars: grade spread per row. */
+/** Charts grow in on screen; never while laying out for a PDF, in print, or when the user asks for less motion. */
+const motionOK = () => typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* while the page is being laid out for a PDF, finish any animation at once so labels are in place */
+const dur = () => (typeof document !== "undefined" && document.documentElement.classList.contains("print-sim") ? 1 : 900);
+
 export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
   rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number; labelWidth?: number;
   /** Categories other than PSPM grades (key in counts, legend label, colour, light = dark label text). */
@@ -46,7 +51,7 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, n]} cursor={{ fill: "#f3f4fb" }} />
           {used.map((c, i) => (
             <Bar key={c.key} dataKey={c.label} stackId="s" fill={c.color} stroke="#fff" strokeWidth={1}
-              radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={false}>
+              radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
               {/* Label only when the segment is wide enough to hold it (narrow on phones and in PDFs) */}
               <LabelList dataKey={c.label} content={(p) => {
                 const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
@@ -79,10 +84,10 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
           <XAxis type="number" domain={[min, 4]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
           <YAxis type="category" dataKey="label" width={84} tick={tick} axisLine={false} tickLine={false} interval={0} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? names[0] : names[1]]} cursor={{ fill: "#f3f4fb" }} />
-          <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out">
+          <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
             <LabelList dataKey="kmk" position="right" formatter={(v) => Number(v).toFixed(2)} style={{ fill: INK, fontSize: 10 }} />
           </Bar>
-          <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out" animationBegin={150} />
+          <Bar dataKey="bmkpm" fill={colors[1]} radius={[0, 4, 4, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" animationBegin={150} />
         </BarChart>
       </ResponsiveContainer>
       <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
@@ -140,7 +145,7 @@ export function BenchmarkBars({ rows, labelWidth = 132, series = BENCH_DEFAULT }
             );
           }} />
           {SER.map((s) => (
-            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={3} barSize={13} isAnimationActive={false} minPointSize={2}>
+            <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.color} radius={3} barSize={13} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" minPointSize={2}>
               <LabelList dataKey={s.key} content={valueLabel} />
             </Bar>
           ))}
@@ -173,7 +178,7 @@ export function DivergingBars({ rows, unit = "", height, labelWidth = 104 }: {
             </div>
           );
         }} />
-        <Bar dataKey="value" radius={4} isAnimationActive={false} minPointSize={2}>
+        <Bar dataKey="value" radius={4} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" minPointSize={2}>
           {rows.map((r, i) => <Cell key={i} fill={near(r.value) ? "#b9bed3" : r.value >= 0 ? "#3b47b0" : "#e0242b"} opacity={r.highlight === false ? 0.35 : 1} />)}
           <LabelList dataKey="value" content={(p) => {
             const { x, y, width, height, value } = p as { x: number; y: number; width: number; height: number; value: number };
@@ -200,7 +205,7 @@ export function Histogram({ bins, hrefs }: { bins: { label: string; n: number; a
         <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
         <YAxis tick={tick} axisLine={false} tickLine={false} allowDecimals={false} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => [v, "Pelajar"]} cursor={{ fill: "#f3f4fb" }} />
-        <Bar dataKey="n" radius={[4, 4, 0, 0]} isAnimationActive={false}
+        <Bar dataKey="n" radius={[4, 4, 0, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out"
           onClick={(_, i) => { if (hrefs?.[i] && bins[i]?.n) router.push(hrefs[i]); }} style={hrefs ? { cursor: "pointer" } : undefined}>
           {bins.map((b, i) => <Cell key={i} fill={b.alert ? "#e0242b" : "#3b47b0"} />)}
           <LabelList dataKey="n" position="top" style={{ fill: INK, fontSize: 10 }} />
@@ -227,7 +232,7 @@ export function GroupedBars({ rows, series, domain, int, tilt, animate }: {
             {...(tilt ? { angle: -30, textAnchor: "end", height: 52 } : {})} />
           <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={f} allowDecimals={!int} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : f(v), series.find((s) => s.key === n)?.label ?? n]} cursor={{ fill: "#f3f4fb" }} />
-          {series.map((s, i) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out" animationBegin={i * 150} />)}
+          {series.map((s, i) => <Bar key={s.key} dataKey={s.key} fill={s.color} radius={[4, 4, 0, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" animationBegin={i * 150} />)}
         </BarChart>
       </ResponsiveContainer>
       <Swatches items={series.map((s) => ({ label: s.label, color: s.color }))} />
@@ -248,7 +253,7 @@ export function TrendLines({ rows, series, domain, pct }: {
           <YAxis domain={domain ?? ["auto", "auto"]} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => (pct ? `${Math.round(v)}%` : Number(v).toFixed(2))} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : pct ? `${Number(v).toFixed(1)}%` : Number(v).toFixed(2), series.find((s) => s.key === n)?.label ?? n]} />
           {series.map((s) => (
-            <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={2} dot={{ r: 4, fill: s.color, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+            <Line key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={2} dot={{ r: 4, fill: s.color, stroke: "#fff", strokeWidth: 2 }} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" connectNulls />
           ))}
         </LineChart>
       </ResponsiveContainer>
@@ -277,7 +282,7 @@ export function BandSpread({ rows, animate }: { rows: { label: string; counts: R
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, `Band ${n}`]} cursor={{ fill: "#f3f4fb" }} />
           {BANDS.map((b, i) => (
             <Bar key={b} dataKey={b} stackId="b" fill={BAND_COLOR[b]} stroke="#fff" strokeWidth={1}
-              radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={!!animate} animationDuration={900} animationEasing="ease-out">
+              radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
               <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
                 style={{ fill: b === "B" ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />
             </Bar>
@@ -306,7 +311,7 @@ export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov:
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n]} />
           {rows.map((r, i) => (
             <Line key={r.subject} dataKey={r.subject} stroke={colors[i % colors.length]} strokeWidth={2}
-              dot={{ r: 4, fill: colors[i % colors.length], stroke: "#fff", strokeWidth: 2 }} isAnimationActive={false} connectNulls />
+              dot={{ r: 4, fill: colors[i % colors.length], stroke: "#fff", strokeWidth: 2 }} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out" connectNulls />
           ))}
           <Legend wrapperStyle={{ fontSize: 11, color: INK }} iconType="circle" iconSize={8} />
         </LineChart>
@@ -326,7 +331,7 @@ function printSized() {
   const done = () => { html.classList.remove("print-sim"); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
   // print() blocks until the dialog closes in most browsers; restore the layout then too, in case afterprint never fires
-  setTimeout(() => { window.print(); setTimeout(done, 300); }, 450);
+  setTimeout(() => { window.print(); setTimeout(done, 300); }, 1300);
 }
 
 export function PrintButton({ label = "Simpan PDF", className = "", ghost = false }: { label?: string; className?: string; ghost?: boolean }) {

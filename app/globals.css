@@ -110,7 +110,23 @@ html.print-sim .card, html.print-sim .stat, html.print-sim .card-tight { padding
   a { color: inherit !important; text-decoration: none !important; }
 }
 
-/* ── Motion (Ringkasan preview) ─────────────────────────────── */
+/* ── Motion ─────────────────────────────────────────────────── */
+/* every stat and card rises in, one after another within its row */
+main .stat, main .card, main .card-tight { animation: rise .6s cubic-bezier(.2,.8,.2,1) backwards; }
+main :is(.stat, .card, .card-tight):nth-child(2) { animation-delay: 70ms; }
+main :is(.stat, .card, .card-tight):nth-child(3) { animation-delay: 140ms; }
+main :is(.stat, .card, .card-tight):nth-child(4) { animation-delay: 210ms; }
+main :is(.stat, .card, .card-tight):nth-child(5) { animation-delay: 280ms; }
+main :is(.stat, .card, .card-tight):nth-child(6) { animation-delay: 350ms; }
+main :is(.stat, .card, .card-tight):nth-child(n+7) { animation-delay: 420ms; }
+/* stats lift with a yellow underline; cards only deepen their shadow, so long tables stay still while reading */
+main .stat { position: relative; overflow: hidden; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+main .stat:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -14px rgba(27, 34, 102, .35); border-color: #c9cde6; }
+main .stat::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
+  background: #ffe500; transform: scaleX(0); transform-origin: left; transition: transform .35s ease; }
+main .stat:hover::after { transform: scaleX(1); }
+main .card, main .card-tight { transition: box-shadow .25s ease, border-color .25s ease; }
+main .card:hover, main .card-tight:hover { box-shadow: 0 14px 32px -18px rgba(27, 34, 102, .3); border-color: #d3d6ea; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .7s cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
 .lift { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
@@ -125,5 +141,6 @@ html.print-sim .card, html.print-sim .stat, html.print-sim .card-tight { padding
 /* loading placeholders: a soft sweep instead of a blink */
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .shimmer { background: linear-gradient(90deg, #e6e8f6 0%, #f6f7fc 45%, #e6e8f6 90%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .rise, .shimmer, .orbit path { animation: none; } .lift, .stat.lift::after { transition: none; } }
-@media print { .rise, .orbit path { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .rise, .shimmer, .orbit path, main .stat, main .card, main .card-tight { animation: none; } .lift, main .stat, main .stat::after { transition: none; } }
+@media print { .rise, .orbit path, main .stat, main .card, main .card-tight { animation: none !important; } main .stat::after { display: none; } }
+html.print-sim :is(.stat, .card, .card-tight) { animation: none !important; }

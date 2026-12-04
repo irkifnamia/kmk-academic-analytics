@@ -24,15 +24,25 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
 }
 
 export { default as Filters } from "./Filters";
+import { CountUp, Ring } from "./motion";
 
 export function Stat({ label, value, sub, tone, className = "", style }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string; style?: React.CSSProperties }) {
   return (
     <div className={`stat ${className}`} style={style}>
       <p className="stat-label">{label}</p>
-      <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{value}</p>
+      <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{statValue(label, value)}</p>
       {sub && <p className="stat-sub">{sub}</p>}
     </div>
   );
+}
+
+/** Plain figures count up; a "Capai sasaran" percentage also gets the yellow ring. */
+function statValue(label: React.ReactNode, value: React.ReactNode) {
+  if (typeof value !== "string" && typeof value !== "number") return value;
+  const pct = typeof label === "string" && /capai sasaran/i.test(label) ? String(value).match(/^(\d+(?:\.\d+)?)%$/) : null;
+  return pct
+    ? <span className="flex items-center justify-between gap-2"><CountUp value={value} /><Ring pct={Number(pct[1])} size={38} /></span>
+    : <CountUp value={value} />;
 }
 
 export function Card({ title, hint, action, children, className = "", id, style }: {

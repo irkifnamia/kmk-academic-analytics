@@ -7,7 +7,6 @@ import { CompareBars, BandSpread, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 import { sessionMeta } from "@/lib/meta";
-import { CountUp, Ring } from "@/components/motion";
 
 export const dynamic = "force-dynamic";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
@@ -87,33 +86,32 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat className="lift rise" style={{ ["--i" as string]: 0 }} label="Pelajar" value={<CountUp value={k.students} />} sub={`SDS ${k.sds} · SES ${k.ses}`} />
-        <Stat className="lift rise" style={{ ["--i" as string]: 1 }} label="Pensyarah" value={<CountUp value={k.lecturers} />} sub="mengajar sesi ini" />
-        <Stat className="lift rise" style={{ ["--i" as string]: 2 }} label="Min PNGS" value={<CountUp value={fmt.n2(k.pngs)} />} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
-        <Stat className="lift rise" style={{ ["--i" as string]: 3 }} label="Capai sasaran"
-          value={<span className="flex items-center justify-between gap-2"><CountUp value={`${fmt.n1(k.etr)}%`} /><Ring pct={Number(k.etr)} size={38} /></span>} sub="gred ≥ TOV + 1 gred" />
-        <Stat className="lift rise col-span-2 lg:col-span-1" style={{ ["--i" as string]: 4 }} label="Lonjakan min" value={<CountUp value={fmt.sign(k.score)} />} sub="NG PSPM − NG TOV" />
+        <Stat label="Pelajar" value={k.students} sub={`SDS ${k.sds} · SES ${k.ses}`} />
+        <Stat label="Pensyarah" value={k.lecturers} sub="mengajar sesi ini" />
+        <Stat label="Min PNGS" value={fmt.n2(k.pngs)} sub={`${fmt.n1(k.pct4)}% dapat 4.00`} />
+        <Stat label="Capai sasaran" value={`${fmt.n1(k.etr)}%`} sub="gred ≥ TOV + 1 gred" />
+        <Stat className="col-span-2 lg:col-span-1" label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Card className="lift rise" style={{ ["--i" as string]: 5 }} title="NG KMK berbanding min nasional" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
+        <Card title="NG KMK berbanding min nasional" hint={worst ? `Jurang terbesar: ${worst.subject} (${SHORT[worst.aliran_label]}) ${fmt.sign(Number(worst.kmk) - Number(worst.bmkpm))}` : undefined}>
           <CompareBars animate rows={subjects.map((s) => ({ label: `${s.subject} ${SHORT[s.aliran_label]}`, kmk: Number(s.kmk), bmkpm: s.bmkpm === null ? null : Number(s.bmkpm) }))} />
         </Card>
         <div className="grid gap-6">
-          <Card className="lift rise" style={{ ["--i" as string]: 6 }} title="Band pencapaian" hint="NG PSPM − NG TOV bagi setiap gred subjek">
+          <Card title="Band pencapaian" hint="NG PSPM − NG TOV bagi setiap gred subjek">
             <BandSpread animate rows={[1, 2].filter((t) => bands.some((b) => b.term === t)).map((t) => ({
               label: t === 1 ? "Sem I / III" : "Sem II / IV",
               counts: Object.fromEntries(bands.filter((b) => b.term === t).map((b) => [b.band, b.n])),
             }))} />
           </Card>
-          <Card className="lift rise" style={{ ["--i" as string]: 7 }} title="Min PNGS mengikut program">
+          <Card title="Min PNGS mengikut program">
             <GroupedBars animate domain={[3, 4]} rows={progs.map((p) => ({ label: SHORT[p.label] ?? p.label, t1: p.t1 === null ? null : Number(p.t1), t2: p.t2 === null ? null : Number(p.t2) }))}
               series={[{ key: "t1", label: "Sem I / III", color: PROG_COLOR["SDS-1|2"] }, { key: "t2", label: "Sem II / IV", color: PROG_COLOR["SES-1|2"] }]} />
           </Card>
         </div>
       </div>
 
-      <div className="rise" style={{ ["--i" as string]: 8 }}><DiagSummary session={session} term={term} className="mt-6" /></div>
+      <DiagSummary session={session} term={term} className="mt-6" />
     </>
   );
 }
