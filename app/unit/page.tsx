@@ -108,9 +108,9 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
-            <Stat label="Min NG Diagnostik" value={<>
-                {d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="ml-1 mr-2.5 text-xs font-semibold text-muted">D1</span>
-                {d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D2</span></>}
+            <Stat label="Min NG Diagnostik" value={<span className="flex flex-wrap items-baseline gap-x-3 text-[0.8em]">
+                <span className="whitespace-nowrap">{d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D1</span></span>
+                <span className="whitespace-nowrap">{d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D2</span></span></span>}
               sub={d.d1.n && d.d2.n && d.d1.ng !== null && d.d2.ng !== null ? `D1 → D2 ${fmt.sign(Number(d.d2.ng) - Number(d.d1.ng))}` : "Diagnostik 1 dan 2"} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
             <Stat label="Min NG PSPM" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
