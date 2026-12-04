@@ -84,7 +84,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (
     <Link href={href} aria-current={active(href) ? "page" : undefined}
       className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-        active(href) ? "bg-white/10 text-white" : "text-navy-100/80 hover:bg-white/5 hover:text-white"}`}>
+        active(href) ? "glass-pill text-white" : "text-navy-100/80 hover:bg-white/[.07] hover:text-white"}`}>
       {active(href) && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-kgold" />}
       <Icon d={icon} />{label}
     </Link>
@@ -93,7 +93,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   return (
     <div className="min-h-screen lg:pl-64">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-navy-900 px-4 py-5 lg:flex">
+      <aside className="glass-side fixed inset-y-0 left-0 z-30 hidden w-64 flex-col px-4 py-5 lg:flex">
         <Link href="/" className="flex items-center gap-3 px-2">
           <span className="rounded-full bg-white p-1"><Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={40} height={40} priority /></span>
           <span className="leading-tight">

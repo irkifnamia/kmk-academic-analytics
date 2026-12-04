@@ -9,11 +9,12 @@ export function CountUp({ value, ms = 1100 }: { value: string | number; ms?: num
   const m = text.match(/^(.*?)([+\-−]?)(\d[\d,]*(?:\.\d+)?)(.*)$/);
   const [shown, setShown] = useState(m ? text.replace(m[3], m[3].replace(/\d/g, "0")) : text);
   useEffect(() => {
-    if (!m || reduced()) { setShown(text); return; }
+    if (!m) { setShown(text); return; }
+    const span = reduced() ? 450 : ms;
     const target = Number(m[3].replace(/,/g, "")); const dec = (m[3].split(".")[1] ?? "").length;
     const t0 = performance.now(); let raf = 0;
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / ms); const e = 1 - Math.pow(1 - k, 3);
+      const k = Math.min(1, (t - t0) / span); const e = 1 - Math.pow(1 - k, 3);
       setShown(`${m[1]}${m[2]}${(target * e).toFixed(dec)}${m[4]}`);
       if (k < 1) raf = requestAnimationFrame(step);
     };
@@ -30,10 +31,10 @@ export function Ring({ pct, size = 44 }: { pct: number; size?: number }) {
   useEffect(() => {
     const c = ref.current; if (!c) return;
     const off = len * (1 - Math.max(0, Math.min(100, pct)) / 100);
-    if (reduced()) { c.style.strokeDashoffset = String(off); return; }
+    const t = reduced() ? ".5s ease-out" : "1.2s cubic-bezier(.2,.8,.2,1)";
     c.style.transition = "none"; c.style.strokeDashoffset = String(len);
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      c.style.transition = "stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"; c.style.strokeDashoffset = String(off);
+      c.style.transition = `stroke-dashoffset ${t}`; c.style.strokeDashoffset = String(off);
     }));
   }, [pct, len]);
   return (

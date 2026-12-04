@@ -30,9 +30,10 @@ function Swatches({ items }: { items: { label: string; color: string }[] }) {
 
 /** 100% stacked horizontal bars: grade spread per row. */
 /** Charts grow in on screen; never while laying out for a PDF, in print, or when the user asks for less motion. */
-const motionOK = () => typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionOK = () => typeof window !== "undefined";
 /* while the page is being laid out for a PDF, finish any animation at once so labels are in place */
-const dur = () => (typeof document !== "undefined" && document.documentElement.classList.contains("print-sim") ? 1 : 900);
+const dur = () => (typeof document === "undefined" ? 900 : document.documentElement.classList.contains("print-sim") ? 1
+  : window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 400 : 900);
 
 export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
   rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number; labelWidth?: number;
