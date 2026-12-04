@@ -62,12 +62,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
   const hasP = kpi.n > 0;
   const vsBm = !hasP || kpi.bmkpm === null || kpi.ng === null ? null : Number(kpi.ng) - Number(kpi.bmkpm);
-  /** Small line under a card: the same measure for D1 and D2 (diagnostics have no sasaran or lonjakan). */
-  const diagLine = (k: "ng" | "pct_am" | "pct_fail") => {
-    const v = (m: typeof d.d1) => (!m.n || m[k] === null ? "—" : k === "ng" ? fmt.n2(m[k]) : `${fmt.n0(m[k])}%`);
-    const tovV = k === "pct_am" ? roster.tov_am : k === "pct_fail" ? roster.tov_fail : null;
-    return `${k === "ng" ? "" : `TOV ${tovV === null ? "—" : `${fmt.n0(tovV)}%`} · `}D1 ${v(d.d1)} · D2 ${v(d.d2)}`;
-  };
   const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
   /** What the podium covers, e.g. "SM · SDS · Sem II / IV" */
@@ -114,10 +108,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
-            <Stat label="Bil kelas" value={roster.classes} sub={scope.sub ? `subjek ${scope.sub}` : "semua subjek unit"} />
+            <Stat label="Min NG Diagnostik" value={<>
+                {d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="ml-1 mr-2.5 text-xs font-semibold text-muted">D1</span>
+                {d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}<span className="ml-1 text-xs font-semibold text-muted">D2</span></>}
+              sub={d.d1.n && d.d2.n && d.d1.ng !== null && d.d2.ng !== null ? `D1 → D2 ${fmt.sign(Number(d.d2.ng) - Number(d.d1.ng))}` : "Diagnostik 1 dan 2"} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
-            <Stat label="Min NG" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
-              sub={<>{diagLine("ng")}{vsBm !== null && <><br />{fmt.sign(vsBm)} berbanding BMKPM</>}</>} />
+            <Stat label="Min NG PSPM" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
+              sub={vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : "min nasional belum ada"} />
             <Stat label="Capai sasaran" value={<Big v={fmt.pct(kpi.pct_etr)} />} sub={`KMK ${hasP ? fmt.pct(kmk.pct_etr) : "—"} · TOV → PSPM`} />
             <Stat label="Lonjakan min" value={<Big v={fmt.sign(kpi.score)} />} tone={hasP && Number(kpi.score) < 0 ? "neg" : undefined} sub={`KMK ${hasP ? fmt.sign(kmk.score) : "—"} · PSPM − TOV`} />
             <Stat className="col-span-2" label="Kekal A" value={<Big v={kekalText(kpi.kekal, kpi.tova)} />}
