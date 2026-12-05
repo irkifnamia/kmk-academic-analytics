@@ -325,7 +325,17 @@ export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov:
  * Charts measure their width on screen, so printing straight away leaves them at screen width and they
  * run off the A4 page. Narrow the page to the A4 printable width first, let the charts redraw, then print.
  */
+/** Tell the server a page was saved as PDF (usage log). */
+export function trackPdf() {
+  try {
+    const body = JSON.stringify({ kind: "pdf", path: location.pathname + location.search });
+    if (!navigator.sendBeacon?.("/api/track", new Blob([body], { type: "application/json" })))
+      fetch("/api/track", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+  } catch { /* ignore */ }
+}
+
 function printSized() {
+  trackPdf();
   const html = document.documentElement;
   html.classList.add("print-sim");
   window.dispatchEvent(new Event("resize"));

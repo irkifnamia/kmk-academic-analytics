@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logForCurrent } from "@/lib/track";
 import { realUser } from "@/lib/session";
 import { tx } from "@/lib/db";
 import { readWorkbook } from "@/lib/importers/excel";
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
          Array.isArray(parsed.data) ? parsed.data.length : null, { ...parsed.summary, warnings: parsed.warnings }]);
       return out;
     });
+    await logForCurrent("upload", `Data: ${ds.title}`, req.nextUrl.pathname);
     return NextResponse.json({ committed: true, summary: { ...parsed.summary, ...saved }, warnings: parsed.warnings });
   } catch (e) {
     console.error(e);

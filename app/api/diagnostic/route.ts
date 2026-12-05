@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logForCurrent } from "@/lib/track";
 import { uploadUser } from "@/lib/session";
 import { tx } from "@/lib/db";
 import { readUpload } from "@/lib/importers/excel";
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
         `insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1, $2, $3, $4, $5, $6)`,
         [session, `diagnostik${test}_sem${term}`, file.name, user.code, m.length, { ...p.summary, warnings: p.warnings }]);
     });
+    await logForCurrent("upload", `Diagnostik ${test} Sem ${label.Semester}`, req.nextUrl.pathname);
     return NextResponse.json({ committed: true, summary: { ...label, ...p.summary }, warnings: p.warnings });
   } catch (e) {
     console.error(e);

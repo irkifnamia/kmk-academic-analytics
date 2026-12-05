@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
 import { realUser } from "@/lib/session";
 import { datasetByKey, referenceRows } from "@/lib/importers/datasets";
@@ -38,6 +39,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ key
   wn.getColumn(1).width = 110;
 
   const buf = await wb.xlsx.writeBuffer();
+  await logForCurrent("download", "Templat data", _req.nextUrl.pathname);
   return new NextResponse(buf as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

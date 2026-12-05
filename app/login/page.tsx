@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { USER_COOKIE, signUser, pwVersionOf } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
+import { logEvent } from "@/lib/track";
 import { Orbit } from "@/components/ui";
 import "@fontsource-variable/bricolage-grotesque";
 
@@ -15,14 +16,15 @@ async function login(formData: FormData) {
   "use server";
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   const pw = String(formData.get("password") ?? "");
-  const rows = await q<{ id: number; password_hash: string | null }>(
-    `select id, password_hash from staff where upper(code) = $1 and active`, [code]);
+  const rows = await q<{ id: number; password_hash: string | null; role: string }>(
+    `select id, password_hash, role from staff where upper(code) = $1 and active`, [code]);
   const u = rows[0];
   const ok = u && ((await verifyPassword(pw, u.password_hash)) || (await verifyPassword(pw.replace(/-/g, ""), u.password_hash)));
   if (!ok) redirect("/login?e=1");
   (await cookies()).set(USER_COOKIE, await signUser(u.id, await pwVersionOf(u.password_hash)), {
     httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12,
   });
+  await logEvent(u.id, "login", "Log masuk", null, u.role);
   redirect("/");
 }
 
@@ -74,7 +76,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             {e && <p className="rounded-xl bg-kred-50 px-3 py-2 text-sm text-kred-700">Kod pengguna atau kata laluan tidak betul.</p>}
             <button className="btn w-full">Log masuk</button>
           </form>
-          <p className="mt-10 text-center text-xs text-muted lg:text-left">Untuk warga kerja KMK sahaja.</p>
+          <p className="mt-10 text-center text-xs text-muted lg:text-left">Untuk warga kerja KMK sahaja. Penggunaan sistem ini direkodkan untuk tujuan pemantauan.</p>
         </div>
       </section>
     </div>

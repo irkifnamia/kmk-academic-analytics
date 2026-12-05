@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest) {
 
   const buf = await wb.xlsx.writeBuffer();
   const name = `xpro_semakan_${session.replace("/", "-")}_pspm${term}${sp.sub ? `_${sp.sub}` : units ? `_${units.join("-").replace(/\s+/g, "")}` : ""}.xlsx`;
+  await logForCurrent("download", "XPRO: semakan (Excel)", req.nextUrl.pathname + req.nextUrl.search);
   return new NextResponse(buf as ArrayBuffer, { headers: {
     "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${name}"` } });
 }

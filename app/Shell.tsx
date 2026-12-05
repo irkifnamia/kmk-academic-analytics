@@ -1,8 +1,21 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+
+/** Sends one page view to the usage log each time the address (page or filters) changes. */
+function ViewTracker() {
+  const path = usePathname(), search = useSearchParams().toString();
+  useEffect(() => {
+    const body = JSON.stringify({ kind: "view", path: path + (search ? `?${search}` : "") });
+    try {
+      if (!navigator.sendBeacon?.("/api/track", new Blob([body], { type: "application/json" })))
+        fetch("/api/track", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+    } catch { /* ignore */ }
+  }, [path, search]);
+  return null;
+}
 
 type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; jkOnly?: boolean; unit?: boolean };
 
@@ -46,6 +59,7 @@ const I = {
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   unit: "M3 21h18M5 21V8l7-4 7 4v13M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
   tov: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
+  usage: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -77,7 +91,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/guide", label: "Panduan", icon: I.guide },
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
-  const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }]
+  const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }, { href: "/admin/penggunaan", label: "Penggunaan", icon: I.usage }]
     : user.role === "ketua_unit" || (isLect && !user.jkOnly) ? [{ href: "/admin/data", label: "Muat naik diagnostik", icon: I.upload }] : [];
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
@@ -92,6 +106,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
 
   return (
     <div className="min-h-screen lg:pl-64">
+      {!user.viewedBy && <Suspense fallback={null}><ViewTracker /></Suspense>}
       {/* Desktop sidebar */}
       <aside className="glass-side fixed inset-y-0 left-0 z-30 hidden w-64 flex-col px-4 py-5 lg:flex">
         <Link href="/" className="flex items-center gap-3 px-2">

@@ -273,3 +273,17 @@ create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_
 
 -- Committee membership (JK XPRO, JK Kecemerlangan): gives a lecturer access to the committee's page.
 alter table staff add column if not exists committees text[] not null default '{}';
+
+-- ───────────── Usage log (admin "Penggunaan" page; rows older than 12 months are removed) ─────────────
+create table if not exists access_log (
+  id        bigserial primary key,
+  at        timestamptz not null default now(),
+  staff_id  int not null references staff(id) on delete cascade,
+  kind      text not null check (kind in ('login','view','download','upload')),
+  page      text not null,          -- page name, e.g. "Unit", "Profil pensyarah", "Senarai pelajar (Excel)"
+  path      text,                   -- address with filters, e.g. /unit?sub=SP
+  role      text,                   -- role the page was viewed in (Ketua Unit may view as Pensyarah)
+  device    text                    -- telefon / tablet / komputer
+);
+create index if not exists access_log_at on access_log (at);
+create index if not exists access_log_staff on access_log (staff_id, at);

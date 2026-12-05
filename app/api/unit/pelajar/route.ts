@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
 import { currentUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
@@ -47,12 +48,14 @@ export async function GET(req: NextRequest) {
     ws.views = [{ state: "frozen", ySplit: 1, xSplit: 3 }];
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
     const buf = await wb.xlsx.writeBuffer();
+    await logForCurrent("download", `Senarai pelajar unit (Excel)`, req.nextUrl.pathname + req.nextUrl.search);
     return new NextResponse(buf as ArrayBuffer, { headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "content-disposition": `attachment; filename="${name}.xlsx"` } });
   }
   const esc = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const csv = "﻿" + [cols.join(","), ...out.map((r) => cols.map((c) => esc((r as Record<string, unknown>)[c])).join(","))].join("\r\n");
+  await logForCurrent("download", `Senarai pelajar unit (CSV)`, req.nextUrl.pathname + req.nextUrl.search);
   return new NextResponse(csv, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}.csv"` } });
 }
 
