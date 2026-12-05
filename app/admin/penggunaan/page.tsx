@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
 import { PageHeader, Filters, Stat, Card, Empty } from "@/components/ui";
@@ -13,23 +14,53 @@ const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 const when = (d: Date | string | null) => d === null ? "—" : new Date(d).toLocaleString("ms-MY", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const KIND: Record<string, string> = { login: "Log masuk", view: "Paparan", download: "Muat turun", upload: "Muat naik" };
 
-type Sp = { d?: string; adm?: string; s?: string; u?: string; all?: string };
+const ymd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TZ });
+const isYmd = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
+const addDays = (v: string, n: number) => { const d = new Date(`${v}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dmy = (v: string) => new Date(`${v}T00:00:00Z`).toLocaleDateString("ms-MY", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+const rangeTxt = (a: string, b: string) => (a === b ? dmy(a) : `${dmy(a)} – ${dmy(b)}`);
+
+const PK: Record<string, string> = { semua: "Semua jenis", view: "Paparan halaman sahaja", login: "Log masuk sahaja", download: "Muat turun sahaja", upload: "Muat naik sahaja" };
+const PK_SQL = `($3 = 'semua' or kind = $3)`;
+const RANGE_SQL = `at >= ($1::date)::timestamp at time zone '${TZ}' and at < ($2::date + 1)::timestamp at time zone '${TZ}'`;
+
+/** Delete usage records between two dates (both included). Only reached from the confirm button. */
+async function purge(formData: FormData) {
+  "use server";
+  await requireUser(["admin"]);
+  const a = String(formData.get("pd")), b = String(formData.get("ph")), k = String(formData.get("pk"));
+  if (!isYmd(a) || !isYmd(b) || !(k in PK)) redirect("/admin/penggunaan#padam");
+  const [from, to] = a <= b ? [a, b] : [b, a];
+  const r = await q<{ n: number }>(`with x as (delete from access_log where ${RANGE_SQL} and ${PK_SQL} returning 1) select count(*)::int n from x`, [from, to, k]);
+  redirect(`/admin/penggunaan?ok=${r[0].n}#padam`);
+}
+
+type Sp = { d?: string; adm?: string; s?: string; u?: string; all?: string; dari?: string; hingga?: string; padam?: string; pd?: string; ph?: string; pk?: string; ok?: string };
 
 export default async function Penggunaan({ searchParams }: { searchParams: Promise<Sp> }) {
   await requireUser(["admin"]);
   const sp = await searchParams;
+  const custom = sp.d === "tarikh";
   const days = PERIODS.some(([v]) => v === sp.d) ? Number(sp.d) : 30;
+  const today = ymd(new Date());
+  // Date range (Malaysia dates, both days included): a preset counts back from today; "Pilih tarikh" uses Dari / Hingga
+  let start = addDays(today, -(days - 1)), end = today;
+  if (custom) {
+    start = isYmd(sp.dari) ? sp.dari! : addDays(today, -29);
+    end = isYmd(sp.hingga) ? sp.hingga! : today;
+    if (start > end) [start, end] = [end, start];
+  }
   const adm = sp.adm === "1";
   const unitF = sp.u ?? "";
 
   // Keep 12 months only
   await q(`delete from access_log where at < now() - interval '12 months'`);
 
-  // Period start: midnight Malaysia time, (days - 1) days ago
-  const P = [days, adm, unitF];
-  const SINCE = `((now() at time zone '${TZ}')::date - ($1::int - 1)) at time zone '${TZ}'`;
-  const WHO = `$1::int > 0 and ($2::boolean or s.role <> 'admin') and ($3::text = '' or coalesce(s.unit, '—') = $3::text)`;
-  const F = `a.at >= ${SINCE} and ${WHO}`;
+  // $1 = first day, $4 = last day (both included, Malaysia time)
+  const P = [start, adm, unitF, end];
+  const IN = (x: string) => `${x} >= ($1::date)::timestamp at time zone '${TZ}' and ${x} < ($4::date + 1)::timestamp at time zone '${TZ}'`;
+  const WHO = `($2::boolean or s.role <> 'admin') and ($3::text = '' or coalesce(s.unit, '—') = $3::text)`;
+  const F = `${IN("a.at")} and ${WHO}`;
 
   const [[tot], [base], daily, heat, units, roles, pages, downloads, people, idle, unitList, [first]] = await Promise.all([
     q<{ users: number; login: number; view: number; download: number; upload: number; today: number }>(
@@ -38,9 +69,9 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
          count(*) filter (where kind = 'download')::int download, count(*) filter (where kind = 'upload')::int upload,
          count(distinct a.staff_id) filter (where (a.at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date)::int today
        from access_log a join staff s on s.id = a.staff_id where ${F}`, P),
-    q<{ staff: number }>(`select count(*)::int staff from staff s where s.active and ${WHO}`, P),
+    q<{ staff: number }>(`select count(*)::int staff from staff s where s.active and $1::date <= $4::date and ${WHO}`, P),
     q<{ day: string; users: number; acts: number }>(
-      `with d as (select generate_series((now() at time zone '${TZ}')::date - ($1::int - 1), (now() at time zone '${TZ}')::date, interval '1 day')::date dd)
+      `with d as (select generate_series($1::date, $4::date, interval '1 day')::date dd)
        select to_char(d.dd, 'YYYY-MM-DD') as day, count(distinct a.staff_id)::int users, count(a.id)::int acts
        from d left join (access_log a join staff s on s.id = a.staff_id and ${WHO}) on (a.at at time zone '${TZ}')::date = d.dd
        group by d.dd order by d.dd`, P),
@@ -52,12 +83,12 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
          count(a.id) filter (where a.kind = 'login')::int login, count(a.id) filter (where a.kind = 'view')::int view,
          count(a.id) filter (where a.kind in ('download','upload'))::int download
        from staff s left join unit u on u.code = s.unit
-       left join access_log a on a.staff_id = s.id and a.at >= ${SINCE}
+       left join access_log a on a.staff_id = s.id and ${IN("a.at")}
        where s.active and ${WHO} group by 1 order by count(distinct a.staff_id)::float / greatest(count(distinct s.id), 1) desc, 1`, P),
     q<{ role: Role; staff: number; users: number; login: number; view: number }>(
       `select s.role, count(distinct s.id)::int staff, count(distinct a.staff_id)::int users,
          count(a.id) filter (where a.kind = 'login')::int login, count(a.id) filter (where a.kind = 'view')::int view
-       from staff s left join access_log a on a.staff_id = s.id and a.at >= ${SINCE}
+       from staff s left join access_log a on a.staff_id = s.id and ${IN("a.at")}
        where s.active and ${WHO} group by 1 order by 3 desc`, P),
     q<{ page: string; n: number; users: number }>(
       `select page, count(*)::int n, count(distinct a.staff_id)::int users from access_log a join staff s on s.id = a.staff_id
@@ -74,11 +105,18 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
     q<{ code: string; name: string; unit: string | null; ever: Date | null }>(
       `select s.code, s.name, s.unit, (select max(at) from access_log x where x.staff_id = s.id) ever
        from staff s where s.active and ${WHO}
-         and not exists (select 1 from access_log a where a.staff_id = s.id and a.at >= ${SINCE})
+         and not exists (select 1 from access_log a where a.staff_id = s.id and ${IN("a.at")})
        order by s.unit nulls last, s.name`, P),
     q<{ unit: string }>(`select distinct coalesce(unit, '—') unit from staff where active order by 1`),
     q<{ at: Date | null }>(`select min(at) at from access_log`),
   ]);
+
+  // Delete: first show how many records match, then ask to confirm
+  const pk = sp.pk && sp.pk in PK ? sp.pk : "semua";
+  let pd = isYmd(sp.pd) ? sp.pd! : "", ph = isYmd(sp.ph) ? sp.ph! : "";
+  if (pd && ph && pd > ph) [pd, ph] = [ph, pd];
+  const toDelete = sp.padam && pd && ph
+    ? (await q<{ n: number }>(`select count(*)::int n from access_log where ${RANGE_SQL} and ${PK_SQL}`, [pd, ph, pk]))[0].n : null;
 
   const detail = sp.s ? await q<{ at: Date; kind: string; page: string; path: string | null; role: Role | null; device: string | null }>(
     `select a.at, a.kind, a.page, a.path, a.role, a.device from access_log a join staff s on s.id = a.staff_id
@@ -87,19 +125,23 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
 
   const link = (o: Partial<Sp>) => {
     const p = new URLSearchParams();
-    const v = { d: String(days), adm: adm ? "1" : "", u: unitF, all: sp.all ?? "", ...o };
+    const v = { d: custom ? "tarikh" : String(days), dari: custom ? start : "", hingga: custom ? end : "", adm: adm ? "1" : "", u: unitF, all: sp.all ?? "", ...o };
     for (const [k, x] of Object.entries(v)) if (x) p.set(k, x);
     return `/admin/penggunaan?${p}`;
   };
-  const csv = `/api/penggunaan?${new URLSearchParams({ d: String(days), adm: adm ? "1" : "", u: unitF })}`;
+  const csv = `/api/penggunaan?${new URLSearchParams({ dari: start, hingga: end, adm: adm ? "1" : "", u: unitF })}`;
   const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "—");
-  const scopeTxt = `${PERIODS.find(([v]) => Number(v) === days)?.[1]}${unitF ? ` · ${unitF === "—" ? "tanpa unit" : title(unitF)}` : ""}${adm ? "" : " · tidak termasuk admin"}`;
+  const scopeTxt = `${custom ? rangeTxt(start, end) : PERIODS.find(([v]) => Number(v) === days)?.[1]}${unitF ? ` · ${unitF === "—" ? "tanpa unit" : title(unitF)}` : ""}${adm ? "" : " · tidak termasuk admin"}`;
 
   return (
     <>
       <PageHeader title="Penggunaan" sub={<>Siapa menggunakan laman ini, bila dan di mana. {first.at ? <>Rekod bermula {when(first.at)}; rekod lebih 12 bulan dipadam.</> : "Belum ada rekod."} Pratonton &ldquo;lihat sebagai&rdquo; oleh admin tidak dikira.</>}>
         <Filters>
-          <select name="d" defaultValue={String(days)} className="input">{PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <select name="d" defaultValue={custom ? "tarikh" : String(days)} className="input">{PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}<option value="tarikh">Pilih tarikh</option></select>
+          {custom && <>
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">Dari<input type="date" name="dari" defaultValue={start} max={today} className="input w-auto" /></label>
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">Hingga<input type="date" name="hingga" defaultValue={end} max={today} className="input w-auto" /></label>
+          </>}
           <select name="u" defaultValue={unitF} className="input"><option value="">Semua unit</option>{unitList.map((r) => <option key={r.unit} value={r.unit}>{r.unit === "—" ? "Tanpa unit" : title(r.unit)}</option>)}</select>
           <select name="adm" defaultValue={adm ? "1" : ""} className="input"><option value="">Tanpa admin</option><option value="1">Termasuk admin</option></select>
         </Filters>
@@ -215,6 +257,31 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
               </p>
             ))}
           </div>
+        )}
+      </Card>
+
+      <Card id="padam" title="Padam rekod" className="mt-6 scroll-mt-16" hint="Padam rekod penggunaan antara dua tarikh (termasuk kedua-dua hari), untuk semua staf. Rekod yang dipadam tidak boleh dikembalikan.">
+        {sp.ok !== undefined && <p className="mb-4 rounded-xl bg-navy-50 px-3 py-2 text-sm text-navy-900">{sp.ok} rekod telah dipadam.</p>}
+        {toDelete !== null ? (
+          <div className="rounded-xl border border-kred-600/30 bg-kred-50 p-4">
+            <p className="text-sm text-navy-900"><b>{toDelete}</b> rekod ({PK[pk].toLowerCase()}) dari {rangeTxt(pd, ph)} akan dipadam.</p>
+            {toDelete > 0 ? (
+              <form action={purge} className="mt-3 flex flex-wrap gap-2">
+                <input type="hidden" name="pd" value={pd} /><input type="hidden" name="ph" value={ph} /><input type="hidden" name="pk" value={pk} />
+                <button className="btn !bg-kred-600 hover:!bg-kred-700">Padam {toDelete} rekod</button>
+                <Link href={link({}) + "#padam"} className="btn-ghost">Batal</Link>
+              </form>
+            ) : <Link href={link({}) + "#padam"} className="btn-ghost mt-3 inline-flex">Kembali</Link>}
+          </div>
+        ) : (
+          <form method="get" action="/admin/penggunaan#padam" className="flex flex-wrap items-end gap-3">
+            {Object.entries({ d: custom ? "tarikh" : String(days), dari: custom ? start : "", hingga: custom ? end : "", adm: adm ? "1" : "", u: unitF }).map(([k, v]) => v ? <input key={k} type="hidden" name={k} value={v} /> : null)}
+            <input type="hidden" name="padam" value="1" />
+            <label className="text-xs text-muted">Dari<input type="date" name="pd" required max={today} defaultValue={first.at ? ymd(new Date(first.at)) : today} className="input mt-1 w-auto" /></label>
+            <label className="text-xs text-muted">Hingga<input type="date" name="ph" required max={today} defaultValue={today} className="input mt-1 w-auto" /></label>
+            <label className="text-xs text-muted">Jenis<select name="pk" defaultValue="semua" className="input mt-1 w-auto">{Object.entries(PK).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <button className="btn-ghost">Semak</button>
+          </form>
         )}
       </Card>
     </>
