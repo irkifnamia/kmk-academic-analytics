@@ -191,7 +191,7 @@ export default async function StudentProfile({
         </Card>
       </div>
 
-      <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Setiap subjek diletakkan mengikut gred TOV (baris) dan gred PSPM sebenar (lajur). Kiri pepenjuru = lebih baik daripada TOV.">
+      <Card className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Setiap subjek diletakkan mengikut gred TOV (baris, di kiri) dan gred PSPM sebenar (lajur, di atas). Kiri pepenjuru = lebih baik daripada TOV.">
         <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
           {mx.map((cells, i) => <GradeMatrix key={i} title={`PSPM ${semName(i + 1)}`} cells={cells} axis={mxAxis} />)}
         </div>

@@ -54,9 +54,14 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
             <table className="w-full border-collapse text-center text-[11px] tabular-nums print:text-[9px]">
               <thead>
                 <tr>
-                  <th className="px-1 py-1 text-left text-[10px] font-semibold text-muted">TOV ↓ · PSPM →</th>
+                  <th />
+                  <th colSpan={axis.length} className="rounded-md bg-kgold/25 py-0.5 text-[10px] font-bold text-navy-900">Gred PSPM →</th>
+                  <th />
+                </tr>
+                <tr>
+                  <th className="whitespace-nowrap px-1 py-1 text-left align-bottom"><span className="inline-block rounded bg-navy-100 px-1 py-0.5 text-[10px] font-bold text-navy-900">Gred TOV ↓</span></th>
                   {axis.map((g) => <th key={g} className="min-w-7 px-0.5 py-1 font-bold text-navy-900">{g}</th>)}
-                  <th className="px-1 py-1 font-semibold text-muted">Jum</th>
+                  <th className="whitespace-nowrap px-1 py-1 text-[9px] font-semibold leading-tight text-muted">Jum<br />TOV</th>
                 </tr>
               </thead>
               <tbody>
@@ -66,7 +71,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
                   if (r === NO_TOV && !rowN) return null;
                   return (
                     <tr key={r}>
-                      <th className="px-1 py-0.5 text-left font-bold text-navy-900">{r === NO_TOV ? "Tiada" : r}</th>
+                      <th className="whitespace-nowrap px-1 py-0.5 text-left font-bold text-navy-900"><span className="mr-0.5 text-[9px] font-medium text-muted">TOV</span>{r === NO_TOV ? "Tiada" : r}</th>
                       {rowCells.map((cs, i) => {
                         const g = axis[i], n = sum(cs), labels = cs.flatMap((c) => c.labels ?? []);
                         const strong = n / max > 0.55 && (r === NO_TOV || idx(r) !== idx(g));
@@ -82,7 +87,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
                   );
                 })}
                 <tr>
-                  <th className="px-1 py-0.5 text-left font-semibold text-muted">Jum</th>
+                  <th className="whitespace-nowrap px-1 py-0.5 text-left text-[9px] font-semibold leading-tight text-muted">Jum PSPM</th>
                   {axis.map((g) => { const n = sum(cells.filter((c) => c.grade === g)); return <td key={g} className="px-0.5 py-0.5 font-semibold text-muted">{n || ""}</td>; })}
                   <td className="px-1 py-0.5 font-bold text-navy-900">{total}</td>
                 </tr>
