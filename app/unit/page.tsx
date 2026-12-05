@@ -523,13 +523,24 @@ function TovMatrix({ cells, href }: { cells: { tov: string; grade: string; n: nu
   const max = Math.max(1, ...cells.map((m) => m.n));
   const etrIdx = (tv: string) => (tv === "—" ? -1 : Math.max(0, GRADES.indexOf(tv) - 1));
   return (
-    <Card title="Dari TOV ke PSPM" className="mt-6" hint="Bilangan pelajar. Bingkai kuning = capai sasaran. Jumlah: semua pelajar bagi gred TOV (baris) atau gred PSPM (lajur). Tekan nombor untuk senarai pelajar di bawah.">
+    <Card title="Dari TOV ke PSPM" className="mt-6" hint="Bilangan pelajar. Baca dari kiri (gred TOV) ke atas (gred PSPM). Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar di bawah.">
       <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-1 text-center text-xs tabular-nums">
-          <thead><tr><th className="text-left font-medium text-muted">TOV \ PSPM</th>{cols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}<th className="font-semibold text-navy-900">Jumlah</th></tr></thead>
+          <thead>
+            <tr>
+              <th className="sticky left-0 z-10 bg-white" />
+              <th colSpan={cols.length} className="rounded-md bg-kgold/25 py-1 text-[11px] font-bold text-navy-900">Gred PSPM →</th>
+              <th />
+            </tr>
+            <tr>
+              <th className="sticky left-0 z-10 whitespace-nowrap bg-white pr-1 text-left align-bottom"><span className="inline-block rounded-md bg-navy-100 px-1.5 py-1 text-[11px] font-bold text-navy-900">Gred TOV ↓</span></th>
+              {cols.map((g) => <th key={g} className="font-semibold text-navy-900">{g}</th>)}
+              <th className="whitespace-nowrap text-[11px] font-semibold leading-tight text-navy-900">Jumlah<br />TOV</th>
+            </tr>
+          </thead>
           <tbody>{tovRows.map((tv) => (
             <tr key={tv}>
-              <td className="whitespace-nowrap text-left font-semibold text-navy-900">{tv === "—" ? "Tiada" : tv}</td>
+              <td className="sticky left-0 z-10 whitespace-nowrap bg-white pl-2 text-left font-semibold text-navy-900"><span className="mr-1 text-[10px] font-medium text-muted">TOV</span>{tv === "—" ? "Tiada" : tv}</td>
               {cols.map((g) => {
                 const n = cell(tv, g);
                 const hit = etrIdx(tv) >= 0 && GRADES.indexOf(g) <= etrIdx(tv);
@@ -545,7 +556,7 @@ function TovMatrix({ cells, href }: { cells: { tov: string; grade: string; n: nu
             </tr>
           ))}
           <tr>
-            <td className="text-left font-semibold text-navy-900">Jumlah</td>
+            <td className="sticky left-0 z-10 whitespace-nowrap bg-white pl-2 text-left text-[11px] font-semibold leading-tight text-navy-900">Jumlah<br />PSPM</td>
             {cols.map((g) => <Tot key={g} n={colTotal(g)} to={href("", g)} />)}
             <Tot n={all} to={href("", "")} />
           </tr></tbody>
