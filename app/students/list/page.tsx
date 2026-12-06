@@ -122,7 +122,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     f.tov && { label: `TOV ${f.tov}`, drop: { tov: "" } },
     f.grade && { label: `PSPM ${f.grade}`, drop: { grade: "" } },
     f.band && { label: `Band ${f.band}`, drop: { band: "" } },
-    f.etr && { label: f.etr === "capai" ? "Capai sasaran" : "Belum capai sasaran", drop: { etr: undefined } },
+    f.etr && { label: f.etr === "capai" ? "Capai sasaran" : "Tidak capai sasaran", drop: { etr: undefined } },
     f.bin !== null && { label: `PNGS ${PNGS_BINS[f.bin].label}`, drop: { bin: undefined } },
     f.below !== null && { label: `PNGS < ${f.below.toFixed(2)}`, drop: { below: undefined } },
   ].filter(Boolean) as { label: string; drop: Partial<ListFilter> }[];

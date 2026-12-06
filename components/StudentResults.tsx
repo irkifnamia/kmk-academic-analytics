@@ -38,7 +38,7 @@ function Etr({ r, term }: { r: StudentRow; term?: 1 | 2 }) {
   if (ok === null) return <span className="text-xs text-muted">—</span>;
   return ok
     ? <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-semibold text-navy-800">Capai</span>
-    : <span className="rounded-full bg-kred-50 px-2 py-0.5 text-xs font-semibold text-kred-700">Belum</span>;
+    : <span className="whitespace-nowrap rounded-full bg-kred-50 px-2 py-0.5 text-xs font-semibold text-kred-700">Tidak capai</span>;
 }
 
 /** Every student the lecturer teaches: TOV and its source, Sasaran, PSPM in both semesters, min NG and Sasaran status. */

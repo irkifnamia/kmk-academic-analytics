@@ -385,7 +385,7 @@ function StudentForm({ page, f, classes }: { page: Record<string, string>; f: St
       <GradeSelect name="tov" value={f.tov} label="TOV" none />
       <GradeSelect name="pspm" value={f.pspm} label="PSPM" />
       <select name="st" defaultValue={f.st} className="input">
-        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Belum capai sasaran</option><option value="kekal">Kekal A (TOV A → PSPM A)</option>
+        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Tidak capai sasaran</option><option value="kekal">Kekal A (TOV A → PSPM A)</option>
       </select>
       <select name="band" defaultValue={f.band} className="input"><option value="">Band (PSPM): semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
       <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     "NG PSPM": r.ng === null ? "" : Number(r.ng),
     Lonjakan: r.score === null ? "" : Math.round(Number(r.score) * 100) / 100,
     Band: r.band ?? "",
-    "Capai sasaran": r.etr_grade === null ? "Tiada TOV" : !r.pspm ? "" : gradeAtLeast(r.pspm, r.etr_grade) ? "Ya" : "Belum",
+    "Capai sasaran": r.etr_grade === null ? "Tiada TOV" : !r.pspm ? "" : gradeAtLeast(r.pspm, r.etr_grade) ? "Ya" : "Tidak",
     PNGS: r.pngs === null ? "" : Number(r.pngs),
   }));
   const name = ["unit", unit.toLowerCase().replace(/\s+/g, "-"), scope.sub, sp.kelas, session.replace("/", "-"), `sem${term}`].filter(Boolean).join("_");

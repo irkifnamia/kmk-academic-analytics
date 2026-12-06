@@ -38,7 +38,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
     `Sesi ${session}`, term === 1 ? "Sem I / III" : "Sem II / IV",
     scope.sub || "Semua subjek", scope.sis ? SISTEM[scope.sis] : null, scope.jur ? jur(scope.jur) : null,
     f.kelas ? `Kelas ${f.kelas}` : null, f.tov ? `TOV ${g(f.tov)}` : null, f.pspm ? `PSPM ${g(f.pspm)}` : null,
-    f.st === "capai" ? "Capai sasaran" : f.st === "belum" ? "Belum capai sasaran" : null, f.band ? `Band ${f.band}` : null,
+    f.st === "capai" ? "Capai sasaran" : f.st === "belum" ? "Tidak capai sasaran" : null, f.band ? `Band ${f.band}` : null,
     f.pngs !== "" && PNGS_BINS[Number(f.pngs)] ? `PNGS ${PNGS_BINS[Number(f.pngs)].label}` : null,
     f.d1min || f.d1max ? `D1 ${f.d1min || "0"}–${f.d1max || "100"}%` : null,
     f.d2min || f.d2max ? `D2 ${f.d2min || "0"}–${f.d2max || "100"}%` : null,
