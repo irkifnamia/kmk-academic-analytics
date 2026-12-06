@@ -77,7 +77,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             {e && <p className="rounded-xl bg-kred-50 px-3 py-2 text-sm text-kred-700">Kod pengguna atau kata laluan tidak betul.</p>}
             <button className="btn w-full">Log masuk</button>
           </form>
-          <p className="mt-10 text-center text-xs text-muted lg:text-left">Untuk warga kerja KMK sahaja. Maklumat keselamatan, rujuk <Link href="/login/keselamatan" className="font-medium text-navy-700 underline underline-offset-2 hover:text-navy-900">Keselamatan dan privasi</Link>.</p>
+          <p className="mt-10 text-center text-xs text-muted lg:text-left">Untuk warga kerja KMK sahaja.<br /><Link href="/login/keselamatan" className="mt-1 inline-block font-medium text-navy-700 underline underline-offset-2 hover:text-navy-900">Keselamatan dan privasi</Link></p>
         </div>
       </section>
     </div>
