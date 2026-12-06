@@ -64,7 +64,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <p className="mt-3 text-sm font-bold text-navy-700 lg:hidden">KMK Academic Analytics</p>
             <h2 className="mt-4 text-2xl font-bold text-navy-900 lg:mt-0">Log masuk</h2>
             <Orbit />
-            <p className="mt-2 text-sm text-muted">Gunakan kod pengguna anda (cth. AFJ).</p>
           </div>
           <form action={login} className="space-y-4">
             <label className="block text-sm font-medium text-navy-900">Kod pengguna
