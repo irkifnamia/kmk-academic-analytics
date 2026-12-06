@@ -54,7 +54,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             ))}
           </p>
         </div>
-        <p className="text-xs text-navy-100/60">Kualiti Menjana Kecemerlangan</p>
+        <p className="text-xs font-semibold tracking-wide text-navy-100/70">© AIMANFIKRI</p>
       </section>
 
       <section className="flex items-center justify-center bg-paper px-6 py-12">
