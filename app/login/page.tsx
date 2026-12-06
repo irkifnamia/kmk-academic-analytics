@@ -73,7 +73,6 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
             <label className="block text-sm font-medium text-navy-900">Kata laluan
               <input name="password" type="password" autoComplete="current-password" className="input mt-1.5" />
             </label>
-            <p className="text-xs text-muted">Kata laluan pertama ialah nombor kad pengenalan anda.</p>
             {e && <p className="rounded-xl bg-kred-50 px-3 py-2 text-sm text-kred-700">Kod pengguna atau kata laluan tidak betul.</p>}
             <button className="btn w-full">Log masuk</button>
           </form>
