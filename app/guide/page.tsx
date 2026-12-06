@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/session";
 import { q } from "@/lib/db";
 import { PageHeader, Card } from "@/components/ui";
+import Security from "@/components/Security";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Panduan" };
@@ -17,6 +18,7 @@ const SECTIONS = [
   ["unit", "Halaman unit"], ["jk", "XPRO dan Kecemerlangan"],
   ["sistem", "Sistem dan semester"],
   ["paparan", "Siapa nampak apa"],
+  ["keselamatan", "Keselamatan dan privasi"],
   ["muatnaik", "Muat naik data"],
 ] as const;
 
@@ -261,6 +263,10 @@ export default async function GuidePage() {
               <Term t="Pensyarah">Statistik keseluruhan boleh dilihat, tetapi nama dan keputusan individu hanya untuk pelajar dalam kelas yang anda ajar. Pengecualian: halaman Unit memaparkan semua pelajar yang mengambil subjek unit anda.</Term>
               <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
             </dl>
+          </Sec>
+
+          <Sec id="keselamatan" title="Keselamatan dan privasi">
+            <Security />
           </Sec>
 
           <Sec id="muatnaik" title="Muat naik data">
