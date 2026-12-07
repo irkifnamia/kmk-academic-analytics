@@ -6,6 +6,7 @@ import { USER_COOKIE, signUser, pwVersionOf } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { logEvent } from "@/lib/track";
+import { currentUser } from "@/lib/session";
 import { Orbit } from "@/components/ui";
 import "@fontsource-variable/bricolage-grotesque";
 
@@ -31,6 +32,10 @@ async function login(formData: FormData) {
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   const { e } = await searchParams;
+  // Already signed in: go to the app instead of showing the login form
+  let signedIn = false;
+  try { signedIn = !!(await currentUser()); } catch { /* DB not ready */ }
+  if (signedIn) redirect("/");
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <section className="relative hidden overflow-hidden bg-navy-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">

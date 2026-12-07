@@ -72,7 +72,7 @@ const BAR = 5;
 export default function Shell({ user, children }: { user: U | null; children: React.ReactNode }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
-  if (!user) return <main className="min-h-screen">{children}</main>;
+  if (!user || path.startsWith("/login")) return <main className="min-h-screen">{children}</main>;
 
   const isLect = user.role === "lecturer";
   const isAdmin = user.role === "admin";
