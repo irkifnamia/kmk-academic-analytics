@@ -80,6 +80,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </Filters>
       </PageHeader>
 
+      <Link href="/guide#video" className="mb-3 flex items-center gap-4 rounded-2xl border border-navy-100 bg-white px-5 py-3.5 transition-colors hover:border-kgold hover:bg-kgold/10">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-kgold">
+          <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-navy-900" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block font-semibold text-navy-900">Video panduan</span>
+          <span className="block text-sm text-muted">Cara menggunakan laman ini · 6 minit</span>
+        </span>
+        <span aria-hidden className="text-xl leading-none text-navy-700">›</span>
+      </Link>
+
       {mine && mine.n > 0 && (
         <Link href="/lecturers" className="mb-6 flex items-center justify-between rounded-2xl bg-navy-900 px-5 py-4 text-white hover:bg-navy-800">
           <span className="font-semibold text-kgold">Lihat profil saya</span>
