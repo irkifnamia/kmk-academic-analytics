@@ -71,32 +71,29 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
   return (
     <>
-      <PageHeader title={`Selamat datang, ${user.name.split(" ")[0]}`} sub={`Ringkasan sesi ${session} · ${termLabel}`}>
+      <PageHeader title={`Selamat datang, ${user.name.split(" ")[0]}`} sub={`Ringkasan sesi ${session} · ${termLabel}`} />
+
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-xl">
+        <Link href="/guide#video" className={`flex items-center justify-between gap-2 rounded-2xl bg-navy-900 px-4 py-3.5 font-semibold text-kgold hover:bg-navy-800 ${mine && mine.n > 0 ? "" : "col-span-2 sm:col-span-1"}`}>
+          <span className="whitespace-nowrap">Video panduan</span>
+          <span aria-hidden className="text-xl leading-none">›</span>
+        </Link>
+        {mine && mine.n > 0 && (
+          <Link href="/lecturers" className="flex items-center justify-between gap-2 rounded-2xl bg-navy-900 px-4 py-3.5 font-semibold text-kgold hover:bg-navy-800">
+            <span className="whitespace-nowrap">Profil saya</span>
+            <span aria-hidden className="text-xl leading-none">›</span>
+          </Link>
+        )}
+      </div>
+
+      <div className="mb-6">
         <Filters>
           {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
         </Filters>
-      </PageHeader>
-
-      <Link href="/guide#video" className="mb-3 flex items-center gap-4 rounded-2xl border border-navy-100 bg-white px-5 py-3.5 transition-colors hover:border-kgold hover:bg-kgold/10">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-kgold">
-          <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-navy-900" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-        </span>
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block font-semibold text-navy-900">Video panduan</span>
-          <span className="block text-sm text-muted">Cara menggunakan laman ini · 6 minit</span>
-        </span>
-        <span aria-hidden className="text-xl leading-none text-navy-700">›</span>
-      </Link>
-
-      {mine && mine.n > 0 && (
-        <Link href="/lecturers" className="mb-6 flex items-center justify-between rounded-2xl bg-navy-900 px-5 py-4 text-white hover:bg-navy-800">
-          <span className="font-semibold text-kgold">Lihat profil saya</span>
-          <span aria-hidden className="text-xl leading-none text-kgold">›</span>
-        </Link>
-      )}
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Pelajar" value={k.students} sub={`SDS ${k.sds} · SES ${k.ses}`} />
