@@ -171,7 +171,7 @@ export default async function StudentProfile({
         <Stat label="Capai sasaran" value={`${reached.length} / ${reached.length + below.length}`} sub="subjek, keputusan terkini" tone={below.length ? "neg" : undefined} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr] print:mt-4 print:grid-cols-2 print:gap-4">
+      <div className="mt-6 grid gap-6 print:mt-4 print:gap-4">
         <Card title="Perjalanan gred" hint="Nilai gred setiap subjek: TOV semester pertama ke PSPM">
           <SubjectJourney labels={[`TOV ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(2).replace("Sem ", "")}`]}
             rows={subjects.map((r) => ({ subject: r.subject, tov: r.tov1_ng === null ? null : Number(r.tov1_ng), p1: r.ng1 === null ? null : Number(r.ng1), p2: r.ng2 === null ? null : Number(r.ng2) }))} />
@@ -179,7 +179,7 @@ export default async function StudentProfile({
         <Card title="Ringkasan">
           <ul className="space-y-3 text-sm">
             <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600" />
-              <span>{reached.length ? <>Mencapai sasaran dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Belum mencapai sasaran dalam mana-mana subjek."}</span></li>
+              <span>{reached.length ? <>Mencapai sasaran dalam <b>{reached.map((r) => r.subject).join(", ")}</b>.</> : "Tidak mencapai sasaran dalam mana-mana subjek."}</span></li>
             {below.length > 0 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kred-600" />
               <span>Perlu sokongan dalam <b>{below.map((r) => `${r.subject} (sasaran ${latest(r).etr})`).join(", ")}</b>.</span></li>}
             {terms.length === 2 && <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-kgold-ink" />
