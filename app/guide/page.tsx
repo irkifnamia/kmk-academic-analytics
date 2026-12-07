@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/session";
 import { q } from "@/lib/db";
 import { PageHeader, Card } from "@/components/ui";
 import Security from "@/components/Security";
+import GuideVideo from "@/components/GuideVideo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Panduan" };
@@ -49,8 +50,16 @@ function Sec({ id, title, children }: { id: string; title: string; children: Rea
   );
 }
 
+const VIDEOS = {
+  pensyarah: { id: "cpBf6RKJQ00", title: "Panduan Pengguna", poster: "/guide/pensyarah.jpg", who: "Pensyarah, Ketua Unit, JK XPRO, JK Kecemerlangan · 5:54" },
+  pengurusan: { id: "tnNvte5gnn4", title: "Panduan Pengurusan", poster: "/guide/pengurusan.jpg", who: "Pengarah, Timbalan Pengarah, Ketua Jabatan · 6:00" },
+};
+
 export default async function GuidePage() {
-  await requireUser();
+  const user = await requireUser();
+  const role = user.homeRole ?? user.role;
+  const videos = role === "admin" ? [VIDEOS.pensyarah, VIDEOS.pengurusan]
+    : role === "management" || role === "ketua_jabatan" ? [VIDEOS.pengurusan] : [VIDEOS.pensyarah];
   const [grades, bands, diag, tov] = await Promise.all([
     q<{ grade: string; ng: string; is_pass: boolean }>(`select grade, ng, is_pass from grade_scale order by point desc`),
     q<{ min_score: string; code: string; label: string }>(`select min_score, code, label from achievement_band order by min_score desc`),
@@ -64,6 +73,14 @@ export default async function GuidePage() {
   return (
     <div>
       <PageHeader title="Panduan" sub="Maksud istilah dan cara setiap nombor di laman ini dikira." />
+
+      <div id="video" className="no-print mb-6 scroll-mt-20">
+        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 6 minit, dengan sari kata. Data dalam video ialah data contoh.">
+          <div className={videos.length > 1 ? "grid gap-6 md:grid-cols-2" : "max-w-3xl"}>
+            {videos.map((v) => <GuideVideo key={v.id} {...v} />)}
+          </div>
+        </Card>
+      </div>
 
       <div className="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
         <nav aria-label="Kandungan" className="no-print mb-4 lg:mb-0">
