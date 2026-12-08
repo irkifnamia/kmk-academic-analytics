@@ -176,3 +176,11 @@ html.print-sim :is(.stat, .card, .card-tight) { animation: none !important; }
   background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, .07));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 255, 255, .12), 0 6px 16px -8px rgba(0, 0, 0, .45);
 }
+
+/* XPRO certificates: A4 portrait, full bleed (no page margin) */
+html.print-sim main:has(.cert) { width: 210mm !important; max-width: none !important; }
+@media print {
+  main:has(.cert) { width: 210mm !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .cert { margin: 0 !important; }
+  .cert:last-child { break-after: auto !important; }
+}

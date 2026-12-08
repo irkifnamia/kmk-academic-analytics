@@ -149,8 +149,12 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             ))}
           </div>
 
-          <Card className="mt-6" title="Slip pensyarah" hint={`Slip rasmi PdP untuk setiap pensyarah ${units ? "subjek unit anda" : "semua subjek"}, satu muka surat setiap slip. Ikut semester dipilih.`}>
+          <Card className="mt-6" title="Slip dan sijil pensyarah" hint={`Slip rasmi PdP untuk setiap pensyarah ${units ? "subjek unit anda" : "semua subjek"}, dan sijil pencapaian bagi setiap penerima anugerah. Ikut semester dipilih.`}>
             <div className="flex flex-wrap gap-2">
+              <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub ? `&sub=${sub}` : ""}`} className="btn-ghost">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" /></svg>
+                Sijil pencapaian
+              </Link>
               {(["pencapaian", "perancangan"] as const).map((k) => (
                 <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub ? `&sub=${sub}` : ""}${sis ? `&sys=${sis.startsWith("SDS") ? "SDS" : "SES"}` : ""}`} className="btn-ghost">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
