@@ -51,8 +51,8 @@ function Sec({ id, title, children }: { id: string; title: string; children: Rea
 }
 
 const VIDEOS = {
-  pensyarah: { id: "KAPskRrNS2U", title: "Panduan Pensyarah", poster: "/guide/pensyarah.jpg", who: "Pensyarah, Ketua Unit, JK XPRO, JK Kecemerlangan" },
-  pengurusan: { id: "LYkalKFh6K0", title: "Panduan Pengurusan", poster: "/guide/pengurusan.jpg", who: "Pengarah, Timbalan Pengarah, Ketua Jabatan" },
+  pensyarah: { id: "4SS4B2nhTWw", title: "Panduan Pensyarah", poster: "/guide/pensyarah.jpg", who: "Pensyarah, Ketua Unit, JK XPRO, JK Kecemerlangan" },
+  pengurusan: { id: "MGsUwmWE4cU", title: "Panduan Pengurusan", poster: "/guide/pengurusan.jpg", who: "Pengarah, Timbalan Pengarah, Ketua Jabatan" },
 };
 
 export default async function GuidePage() {
