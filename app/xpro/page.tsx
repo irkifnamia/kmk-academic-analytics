@@ -52,6 +52,8 @@ function Legend({ items }: { items: { label: string; color: string; line?: boole
 
 type Group = { subject: string; aliran_label: string; bmkpm: number | null; rows: AwardRow[] };
 
+const XBTN = "flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-3 py-3 text-sm font-semibold text-kgold hover:bg-navy-800 sm:justify-start sm:px-4 sm:py-2.5";
+
 export default async function XproPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   if (!canBoard(user, "xpro"))
@@ -138,6 +140,22 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
         </Filters>
       </PageHeader>
 
+      {rows.length > 0 && (
+        <div className="no-print mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`} target="_blank" rel="noopener" className={XBTN}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg><span>Senarai penerima</span>
+          </Link>
+          <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub ? `&sub=${sub}` : ""}`} className={XBTN}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" /></svg><span>Sijil pencapaian</span>
+          </Link>
+          {(["pencapaian", "perancangan"] as const).map((k) => (
+            <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub ? `&sub=${sub}` : ""}${sis ? `&sys=${sis.startsWith("SDS") ? "SDS" : "SES"}` : ""}`} className={XBTN}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Slip {k}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
       {jr && <p className="mb-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-800">Jurusan <b>{jur(jr)}</b>: pensyarah yang mengajar pelajar {jur(jr)}. Sapphire bagi kategori {jur(jr)} sahaja; Emas, Opal{term === 2 ? " dan Amethyst" : ""} tetap dinilai atas semua pelajar pensyarah dalam subjek dan sistem itu.</p>}
       {!rows.length ? <Empty>Tiada keputusan PSPM untuk pilihan ini.</Empty> : (
         <>
@@ -149,20 +167,6 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             ))}
           </div>
 
-          <Card className="mt-6" title="Slip dan sijil pensyarah" hint={`Slip rasmi PdP untuk setiap pensyarah ${units ? "subjek unit anda" : "semua subjek"}, dan sijil pencapaian bagi setiap penerima anugerah. Ikut semester dipilih.`}>
-            <div className="flex flex-wrap gap-2">
-              <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub ? `&sub=${sub}` : ""}`} className="btn-ghost">
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" /></svg>
-                Sijil pencapaian
-              </Link>
-              {(["pencapaian", "perancangan"] as const).map((k) => (
-                <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub ? `&sub=${sub}` : ""}${sis ? `&sys=${sis.startsWith("SDS") ? "SDS" : "SES"}` : ""}`} className="btn-ghost">
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
-                  Slip {k}
-                </Link>
-              ))}
-            </div>
-          </Card>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1fr]">
             <Card title={`Anugerah ${exam}`} className="xl:col-span-2"
@@ -251,12 +255,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             <XproCheck rows={check} kinds={kinds} names={AWARD_NAME} colors={{ emas: AWARD_STYLE.emas.edge, opal: AWARD_STYLE.opal.edge, amethyst: AWARD_STYLE.amethyst.edge, sapphire: AWARD_STYLE.sapphire.fill }} />
           </Card>
 
-          <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}
-            action={<Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`}
-              target="_blank" rel="noopener" className="btn-ghost no-print whitespace-nowrap">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
-              Download senarai penerima
-            </Link>}>
+          <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}>
             <div className="-mx-5 hidden overflow-x-auto sm:mx-0 md:block">
               <table className="tbl text-sm">
                 <thead><tr>
