@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logForCurrent } from "@/lib/track";
 import { uploadUser } from "@/lib/session";
-import { tx } from "@/lib/db";
+import { tx, dataChanged } from "@/lib/db";
 import { readUpload } from "@/lib/importers/excel";
 import { parseDiag, canUploadDiag } from "@/lib/diagnostic/upload";
 import { REFRESH_SQL } from "@/lib/lecturers";
@@ -38,12 +38,13 @@ export async function POST(req: NextRequest) {
         [session, term, test, m.map((r) => r.matric), m.map((r) => r.subject), m.map((r) => r.mark), user.code]);
       // Diagnostik 1 of semester I / III is the TOV for Perakaunan, Sains Komputer and SC/DC, so every stored view changes
       if (term === 1 && test === 1) { for (const sql of REFRESH_SQL) await c.query(sql); }
-      else await c.query(`refresh materialized view v_diag`);
+      else { await c.query(`refresh materialized view v_diag`); await c.query(`refresh materialized view v_roster`); }
       await c.query(
         `insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1, $2, $3, $4, $5, $6)`,
         [session, `diagnostik${test}_sem${term}`, file.name, user.code, m.length, { ...p.summary, warnings: p.warnings }]);
     });
     await logForCurrent("upload", `Diagnostik ${test} Sem ${label.Semester}`, req.nextUrl.pathname);
+    dataChanged();
     return NextResponse.json({ committed: true, summary: { ...label, ...p.summary }, warnings: p.warnings });
   } catch (e) {
     console.error(e);

@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { qc as q } from "./db";
 
 /**
  * XPRO awards, worked out per lecturer for one subject and one sistem (aliran label) in one PSPM.

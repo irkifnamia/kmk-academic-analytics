@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { dataChanged } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { requireUser, ROLE_LABEL, COMMITTEES, type Role, type Committee } from "@/lib/session";
 import { q } from "@/lib/db";
@@ -16,6 +17,7 @@ async function save(formData: FormData) {
   if (!ROLES.includes(role)) return;
   await q(`update staff set role = $2, unit = $3 where id = $1`,
     [Number(formData.get("id")), role, String(formData.get("unit") || "") || null]);
+  dataChanged();
   revalidatePath("/admin/users");
 }
 
@@ -36,6 +38,7 @@ async function toggleCommittee(formData: FormData) {
   if (!(c in COMMITTEES)) return;
   await q(`update staff set committees = case when $2 = any(committees) then array_remove(committees, $2) else committees || $2 end where id = $1`,
     [Number(formData.get("id")), c]);
+  dataChanged();
   revalidatePath("/admin/users");
 }
 
@@ -43,6 +46,7 @@ async function toggle(formData: FormData) {
   "use server";
   await requireUser(["admin"]);
   await q(`update staff set active = not active where id = $1`, [Number(formData.get("id"))]);
+  dataChanged();
   revalidatePath("/admin/users");
 }
 
@@ -61,6 +65,7 @@ async function add(formData: FormData) {
   await q(`insert into staff(code, name, role, unit, password_hash) values ($1,$2,$3,$4,$5)
            on conflict (name) do update set role = excluded.role, unit = excluded.unit, active = true`,
     [code, name, role, unit, await hashPassword(ic)]);
+  dataChanged();
   redirect(`/admin/users?ok=add&code=${code}`);
 }
 

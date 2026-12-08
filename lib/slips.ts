@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { qc as q } from "./db";
 import type { SlipRow } from "@/components/PdpSlip";
 
 export type StaffSlipRow = SlipRow & { staff_id: number };

@@ -287,3 +287,15 @@ create table if not exists access_log (
 );
 create index if not exists access_log_at on access_log (at);
 create index if not exists access_log_staff on access_log (staff_id, at);
+
+-- Every student x subject of a semester with TOV (from PSPM or diagnostic rows); used by Unit and TOV pages
+create materialized view if not exists v_roster as
+select distinct on (session, term, matric, subject)
+       session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng
+  from (select session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng from v_result
+        union all
+        select session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng
+          from (select d.*, a.jurusan from v_diag d join aliran a on a.code = d.aliran) x) r
+ order by session, term, matric, subject;
+create unique index if not exists v_roster_pk on v_roster (session, term, matric, subject);
+create index if not exists v_roster_unit on v_roster (session, term, unit, subject);

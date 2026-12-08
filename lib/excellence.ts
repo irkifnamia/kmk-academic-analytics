@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { qc as q } from "./db";
 import { SISTEM, SISTEM_ORDER } from "./awards";
 
 /** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */

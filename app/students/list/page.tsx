@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { studentScope, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";

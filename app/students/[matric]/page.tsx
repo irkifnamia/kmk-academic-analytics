@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { studentScope } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
 import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";

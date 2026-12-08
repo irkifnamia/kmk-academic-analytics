@@ -17,7 +17,7 @@ export const metadata = { title: "Unit" };
 
 type Search = Record<string, string | undefined>;
 const LIGHT = new Set(["B+", "B", "B-"]);
-const SHOW = 200;
+const SHOW = 50;
 
 function GradeChip({ g, mark }: { g: string | null; mark?: string | null }) {
   if (!g) return <span className="text-muted">—</span>;

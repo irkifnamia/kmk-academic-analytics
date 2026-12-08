@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DiagSummary } from "@/components/DiagSummary";
 import { requireUser, currentSession } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { PageHeader, Stat, Card, Empty, Filters, fmt, kekalText } from "@/components/ui";
 import { CompareBars, BandSpread, GroupedBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";

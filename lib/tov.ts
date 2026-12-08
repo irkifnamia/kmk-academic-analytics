@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { qc as q } from "./db";
 import { ROSTER } from "./unit";
 
 /**

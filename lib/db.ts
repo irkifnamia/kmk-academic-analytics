@@ -25,7 +25,9 @@ export async function q<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  const t0 = Date.now();
   const res = await pool().query<T>(text, params);
+  if (process.env.KAS_QLOG) console.log(`[q] ${Date.now() - t0}ms ${text.replace(/\s+/g, " ").slice(0, 140)}`);
   return res.rows;
 }
 
@@ -42,4 +44,19 @@ export async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   } finally {
     c.release();
   }
+}
+
+/**
+ * Cached read for the analysis pages. Results are shared between visitors and kept until the data changes:
+ * every upload, delete or staff change calls dataChanged(), which clears them all at once.
+ * Only for queries whose rows hold plain values (no Date objects), because cached rows are stored as JSON.
+ */
+import { unstable_cache, revalidateTag } from "next/cache";
+export const DATA_TAG = "kas-data";
+export async function qc<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []): Promise<T[]> {
+  return unstable_cache(() => q<T>(text, params), ["qc", text, JSON.stringify(params)], { tags: [DATA_TAG], revalidate: 86400 })();
+}
+/** Call after any change to results, diagnostics, staff or settings so every page recalculates. */
+export function dataChanged() {
+  try { revalidateTag(DATA_TAG, { expire: 0 }); } catch { /* outside a request: nothing cached to clear */ }
 }

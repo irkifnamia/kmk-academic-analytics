@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
-import { q } from "@/lib/db";
+import { q, dataChanged } from "@/lib/db";
 import { DATASETS } from "@/lib/importers/datasets";
 import DatasetCard from "./DatasetCard";
 import DiagCard from "./DiagCard";
@@ -16,6 +16,7 @@ async function createSession(formData: FormData) {
   const code = String(formData.get("code") ?? "").trim();
   if (!/^\d{4}\/\d{4}$/.test(code)) redirect("/admin/data?e=fmt");
   await q(`insert into academic_session(code) values ($1) on conflict do nothing`, [code]);
+  dataChanged();
   redirect(`/admin/data?s=${encodeURIComponent(code)}`);
 }
 
@@ -24,6 +25,7 @@ async function makeCurrent(formData: FormData) {
   await requireUser(["admin"]);
   const code = String(formData.get("code"));
   await q(`update academic_session set is_current = (code = $1)`, [code]);
+  dataChanged();
   revalidatePath("/admin/data");
 }
 
@@ -39,6 +41,7 @@ async function copyTeaching(formData: FormData) {
   for (const sql of REFRESH_SQL) await q(sql);
   await q(`insert into import_log(session, dataset, file_name, by_user, rows, summary) values ($1,'mengajar','(salin Sem 1 → Sem 2)',$2,$3,'{}')`,
     [s, u.code, r[0].n]);
+  dataChanged();
   revalidatePath("/admin/data");
 }
 

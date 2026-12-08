@@ -1,5 +1,5 @@
 import "server-only";
-import { q } from "./db";
+import { qc as q } from "./db";
 import { PNGS_BINS } from "./students";
 import { staffScope, type User } from "./session";
 
@@ -41,9 +41,9 @@ export function source(exam: Exam) {
 
 /** Every student × subject of the semester (from PSPM or diagnostic rows) with its TOV, so TOV analysis works before PSPM. */
 const RCOLS = `session, term, matric, student_name, subject, unit, class, aliran_label, jurusan, tov_grade, tov_ng, etr_grade, etr_ng`;
-export const ROSTER = `(select distinct on (session, term, matric, subject) ${RCOLS}
-  from (select ${RCOLS} from v_result union all select ${RCOLS} from ${DIAG} x) r
-  order by session, term, matric, subject)`;
+/** Precomputed in the v_roster materialized view (refreshed with the others after every upload). */
+export const ROSTER = `v_roster`;
+void RCOLS;
 
 /** Page-wide filters. $1 session · $2 term · $3 unit · $4 sistem · $5 subject · $6 jurusan */
 export type Scope = { session: string; term: number; unit: string; sis: string; sub: string; jur: string };

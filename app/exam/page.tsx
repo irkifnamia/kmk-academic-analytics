@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
 import { PNGS_BINS } from "@/lib/students";

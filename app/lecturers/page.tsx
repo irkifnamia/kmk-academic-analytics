@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 import { PageHeader, Card, Stat, Filters, Empty, fmt, kekalText, KekalCell } from "@/components/ui";

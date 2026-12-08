@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { q } from "./db";
+import { qc as q } from "./db";
 
 /** Sessions list and which exams exist for a session, fetched together and cached per request. */
 export const sessionMeta = cache(async (session: string) => {

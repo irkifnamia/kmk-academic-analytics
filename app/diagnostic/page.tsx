@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { studentScope } from "@/lib/students";
 import { PageHeader, Stat, Card, Empty, Filters, ScopeNote, fmt, Go } from "@/components/ui";

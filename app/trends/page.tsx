@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
-import { q } from "@/lib/db";
+import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { PageHeader, Card, Filters, fmt } from "@/components/ui";
 import { TrendLines, CompareBars } from "@/components/charts";
