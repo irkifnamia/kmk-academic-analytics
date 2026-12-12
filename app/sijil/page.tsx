@@ -4,6 +4,7 @@ import { requireUser, currentSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, AWARD_NAME, SISTEM, SISTEM_ORDER, JURUSAN_ORDER, type AwardKind, type AwardRow } from "@/lib/awards";
 import { AwardIcon } from "@/components/AwardBadge";
+import { CertDecor } from "@/components/CertDecor";
 import { PrintButton } from "@/components/charts";
 import { Empty, Restricted, PageHeader, Filters, MultiSelect } from "@/components/ui";
 import { pick, picks, named } from "@/lib/multi";
@@ -134,19 +135,12 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
   const serif = "'Bricolage Grotesque Variable', sans-serif";
   return (
     <section data-code={c.code} className="cert mx-auto overflow-hidden bg-white shadow-sm print:shadow-none" style={{ width: "210mm", height: "297mm", breakAfter: "page", position: "relative", color: "#1b2266" }}>
+      {/* background art: navy and gold ribbons, gold line waves */}
+      <CertDecor uid={c.code} />
       {/* frame: navy band, gold rule, fine inner line */}
       <div style={{ position: "absolute", inset: "7mm", border: "3.2mm solid #1b2266" }} />
       <div style={{ position: "absolute", inset: "11.6mm", border: "0.7mm solid #c9a227" }} />
       <div style={{ position: "absolute", inset: "13.4mm", border: "0.25mm solid #c9a227", opacity: 0.6 }} />
-      {/* corner orbits from the KMK mark */}
-      <svg viewBox="0 0 200 200" style={{ position: "absolute", right: "14mm", top: "14mm", width: "58mm", opacity: 0.13 }} aria-hidden>
-        <ellipse cx="200" cy="0" rx="150" ry="70" transform="rotate(-30 200 0)" fill="none" stroke="#c9a227" strokeWidth="2.5" />
-        <ellipse cx="200" cy="0" rx="120" ry="45" transform="rotate(-10 200 0)" fill="none" stroke="#1b2266" strokeWidth="2" />
-      </svg>
-      <svg viewBox="0 0 200 200" style={{ position: "absolute", left: "14mm", bottom: "14mm", width: "58mm", opacity: 0.13 }} aria-hidden>
-        <ellipse cx="0" cy="200" rx="150" ry="70" transform="rotate(-30 0 200)" fill="none" stroke="#c9a227" strokeWidth="2.5" />
-        <ellipse cx="0" cy="200" rx="120" ry="45" transform="rotate(-10 0 200)" fill="none" stroke="#1b2266" strokeWidth="2" />
-      </svg>
 
       <div style={{ position: "absolute", inset: "28mm 24mm 26mm", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
