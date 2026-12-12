@@ -28,8 +28,8 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 /**
  * The subjects of a lecturer's awards (printed under the name as "Matematik (SM)") and one line per award.
  * Each lecturer gets up to two sijil. The first lists Emas, Opal and Amethyst, one line each, e.g.
- * "Emas · Melebihi Min BMKPM · SDS Semester 2". The Sapphire sijil prints "Sapphire · Lima Min Tertinggi Dalam Jurusan"
- * once as a heading and then one line per jurusan won, e.g. "Jurusan Sains Hayat · SES Semester 4".
+ * "Emas · Melebihi Min BMKPM · SDS Semester 2". The Sapphire sijil has one full line per jurusan won, e.g.
+ * "Sapphire · Lima Min Tertinggi Dalam Jurusan · Jurusan Sains Hayat · SES Semester 4".
  * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
 /** The reason printed after each award name on the certificate. */
@@ -49,7 +49,7 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], term: number, label: (co
     for (const r of won) {
       if (!r[k]) continue;
       const subj = `${one ? "" : `${label(r.subject)} · `}${sistemOnCert(r.aliran_label, term)}`;
-      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `Jurusan ${title(c.jurusan)} · ${subj}` });
+      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · Jurusan ${title(c.jurusan)} · ${subj}` });
       else out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · ${subj}` });
     }
   }
@@ -171,7 +171,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 function Certificate({ c, session, exam, signer }: { c: Cert; session: string; exam: string; signer: string }) {
   // Spacing tightens as the award list grows so the signature stays inside the frame. Since the split into two sijil
   // the most lines on one sijil is 4 (Emas / Opal / Amethyst) or 5 (Sapphire), so the full spacing is used; the tiers stay as a safety net.
-  const n = c.lines.length + (c.sap ? 2 : 0); // the Sapphire heading takes about two lines
+  const n = c.lines.length;
   const tier = n >= 9 ? 2 : n >= 6 ? 1 : 0;
   const sp = (a: number, b: number, d: number) => `${[a, b, d][tier]}mm`;
   const serif = "'Bricolage Grotesque Variable', sans-serif";
@@ -200,23 +200,11 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: "1mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam.replace(" / ", "/")} Sesi {session}</p>
         <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
-        {/* Sapphire sijil: the award and its reason once, as a heading, then one line per jurusan. */}
-        {c.sap && (
-          <div style={{ marginTop: sp(8, 6, 5), display: "flex", alignItems: "center", gap: "2.5mm" }}>
-            <AwardIcon kind="sapphire" className="h-[6.5mm] w-[6.5mm] shrink-0" />
-            <span style={{ fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>Sapphire · {REASON.sapphire}</span>
-          </div>
-        )}
-        {/* The list is always 11pt. It may run 5mm wider than the text column on each side; a longer line
-            (for example a lecturer with more than one subject) continues on a second line under the text, not the marker. */}
-        <ul style={{ marginTop: c.sap ? "4mm" : sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: "11pt", fontWeight: 600, width: "max-content", maxWidth: "172mm" }}>
+        {/* The list is always 11pt. It may run 5mm wider than the text column on each side, so the longest Sapphire line
+            (about 159mm of text) stays on one line; a longer one (for example with more than one subject) continues on a second line under the text, not the medal. */}
+        <ul style={{ marginTop: sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: "11pt", fontWeight: 600, width: "max-content", maxWidth: "172mm" }}>
           {c.lines.map((l, i) => (
-            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}>
-              {c.sap
-                ? <span aria-hidden style={{ width: "5mm", textAlign: "center", color: "#c9a227", fontSize: "8pt", flexShrink: 0 }}>◆</span>
-                : <AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />}
-              <span>{l.text}</span>
-            </li>
+            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" /><span>{l.text}</span></li>
           ))}
         </ul>
 
