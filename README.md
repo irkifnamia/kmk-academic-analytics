@@ -17,6 +17,8 @@ Roles: **Admin** (everything + data), **Pengurusan** (Pengarah/TP: everything), 
 
 Individual results (lib/students.ts `resultScope`, enforced in SQL on every page and download): a Pensyarah sees the subjects they teach for all students and every subject of students in classes they teach; a Ketua Unit also sees every subject of their unit for all students; Ketua Jabatan, Pengurusan, Admin and JK Kecemerlangan members see everything. Role tests: `scripts/visibility-test/run.sh` (made-up data, scratch database only).
 
+Filters: sistem, subject, jurusan, unit, jabatan, class, programme, grade and gabungan filters take several choices (components/MultiSelect.tsx; one URL param, comma-separated, empty = all; SQL via lib/multi.ts `anyOf`). Session and semester stay single. The Unit page has two gabungan filters, TOV (`gt`) and PSPM (`gp`): 4A, 3A near miss, and each full combination (e.g. 3A 1B+). A full combination only matches students whose four subjects the viewer may see (`full_view` in lib/unit.ts), so the filter can't reveal hidden grades. Role tests: scripts/visibility-test/run.sh.
+
 First admin: `npx tsx scripts/admin-sql.mts CODE "FULL NAME" IC` prints the SQL to run once.
 
 ## Data (per session, admin → Data)

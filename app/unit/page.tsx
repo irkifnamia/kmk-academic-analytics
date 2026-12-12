@@ -5,9 +5,11 @@ import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS, unrestricted } from "@/lib/students";
 import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
-  GAB, GAB_FILTERS, type Scope, type StudentFilter, type JourneyRow, type StudentRow,
+  GAB, ST_LABEL, comboOptions, type Scope, type StudentFilter, type JourneyRow, type StudentRow,
 } from "@/lib/unit";
-import { PageHeader, Stat, Card, Empty, Filters, Restricted, JumpNav, KekalCell, kekalText, fmt } from "@/components/ui";
+import { pick, named } from "@/lib/multi";
+import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, Restricted, JumpNav, KekalCell, kekalText, fmt } from "@/components/ui";
+import type { Opt } from "@/components/MultiSelect";
 import { TrendLines, LonjakanKekal } from "@/components/charts";
 import { MeanChart } from "@/components/MeanChart";
 import { GRADES, GRADE_COLOR, BANDS } from "@/components/palette";
@@ -15,7 +17,7 @@ import { GRADES, GRADE_COLOR, BANDS } from "@/components/palette";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Unit" };
 
-type Search = Record<string, string | undefined>;
+type Search = Record<string, string | string[] | undefined>;
 const LIGHT = new Set(["B+", "B", "B-"]);
 const SHOW = 50;
 
@@ -55,18 +57,18 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
       Halaman ini untuk ahli unit. Akaun anda belum didaftarkan kepada mana-mana unit. Hubungi admin.
     </Restricted>;
 
-  const unit = units.includes(sp.u ?? "") ? sp.u! : user.unit && units.includes(user.unit) ? user.unit : units[0];
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const unit = units.includes(one(sp.u) ?? "") ? one(sp.u)! : user.unit && units.includes(user.unit) ? user.unit : units[0];
+  const session = one(sp.session) ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
-  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const term = hasT2 && one(sp.t) !== "1" ? 2 : 1;
   const subjects = await unitSubjects(unit);
   const scope: Scope = {
     session, term, unit,
-    sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
-    sub: subjects.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
+    sis: pick(sp.sis, SISTEM_ORDER), sub: pick(sp.sub, subjects), jur: pick(sp.jur, JURUSAN_ORDER),
   };
   const f = parseStudentFilter(sp);
-  const [d, students] = await Promise.all([loadUnit(scope, user), loadStudents(scope, f, user, SHOW)]);
+  const [d, students, combos] = await Promise.all([loadUnit(scope, user), loadStudents(scope, f, user, SHOW), comboOptions(session, term)]);
   const { kpi, kmk, roster } = d;
 
   const page = { session, t: String(term), u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
@@ -79,7 +81,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   const Big = ({ v }: { v: React.ReactNode }) => <>{hasP ? v : "—"}<span className="ml-1.5 text-xs font-semibold text-muted">PSPM</span></>;
   const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
   /** What the podium covers, e.g. "SM · SDS · Sem II / IV" */
-  const podScope = [scope.sub || `Semua subjek (${subjects.join(", ")})`, scope.sis ? SISTEM[scope.sis] : "", scope.jur ? jur(scope.jur) : "", sem].filter(Boolean).join(" · ");
+  const podScope = [scope.sub ? named(scope.sub) : `Semua subjek (${subjects.join(", ")})`, named(scope.sis, (x) => SISTEM[x]), named(scope.jur, jur), sem].filter(Boolean).join(" · ");
 
   const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
   const tov = rankWithin(d.tovClasses, (r) => (r.ng === null ? null : Number(r.ng)));
@@ -112,9 +114,9 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>
-          <select name="sub" defaultValue={scope.sub} className="input"><option value="">Semua subjek</option>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
-          <select name="sis" defaultValue={scope.sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
-          <select name="jur" defaultValue={scope.jur} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
+          <MultiSelect name="sub" value={scope.sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
+          <MultiSelect name="sis" value={scope.sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={scope.jur} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
         </Filters>
       </PageHeader>
 
@@ -236,13 +238,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <a href={dl("csv")} className="btn-ghost !min-h-9 !px-3 text-xs">CSV</a>
             <a href={`/unit/cetak?${clean({ ...page, ...f })}`} className="btn-ghost !min-h-9 !px-3 text-xs">PDF</a>
           </div>}>
-          <StudentForm page={page} f={f} classes={classList} />
+          <StudentForm page={page} f={f} classes={classList} combos={combos} />
           {!unrestricted(user) && (
             <p className="mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-xs text-navy-900">
               {user.role === "ketua_unit"
                 ? "Anda melihat semua subjek unit anda bagi semua pelajar."
                 : "Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja."}
-              {" "}Gabungan gred (4A, 3A near miss, lain-lain) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan jika anda boleh melihat keempat-empat subjek itu.
+              {" "}Gabungan gred (4A, 3A near miss, lain-lain) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan, dan hanya boleh ditapis, jika anda boleh melihat keempat-empat subjek itu.
             </p>
           )}
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
@@ -387,14 +389,12 @@ function PhoneRanks<T extends { subject: string; rank: number }>({ rows, cols, i
 }
 
 function GradeSelect({ name, value, label, none }: { name: string; value: string; label: string; none?: boolean }) {
-  return (
-    <select name={name} defaultValue={value} className="input" aria-label={label}>
-      <option value="">{label}: semua</option>
-      {Object.entries(GRADE_GROUPS).map(([k, g]) => <option key={k} value={k}>{label}: {g.label}</option>)}
-      {GRADES.map((g) => <option key={g} value={g}>{label}: {g}</option>)}
-      {none && <option value="tiada">Tiada TOV</option>}
-    </select>
-  );
+  const options: Opt[] = [
+    ...Object.entries(GRADE_GROUPS).map(([k, g]) => ({ value: k, label: g.label })),
+    ...GRADES.map((g) => ({ value: g, label: g })),
+    ...(none ? [{ value: "tiada", label: "Tiada TOV" }] : []),
+  ];
+  return <MultiSelect name={name} value={value} all={`${label}: semua`} label={label} options={options} auto={false} />;
 }
 
 function MarkRange({ n, f }: { n: 1 | 2; f: StudentFilter }) {
@@ -409,24 +409,21 @@ function MarkRange({ n, f }: { n: 1 | 2; f: StudentFilter }) {
   );
 }
 
-function StudentForm({ page, f, classes }: { page: Record<string, string>; f: StudentFilter; classes: string[] }) {
+function StudentForm({ page, f, classes, combos }: { page: Record<string, string>; f: StudentFilter; classes: string[]; combos: { tov: Opt[]; pspm: Opt[] } }) {
+  const bins = (k: string) => PNGS_BINS.map((b, i) => ({ value: String(i), label: `${k} ${b.label}` }));
   const keep = Object.entries(page).filter(([, v]) => v);
   return (
     <form action="/unit#pelajar" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:[&>select]:w-auto">
       {keep.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <select name="kelas" defaultValue={f.kelas} className="input"><option value="">Semua kelas</option>{classes.map((c) => <option key={c}>{c}</option>)}</select>
+      <MultiSelect name="kelas" value={f.kelas} all="Semua kelas" label="Kelas" options={classes.map((c) => ({ value: c, label: c }))} auto={false} />
       <GradeSelect name="tov" value={f.tov} label="TOV" none />
       <GradeSelect name="pspm" value={f.pspm} label="PSPM" />
-      <select name="st" defaultValue={f.st} className="input">
-        <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Tidak capai sasaran</option><option value="kekal">Kekal A (TOV A → PSPM A)</option>
-      </select>
-      <select name="band" defaultValue={f.band} className="input"><option value="">Band (PSPM): semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
-      <select name="gab" defaultValue={f.gab} className="input" aria-label="Gabungan gred">
-        <option value="">Gabungan gred: semua</option>
-        {GAB_FILTERS.map((g) => <option key={g.value} value={g.value}>Gabungan {g.label}</option>)}
-      </select>
-      <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>
-      <select name="pngk" defaultValue={f.pngk} className="input"><option value="">PNGK: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGK {b.label}</option>)}</select>
+      <MultiSelect name="st" value={f.st} all="Sasaran (PSPM): semua" label="Sasaran" options={Object.entries(ST_LABEL).filter(([k]) => k !== "tiada").map(([value, label]) => ({ value, label }))} auto={false} />
+      <MultiSelect name="band" value={f.band} all="Band (PSPM): semua" label="Band" options={BANDS.map((b) => ({ value: b, label: `Band ${b}` }))} auto={false} />
+      <MultiSelect name="gt" value={f.gt} all="Gabungan gred TOV: semua" label="Gabungan TOV" options={combos.tov} auto={false} />
+      <MultiSelect name="gp" value={f.gp} all="Gabungan gred PSPM: semua" label="Gabungan PSPM" options={combos.pspm} auto={false} />
+      <MultiSelect name="pngs" value={f.pngs} all="PNGS: semua" label="PNGS" options={bins("PNGS")} auto={false} />
+      <MultiSelect name="pngk" value={f.pngk} all="PNGK: semua" label="PNGK" options={bins("PNGK")} auto={false} />
       <MarkRange n={1} f={f} />
       <MarkRange n={2} f={f} />
       <button className="btn !min-h-10">Tapis</button>

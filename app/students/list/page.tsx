@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pick, named } from "@/lib/multi";
 import { qc as q } from "@/lib/db";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { studentScope, resultScope, unrestricted, PNGS_BINS } from "@/lib/students";
@@ -34,7 +35,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const { hasT2 } = await sessionMeta(session);
   const t = (hasT2 && sp.t !== "1" ? 2 : 1) as 1 | 2;
   const f = {
-    p: PROGS.includes(sp.p ?? "") ? sp.p! : "",
+    p: pick(sp.p, PROGS), // one or several programs (comma-separated), e.g. from the Peperiksaan histogram
     aliran: /^[A-Z]\d{3}$/.test(sp.aliran ?? "") ? sp.aliran! : "",
     class: (sp.class ?? "").toUpperCase().slice(0, 12),
     sub: (sp.sub ?? "").toUpperCase().slice(0, 6),
@@ -69,7 +70,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const rsX = resultScope(user, 3, { session: "x.session", matric: "x.matric", subject: "x.subject" }).sql;
   const scoped = (sql: string) => sql.replace("__SCOPE__", scope.sql).replace("__RSV__", rsV).replace("__RSX__", rsX);
   const unscoped = (sql: string) => sql.replace("__SCOPE__", "($3::int is null or true)").replace("__RSV__", "true").replace("__RSX__", "true");
-  if (f.p) w.push(`a.label = ${add(f.p)}`);
+  if (f.p) w.push(`a.label = any(string_to_array(${add(f.p)}, ','))`);
   if (f.aliran) w.push(`e.aliran = ${add(f.aliran)}`);
   if (f.class) w.push(`e.class = ${add(f.class)}`);
 
@@ -118,7 +119,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const base: ListFilter = { session, t, p: f.p, aliran: f.aliran, class: f.class, sub: f.sub, staff: f.staff, tov: f.tov, grade: f.grade, band: f.band, etr: f.etr || undefined, bin: f.bin ?? undefined, below: f.below ?? undefined };
   const chips: { label: string; drop: Partial<ListFilter> }[] = [
     f.sub && { label: `Subjek ${f.sub}`, drop: { sub: "", tov: "", grade: "", band: "", etr: undefined } },
-    f.p && { label: SHORT[f.p], drop: { p: "" } },
+    f.p && { label: named(f.p, (x) => SHORT[x]), drop: { p: "" } },
     f.aliran && { label: `Aliran ${f.aliran}`, drop: { aliran: "" } },
     f.class && { label: `Kelas ${f.class}`, drop: { class: "" } },
     f.staff && { label: `${f.staff} · ${staffName}`, drop: { staff: "" } },

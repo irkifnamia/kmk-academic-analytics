@@ -37,8 +37,9 @@ export const jur = (j: string) => JURUSAN[j] ?? j;
  */
 export function byJurusan(rows: AwardRow[], jr: string): AwardRow[] {
   if (!jr) return rows;
-  return rows.filter((r) => r.sap.some((c) => c.jurusan === jr)).map((r) => {
-    const sap = r.sap.filter((c) => c.jurusan === jr);
+  const want = jr.split(",");
+  return rows.filter((r) => r.sap.some((c) => want.includes(c.jurusan))).map((r) => {
+    const sap = r.sap.filter((c) => want.includes(c.jurusan));
     return { ...r, sap, sapphire: sap.some((c) => c.won), rank: sap[0]?.rank ?? r.rank, of: sap[0]?.of ?? r.of };
   });
 }

@@ -208,6 +208,7 @@ export default async function GuidePage() {
               <Term t="% C+ dan ke atas">Peratus pelajar dengan gred C+ atau lebih tinggi.</Term>
               <Term t="Lulus (C ke atas)">Peratus pelajar dengan gred C atau lebih tinggi. Digunakan untuk diagnostik dan perbandingan dengan PSPM.</Term>
               <Term t="Taburan gred">Bilangan pelajar bagi setiap gred. Klik pada bar untuk melihat senarai pelajar (jika anda dibenarkan melihat nama).</Term>
+              <Term t="Penapis pilihan berbilang">Penapis seperti sistem, subjek, jurusan, unit, jabatan, kelas, program, gred dan gabungan gred membenarkan lebih daripada satu pilihan. Tekan penapis, tandakan pilihan, atau tekan Pilih semua / Kosongkan, kemudian Guna (atau Siap, lalu Tapis di senarai pelajar Unit). Tiada pilihan bermaksud semua. Sesi dan semester kekal satu pilihan. Di Diagnostik, senarai kelas dan nama pelajar dibuka apabila satu subjek dipilih.</Term>
             </dl>
           </Sec>
 
@@ -241,7 +242,7 @@ export default async function GuidePage() {
               <Term t="Dari TOV ke PSPM">Bilangan pelajar mengikut gred TOV (baris, di kiri) dan gred PSPM (lajur, di atas). Jumlah TOV di hujung kanan; Jumlah PSPM di baris bawah. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar itu.</Term>
               <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
               <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>
-              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, gabungan gred, PNGS, PNGK dan julat markah D1 / D2, kemudian muat turun Excel, CSV atau PDF untuk memasukkan pelajar ke program.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, gabungan gred TOV, gabungan gred PSPM, PNGS, PNGK dan julat markah D1 / D2 (boleh pilih lebih daripada satu bagi setiap penapis, kemudian tekan Tapis), kemudian muat turun Excel, CSV atau PDF untuk memasukkan pelajar ke program.</Term>
             </dl>
           </Sec>
 
@@ -256,6 +257,7 @@ export default async function GuidePage() {
               <Term t="Lencana">Penerima anugerah memaparkan lencana pada profil pensyarah bagi PSPM yang dipilih.</Term>
               <Term t="Gabungan gred">Gred empat subjek pelajar, dikira mengikut bilangan setiap gred. Disusun dari 4A, 3A 1A−, 3A 1B+ hingga 4F.</Term>
               <Term t="Gabungan gred (Unit)">Lajur di senarai pelajar Unit: 4A (keempat-empat subjek A), 3A near miss (tepat 3 subjek A dan 1 subjek bukan A) atau lain-lain, dinilai berdasarkan TOV dan berdasarkan PSPM. Kosong jika gred keempat-empat subjek belum lengkap. Kategori, PNGS dan PNGK dipaparkan bagi setiap baris yang boleh dilihat; gabungan penuh (contoh 3A 1B+) hanya jika anda boleh melihat keempat-empat subjek pelajar itu.</Term>
+              <Term t="Penapis gabungan gred TOV / PSPM">Dua penapis berasingan di senarai pelajar Unit, satu berdasarkan gred TOV dan satu berdasarkan gred PSPM. Setiap satu ada 4A, 3A (near miss) dan setiap gabungan penuh yang wujud semester itu (contoh 3A 1B+, 2A 1A− 1B), disusun dari yang terbaik. Boleh pilih beberapa sekali gus, contoh 4A dan 3A. Jika kedua-dua penapis dipilih, pelajar mesti memenuhi kedua-duanya. 4A dan 3A menapis semua pelajar yang anda nampak; gabungan penuh hanya memadankan pelajar yang anda boleh melihat keempat-empat subjeknya, supaya gred subjek lain tidak terdedah.</Term>
               <Term t="Near miss">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A. Boleh dinilai berdasarkan TOV (sebelum PSPM) atau keputusan PSPM.</Term>
               <Term t="Akses XPRO">JK XPRO unit (dilantik oleh admin, boleh lebih daripada seorang bagi setiap unit) dan Ketua Unit: subjek unit sendiri, contoh unit Matematik: SM, AM, DM. Ketua Jabatan: unit dalam jabatannya. Ketua JK XPRO, Admin dan Pengurusan: semua subjek. Kedudukan Top 5 tetap dikira dalam kalangan semua pensyarah subjek itu.</Term>
               <Term t="Slip pensyarah">Halaman XPRO boleh memuat turun slip pencapaian atau slip perancangan semua pensyarah bagi subjek dalam skop, satu slip setiap muka surat, untuk diedarkan.</Term>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
-import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS, GAB, GAB_FILTERS } from "@/lib/unit";
+import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS, GAB, ST_LABEL, gabValueLabel } from "@/lib/unit";
+import { pick, named } from "@/lib/multi";
 import { PNGS_BINS } from "@/lib/students";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
@@ -26,9 +27,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
   const subs = await unitSubjects(unit);
   const scope = {
     session, term, unit,
-    sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
-    sub: subs.includes(sp.sub ?? "") ? sp.sub! : "",
-    jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
+    sis: pick(sp.sis, SISTEM_ORDER), sub: pick(sp.sub, subs), jur: pick(sp.jur, JURUSAN_ORDER),
   };
   const f = parseStudentFilter(sp);
   const { rows } = await loadStudents(scope, f, user);
@@ -36,12 +35,13 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
   const g = (v: string) => GRADE_GROUPS[v]?.label ?? (v === "tiada" ? "Tiada TOV" : v);
   const bits = [
     `Sesi ${session}`, term === 1 ? "Sem I / III" : "Sem II / IV",
-    scope.sub || "Semua subjek", scope.sis ? SISTEM[scope.sis] : null, scope.jur ? jur(scope.jur) : null,
-    f.kelas ? `Kelas ${f.kelas}` : null, f.tov ? `TOV ${g(f.tov)}` : null, f.pspm ? `PSPM ${g(f.pspm)}` : null,
-    f.st === "capai" ? "Capai sasaran" : f.st === "belum" ? "Tidak capai sasaran" : null, f.band ? `Band ${f.band}` : null,
-    f.pngs !== "" && PNGS_BINS[Number(f.pngs)] ? `PNGS ${PNGS_BINS[Number(f.pngs)].label}` : null,
-    f.pngk !== "" && PNGS_BINS[Number(f.pngk)] ? `PNGK ${PNGS_BINS[Number(f.pngk)].label}` : null,
-    f.gab ? `Gabungan ${GAB_FILTERS.find((x) => x.value === f.gab)?.label}` : null,
+    scope.sub ? named(scope.sub) : "Semua subjek", named(scope.sis, (x) => SISTEM[x]) || null, named(scope.jur, jur) || null,
+    f.kelas ? `Kelas ${named(f.kelas)}` : null, f.tov ? `TOV ${named(f.tov, g)}` : null, f.pspm ? `PSPM ${named(f.pspm, g)}` : null,
+    f.st ? named(f.st, (x) => ST_LABEL[x]) : null, f.band ? `Band ${named(f.band)}` : null,
+    f.pngs ? `PNGS ${named(f.pngs, (i) => PNGS_BINS[Number(i)].label)}` : null,
+    f.pngk ? `PNGK ${named(f.pngk, (i) => PNGS_BINS[Number(i)].label)}` : null,
+    f.gt ? `Gabungan TOV ${named(f.gt, gabValueLabel)}` : null,
+    f.gp ? `Gabungan PSPM ${named(f.gp, gabValueLabel)}` : null,
     f.d1min || f.d1max ? `D1 ${f.d1min || "0"}–${f.d1max || "100"}%` : null,
     f.d2min || f.d2max ? `D2 ${f.d2min || "0"}–${f.d2max || "100"}%` : null,
     `${rows.length} baris`,

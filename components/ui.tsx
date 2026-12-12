@@ -24,6 +24,7 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
 }
 
 export { default as Filters } from "./Filters";
+export { default as MultiSelect } from "./MultiSelect";
 import { CountUp, Ring } from "./motion";
 
 export function Stat({ label, value, sub, tone, className = "", style }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string; style?: React.CSSProperties }) {

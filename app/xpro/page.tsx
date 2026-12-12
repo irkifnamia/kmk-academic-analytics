@@ -2,13 +2,14 @@ import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, jur, sapText, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
-import { PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
+import { MultiSelect, PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
+import { pick, picks, single, named } from "@/lib/multi";
 import { AwardBadge, AwardIcon, AWARD_STYLE } from "@/components/AwardBadge";
 import { XproCheck, type CheckRow } from "@/components/XproCheck";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "XPRO" };
-type Search = { session?: string; t?: string; sis?: string; sub?: string; jur?: string };
+type Search = { session?: string; t?: string; sis?: string | string[]; sub?: string | string[]; jur?: string | string[] };
 
 /**
  * One subject in one sistem: every lecturer as a dot on a common scale, with reference lines (BMKPM min, band edges).
@@ -68,11 +69,13 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
   const subjects = [...new Set(all.map((r) => r.subject))].sort();
   const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s));
-  const sis = sistems.includes(sp.sis ?? "") ? sp.sis! : "";
-  const sub = subjects.includes(sp.sub ?? "") ? sp.sub! : "";
+  const sis = pick(sp.sis, sistems);
+  const sub = pick(sp.sub, subjects);
   const jurs = JURUSAN_ORDER.filter((j) => all.some((r) => r.sap.some((c) => c.jurusan === j)));
-  const jr = jurs.includes(sp.jur ?? "") ? sp.jur! : "";
-  const rows = byJurusan(all.filter((r) => (!sis || r.aliran_label === sis) && (!sub || r.subject === sub)), jr);
+  const jr = pick(sp.jur, jurs);
+  const rows = byJurusan(all.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr);
+  // Certificates and slips pick one subject / system themselves; pass only a single choice on.
+  const sub1 = single(sub), sys1 = [...new Set(picks(sis).map((s) => (s.startsWith("SDS") ? "SDS" : "SES")))];
 
   const groups: Group[] = [];
   for (const r of rows) {
@@ -128,15 +131,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
-          <select name="sis" defaultValue={sis} className="input">
-            <option value="">Semua sistem</option>{sistems.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}
-          </select>
-          <select name="sub" defaultValue={sub} className="input">
-            <option value="">Semua subjek</option>{subjects.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <select name="jur" defaultValue={jr} className="input">
-            <option value="">Semua jurusan</option>{jurs.map((j) => <option key={j} value={j}>{jur(j)}</option>)}
-          </select>
+          <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={sistems.map((s) => ({ value: s, label: SISTEM[s] }))} />
+          <MultiSelect name="sub" value={sub} all="Semua subjek" label="Subjek" options={subjects.map((s) => ({ value: s, label: s }))} />
+          <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={jurs.map((j) => ({ value: j, label: jur(j) }))} />
         </Filters>
       </PageHeader>
 
@@ -145,18 +142,18 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
           <Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`} target="_blank" rel="noopener" className={XBTN}>
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg><span>Senarai penerima</span>
           </Link>
-          <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub ? `&sub=${sub}` : ""}`} className={XBTN}>
+          <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub1 ? `&sub=${sub1}` : ""}`} className={XBTN}>
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" /></svg><span>Sijil pencapaian</span>
           </Link>
           {(["pencapaian", "perancangan"] as const).map((k) => (
-            <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub ? `&sub=${sub}` : ""}${sis ? `&sys=${sis.startsWith("SDS") ? "SDS" : "SES"}` : ""}`} className={XBTN}>
+            <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub1 ? `&sub=${sub1}` : ""}${sys1.length === 1 ? `&sys=${sys1[0]}` : ""}`} className={XBTN}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Slip {k}</span>
             </Link>
           ))}
         </div>
       )}
 
-      {jr && <p className="mb-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-800">Jurusan <b>{jur(jr)}</b>: pensyarah yang mengajar pelajar {jur(jr)}. Sapphire bagi kategori {jur(jr)} sahaja; Emas, Opal{term === 2 ? " dan Amethyst" : ""} tetap dinilai atas semua pelajar pensyarah dalam subjek dan sistem itu.</p>}
+      {jr && <p className="mb-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-800">Jurusan <b>{named(jr, jur)}</b>: pensyarah yang mengajar pelajar {named(jr, jur)}. Sapphire bagi kategori {named(jr, jur)} sahaja; Emas, Opal{term === 2 ? " dan Amethyst" : ""} tetap dinilai atas semua pelajar pensyarah dalam subjek dan sistem itu.</p>}
       {!rows.length ? <Empty>Tiada keputusan PSPM untuk pilihan ini.</Empty> : (
         <>
           <div className={`grid grid-cols-2 gap-3 ${kinds.length === 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>

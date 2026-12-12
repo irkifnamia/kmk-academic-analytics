@@ -6,7 +6,8 @@ import { sessionMeta } from "@/lib/meta";
 import { PNGS_BINS } from "@/lib/students";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices } from "@/lib/unit";
-import { PageHeader, Stat, Card, Empty, Filters, fmt, Go, kekalText } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt, Go, kekalText } from "@/components/ui";
+import { pick, anyOf } from "@/lib/multi";
 import { GradeSpread, BandSpread, Histogram } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +26,14 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
   const { sessions, hasT2, hasStudentT2 } = await sessionMeta(session);
   const t = hasT2 && sp.t !== "1" ? 2 : 1;
   const units = (await q<{ code: string }>(`select distinct unit code from subject where counted and unit is not null order by 1`)).map((r) => r.code);
-  const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "";
-  const jr = JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "";
-  const unit = units.includes(sp.u ?? "") ? sp.u! : "";
+  const sis = pick(sp.sis, SISTEM_ORDER);
+  const jr = pick(sp.jur, JURUSAN_ORDER);
+  const unit = pick(sp.u, units);
   const base = [session, t, sis, jr, unit];
-  const W = `v.session = $1 and v.term = $2 and ($3 = '' or v.aliran_label = $3) and ($4 = '' or v.jurusan = $4) and ($5 = '' or v.unit = $5)`;
+  const W = `v.session = $1 and v.term = $2 and ${anyOf("v.aliran_label", "$3")} and ${anyOf("v.jurusan", "$4")} and ${anyOf("v.unit", "$5")}`;
   // PNGS is per student: the unit filter keeps students who take one of that unit's subjects
-  const WS = `st.session = $1 and st.term = $2 and ($3 = '' or a.label = $3) and ($4 = '' or a.jurusan = $4)
-    and ($5 = '' or exists (select 1 from v_result r where r.session = st.session and r.term = st.term and r.matric = st.matric and r.unit = $5))`;
+  const WS = `st.session = $1 and st.term = $2 and ${anyOf("a.label", "$3")} and ${anyOf("a.jurusan", "$4")}
+    and ($5 = '' or exists (select 1 from v_result r where r.session = st.session and r.term = st.term and r.matric = st.matric and r.unit = any(string_to_array($5, ','))))`;
   const FROM_ST = `from student_term st
     join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric
     join aliran a on a.code = e.aliran
@@ -88,9 +89,9 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
           <select name="t" defaultValue={String(t)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
-          <select name="sis" defaultValue={sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
-          <select name="jur" defaultValue={jr} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
-          <select name="u" defaultValue={unit} className="input"><option value="">Semua unit</option>{units.map((u) => <option key={u} value={u}>{title(u)}</option>)}</select>
+          <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
+          <MultiSelect name="u" value={unit} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
         </Filters>
       </PageHeader>
 

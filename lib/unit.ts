@@ -2,6 +2,7 @@ import "server-only";
 import { qc as q } from "./db";
 import { PNGS_BINS, resultScope } from "./students";
 import { staffScope, type User } from "./session";
+import { anyOf, pick, pickIf, picks } from "./multi";
 
 /**
  * Unit page: one unit's subjects (e.g. Matematik = AM, DM, SM) by class, jurusan, sistem and student.
@@ -45,9 +46,9 @@ const RCOLS = `session, term, matric, student_name, subject, unit, class, aliran
 export const ROSTER = `v_roster`;
 void RCOLS;
 
-/** Page-wide filters. $1 session · $2 term · $3 unit · $4 sistem · $5 subject · $6 jurusan */
+/** Page-wide filters. $1 session · $2 term · $3 unit · $4 sistem · $5 subject · $6 jurusan (each of $4–$6: one or more, comma-joined; '' = all) */
 export type Scope = { session: string; term: number; unit: string; sis: string; sub: string; jur: string };
-const WHERE = `v.session = $1 and v.term = $2 and v.unit = $3 and ($4 = '' or v.aliran_label = $4) and ($5 = '' or v.subject = $5) and ($6 = '' or v.jurusan = $6)`;
+const WHERE = `v.session = $1 and v.term = $2 and v.unit = $3 and ${anyOf("v.aliran_label", "$4")} and ${anyOf("v.subject", "$5")} and ${anyOf("v.jurusan", "$6")}`;
 const args = (s: Scope) => [s.session, s.term, s.unit, s.sis, s.sub, s.jur];
 const BM = `left join benchmark bm on bm.session = v.session and bm.term = v.term and bm.aliran_label = v.aliran_label and bm.subject = v.subject`;
 
@@ -186,10 +187,14 @@ export function rankWithin<T extends { subject: string }>(rows: T[], value: (r: 
 
 /* ───────── Student list ───────── */
 
+/** Student list filters. Every choice filter takes one or more values, comma-joined ('' = all). */
 export type StudentFilter = {
-  kelas: string; tov: string; pspm: string; st: "" | "capai" | "belum" | "tiada" | "kekal"; band: string; pngs: string; pngk: string;
-  gab: string; d1min: string; d1max: string; d2min: string; d2max: string;
+  kelas: string; tov: string; pspm: string; st: string; band: string; pngs: string; pngk: string;
+  /** Grade combination on TOV (gt) and on PSPM (gp): "4a", "3a" and/or full combinations such as "2A 1A- 1B+". */
+  gt: string; gp: string;
+  d1min: string; d1max: string; d2min: string; d2max: string;
 };
+export const ST_LABEL: Record<string, string> = { capai: "Capai sasaran", belum: "Tidak capai sasaran", tiada: "Tiada TOV", kekal: "Kekal A (TOV A → PSPM A)" };
 /** Grade filter values beyond single grades. */
 export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) => string }> = {
   semua: { label: "ada gred", test: (ng) => `${ng} is not null` },
@@ -205,17 +210,49 @@ export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) =>
  */
 export const GAB = { "4a": "4A", "3a": "3A (near miss)", lain: "Lain-lain" } as const;
 export type Gab = keyof typeof GAB;
-/** Filter values: basis + category, e.g. "pspm-4a", "tov-3a". */
-export const GAB_FILTERS = (["pspm", "tov"] as const).flatMap((b) => (Object.keys(GAB) as Gab[]).map((k) => ({ value: `${b}-${k}`, label: `${b === "pspm" ? "PSPM" : "TOV"}: ${GAB[k]}` })));
+/** A full combination such as "3A 1A- 1B+" (counts, best grade first). */
+const COMBO_RE = /^[1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G)( [1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G))*$/;
+const gabValue = (x: string) => x === "4a" || x === "3a" || (COMBO_RE.test(x) && x !== "4A");
+/** Label of one combination filter value. */
+export const gabValueLabel = (x: string) => (x === "4a" ? "4A" : x === "3a" ? "3A (near miss)" : x);
+/** "3A 1A-" → "A A A A-": the grade list the SQL builds, best first. */
+const expand = (combo: string) => combo.split(" ").flatMap((part) => Array(Number(part[0])).fill(part.slice(1))).join(" ");
+
+/**
+ * Choices for the two combination filters: 4A, 3A (near miss), then every full combination found among the
+ * semester's complete sets of four grades (other than 4A), best first. Counts are not shown.
+ */
+export async function comboOptions(session: string, term: number) {
+  const list = (tbl: string, col: string) => q<{ grades: string; pts: number[] }>(
+    `select grades, min(pts) pts from (
+       select a9.matric, string_agg(a9.${col}, ' ' order by g9.point desc nulls last) grades,
+              array_agg(coalesce(g9.point, 0)::float8 order by g9.point desc nulls last) pts
+       from ${tbl} a9 left join grade_scale g9 on g9.grade = a9.${col}
+       where a9.session = $1 and a9.term = $2 group by a9.matric having count(a9.${col}) = count(*) and count(*) = 4) x
+     group by grades`, [session, term]);
+  const opts = (rows: { grades: string; pts: number[] }[]) => [
+    { value: "4a", label: "4A" }, { value: "3a", label: "3A (near miss)" },
+    ...rows.filter((r) => r.grades !== "A A A A")
+      .sort((a, b) => { for (let i = 0; i < 4; i++) if (a.pts[i] !== b.pts[i]) return b.pts[i] - a.pts[i]; return 0; })
+      .map((r) => ({ value: comboText(r.grades), label: comboText(r.grades) })),
+  ];
+  const [tov, pspm] = await Promise.all([list(ROSTER, "tov_grade"), list("v_result", "grade")]);
+  return { tov: opts(tov), pspm: opts(pspm) };
+}
 const gabCase = (n: string, a: string) => `case when ${n} <> 4 then null when ${a} = 4 then '4a' when ${a} = 3 then '3a' else 'lain' end`;
 
-export function parseStudentFilter(sp: Record<string, string | undefined>): StudentFilter {
-  const st = ["capai", "belum", "tiada", "kekal"].includes(sp.st ?? "") ? (sp.st as StudentFilter["st"]) : "";
-  const num = (v?: string) => (v && /^\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "");
-  const bin = (v?: string) => (v !== undefined && v !== "" && PNGS_BINS[Number(v)] ? String(Number(v)) : "");
+export function parseStudentFilter(sp: Record<string, string | string[] | undefined>): StudentFilter {
+  const one = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  const num = (v?: string | string[]) => { const x = one(v)?.trim(); return x && /^\d+(\.\d+)?$/.test(x) ? x : ""; };
+  const bins = PNGS_BINS.map((_, i) => String(i));
+  const short = (x: string) => x.length <= 30;
+  // Older links used one combined filter: gab=pspm-4a / tov-3a
+  const old = one(sp.gab)?.match(/^(pspm|tov)-(4a|3a)$/);
   return {
-    kelas: sp.kelas ?? "", tov: sp.tov ?? "", pspm: sp.pspm ?? "", st, band: sp.band ?? "", pngs: bin(sp.pngs), pngk: bin(sp.pngk),
-    gab: GAB_FILTERS.some((g) => g.value === sp.gab) ? sp.gab! : "",
+    kelas: pickIf(sp.kelas, short), tov: pickIf(sp.tov, short), pspm: pickIf(sp.pspm, short),
+    st: pick(sp.st, ["capai", "belum", "tiada", "kekal"]), band: pickIf(sp.band, short),
+    pngs: pick(sp.pngs, bins), pngk: pick(sp.pngk, bins),
+    gt: pickIf(old?.[1] === "tov" ? old[2] : sp.gt, gabValue), gp: pickIf(old?.[1] === "pspm" ? old[2] : sp.gp, gabValue),
     d1min: num(sp.d1min), d1max: num(sp.d1max), d2min: num(sp.d2min), d2max: num(sp.d2max),
   };
 }
@@ -246,28 +283,30 @@ export async function loadStudents(s: Scope, f: StudentFilter, user: User, limit
   // All four subjects visible (for the full combination text)? Same rule, applied to every subject of the student.
   const allRs = resultScope(user, 7, { session: "a9.session", matric: "a9.matric", subject: "a9.subject" });
   const add = (sql: string, v: unknown) => { params.push(v); cond.push(sql.replace("?", `$${params.length}`)); };
-  const grade = (v: string, gradeCol: string, ngCol: string) => {
-    if (GRADE_GROUPS[v]) cond.push(GRADE_GROUPS[v].test(ngCol));
-    else if (v === "tiada") cond.push(`${gradeCol} is null`);
-    else if (v) add(`${gradeCol} = ?`, v);
-  };
-  if (f.kelas) add("v.class = ?", f.kelas);
+  const P = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  // A filter with several choices keeps rows that match any of them
+  const anyCond = (parts: string[]) => { if (parts.length) cond.push(`(${parts.join(" or ")})`); };
+  const grade = (v: string, gradeCol: string, ngCol: string) => anyCond(picks(v).map((x) =>
+    GRADE_GROUPS[x] ? GRADE_GROUPS[x].test(ngCol) : x === "tiada" ? `${gradeCol} is null` : `${gradeCol} = ${P(x)}`));
+  if (f.kelas) cond.push(anyOf("v.class", P(f.kelas)));
   grade(f.tov, "v.tov_grade", "v.tov_ng");
   grade(f.pspm, "p.grade", "p.ng");
-  if (f.st === "capai") cond.push("p.ng >= v.etr_ng");
-  if (f.st === "belum") cond.push("p.ng < v.etr_ng");
-  if (f.st === "tiada") cond.push("v.tov_ng is null");
-  if (f.st === "kekal") cond.push("v.tov_grade = 'A' and p.grade = 'A'");
-  if (f.band) add("p.band = ?", f.band);
+  const ST: Record<string, string> = { capai: "p.ng >= v.etr_ng", belum: "p.ng < v.etr_ng", tiada: "v.tov_ng is null", kekal: "(v.tov_grade = 'A' and p.grade = 'A')" };
+  anyCond(picks(f.st).map((x) => ST[x]));
+  if (f.band) cond.push(anyOf("p.band", P(f.band)));
   if (f.d1min) add("d1.mark >= ?", Number(f.d1min));
   if (f.d1max) add("d1.mark <= ?", Number(f.d1max));
   if (f.d2min) add("d2.mark >= ?", Number(f.d2min));
   if (f.d2max) add("d2.mark <= ?", Number(f.d2max));
-  const bin = PNGS_BINS[Number(f.pngs)];
-  if (f.pngs !== "" && bin) { add("st.pngs >= ?", bin.lo); add("st.pngs < ?", bin.hi); }
-  const kbin = PNGS_BINS[Number(f.pngk)];
-  if (f.pngk !== "" && kbin) { add("st.pngk >= ?", kbin.lo); add("st.pngk < ?", kbin.hi); }
-  if (f.gab) { const [b, k] = f.gab.split("-"); add(`${b === "tov" ? "gt.gab" : "gp.gab"} = ?`, k); }
+  const bins = (v: string, col: string) => anyCond(picks(v).map((i) => `(${col} >= ${P(PNGS_BINS[Number(i)].lo)} and ${col} < ${P(PNGS_BINS[Number(i)].hi)})`));
+  bins(f.pngs, "st.pngs");
+  bins(f.pngk, "st.pngk");
+  // Combination: a category (4A, 3A) matches every student; a full combination matches only students whose
+  // four subjects this viewer may all see, since the match itself would show the grades of the others.
+  const gab = (v: string, t: "gt" | "gp") => anyCond(picks(v).map((x) =>
+    x === "4a" || x === "3a" ? `${t}.gab = ${P(x)}` : `(${t}.grades = ${P(expand(x))} and ${t}.full_view)`));
+  gab(f.gt, "gt");
+  gab(f.gp, "gp");
   const where = [WHERE, ...cond].join(" and ");
   const from = `from ${ROSTER} v
     left join v_diag d1 on d1.session = v.session and d1.term = v.term and d1.test = 1 and d1.matric = v.matric and d1.subject = v.subject

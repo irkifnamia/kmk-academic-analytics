@@ -1,6 +1,6 @@
 // Role tests for result visibility. Run with scripts/visibility-test/run.sh (made-up data only).
 import { resultScope, studentScope } from "./lib/students.ts";
-import { loadStudents, parseStudentFilter } from "./lib/unit.ts";
+import { loadStudents, parseStudentFilter, comboOptions } from "./lib/unit.ts";
 import { q } from "./lib/db.ts";
 import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
@@ -126,9 +126,31 @@ check("categories term 2", byM(all2.rows), {
   S1: ["4a", "4A", "4a"], S2: ["3a", "3A 1B+", "3a"], S3: ["lain", "1A 1A- 1B 1C", "lain"],
   S4: ["4a", "4A", "4a"], S5: ["3a", "3A 1A-", "3a"], S6: ["lain", "1A 1B 1C 1D", "lain"],
 });
-check("filter PSPM 4A", (await adm({ gab: "pspm-4a" })).rows.map((r) => r.matric), ["S1", "S4"]);
-check("filter PSPM 3A near miss", (await adm({ gab: "pspm-3a" })).rows.map((r) => r.matric).sort(), ["S2", "S5"]);
-check("filter PSPM lain", (await adm({ gab: "pspm-lain" })).rows.map((r) => r.matric).sort(), ["S3", "S6"]);
+const ms = async (f: Record<string, string>, term = 2, unit = "KIMIA") => (await adm(f, term, unit)).rows.map((r) => r.matric).sort();
+check("filter PSPM 4A", await ms({ gp: "4a" }), ["S1", "S4"]);
+check("filter PSPM 3A near miss", await ms({ gp: "3a" }), ["S2", "S5"]);
+check("filter PSPM 4A + 3A (multiple)", await ms({ gp: "4a,3a" }), ["S1", "S2", "S4", "S5"]);
+check("filter PSPM detailed combination", await ms({ gp: "3A 1B+" }), ["S2"]);
+check("filter PSPM two detailed combinations", await ms({ gp: "1A 1A- 1B 1C,1A 1B 1C 1D" }), ["S3", "S6"]);
+check("filter PSPM category + combination", await ms({ gp: "4a,1A 1B 1C 1D" }), ["S1", "S4", "S6"]);
+check("old link gab=pspm-4a still works", await ms({ gab: "pspm-4a" }), ["S1", "S4"]);
+check("TOV and PSPM filters together", await ms({ gt: "3a", gp: "3A 1A-" }), ["S5"]);
+// Restricted viewer: Ketua Unit Kimia sees SK for everyone but all four subjects only for class B (S4-S6).
+// Categories filter everyone they see; a detailed combination only matches students whose four subjects they may all see.
+const kuk = async (f: Record<string, string>) => (await loadStudents({ session: "2026/2027", term: 2, unit: "KIMIA", sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.KUK)).rows.map((r) => r.matric).sort();
+check("KU category filter covers all students", await kuk({ gp: "3a" }), ["S2", "S5"]);
+check("KU detailed combination hidden student not matched", await kuk({ gp: "3A 1B+" }), []);
+check("KU detailed combination own student matched", await kuk({ gp: "3A 1A-" }), ["S5"]);
+check("comboOptions start with 4A and 3A", (await comboOptions("2026/2027", 2)).pspm.slice(0, 2).map((o) => o.value), ["4a", "3a"]);
+check("comboOptions list each combination", (await comboOptions("2026/2027", 2)).pspm.slice(2).map((o) => o.value).sort(), ["1A 1A- 1B 1C", "1A 1B 1C 1D", "3A 1A-", "3A 1B+"]);
+// Several programs / subjects / classes at once
+const sc = async (sub: string, sis = "") => sorted((await loadStudents({ session: "2026/2027", term: 2, unit: "MATEMATIK", sis, sub, jur: "" }, parseStudentFilter({}), U.ADM)).rows.map((r) => `${r.matric}|${r.subject}`));
+check("scope two subjects", await sc("SM,DM"), sorted(["S1|SM", "S2|SM", "S3|SM", "S4|DM", "S5|DM", "S6|DM"]));
+check("scope one subject", await sc("DM"), sorted(["S4|DM", "S5|DM", "S6|DM"]));
+check("filter two classes", await ms({ kelas: "A,B" }), ["S1", "S2", "S3", "S4", "S5", "S6"]);
+check("filter one class", await ms({ kelas: "B" }), ["S4", "S5", "S6"]);
+check("Kecemerlangan two classes", applyFilter(pupils, parseExcel({ cls: "A,B" })).list.length, 6);
+check("Kecemerlangan one class", applyFilter(pupils, parseExcel({ cls: "A" })).list.map((p) => p.matric).sort(), ["S1", "S2", "S3"]);
 const t1 = await adm({}, 1);
 check("TOV categories term 1 (S6 incomplete TOV)", Object.fromEntries(t1.rows.map((r) => [r.matric, r.gab_tov])),
   { S1: "4a", S2: "3a", S3: "lain", S4: "4a", S5: "3a", S6: null });
@@ -138,7 +160,8 @@ const pngk = Object.fromEntries(all2.rows.map((r) => [r.matric, r.pngk]));
 check("pngk column present", Object.values(pngk).every((v) => v !== null), true);
 const bin6 = (await adm({ pngk: "6" })).rows.map((r) => r.matric).sort();
 check("filter PNGK 3.75-3.99", bin6, Object.entries(pngk).filter(([, v]) => Number(v) >= 3.75 && Number(v) < 4).map(([m]) => m).sort());
-check("bad filter values ignored", parseStudentFilter({ gab: "x'; drop", pngk: "99" }).gab + parseStudentFilter({ pngk: "99" }).pngk, "");
+check("bad filter values ignored", parseStudentFilter({ gp: "x'; drop", gt: "4A", pngk: "99" }).gp + parseStudentFilter({ gt: "4A", pngk: "99,x" }).gt + parseStudentFilter({ pngk: "99" }).pngk, "");
+check("PNGK several bins", await ms({ pngk: "6,7" }), Object.entries(pngk).filter(([, v]) => Number(v) >= 3.75).map(([m]) => m).sort());
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

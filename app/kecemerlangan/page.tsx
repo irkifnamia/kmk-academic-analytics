@@ -3,7 +3,8 @@ import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, seenResults, namedList, namedNear, gabLabel, type Shown, type Subj, type Filter } from "@/lib/excellence";
-import { PageHeader, Card, Stat, Filters, Empty, Restricted, ScopeNote, fmt } from "@/components/ui";
+import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, Restricted, ScopeNote, fmt } from "@/components/ui";
+import { pick, picks } from "@/lib/multi";
 import { GroupedBars } from "@/components/charts";
 import { PROG_COLOR, GRADE_COLOR } from "@/components/palette";
 
@@ -72,19 +73,19 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  const f: Filter = parseFilter(sp as Record<string, string | undefined>);
+  const f: Filter = parseFilter(sp as Record<string, string | string[] | undefined>);
   const [all, viewer, seen] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan"), seenResults(session, term, user)]);
   const choices = await unitChoices(viewer);
   const jabatans = [...new Set(choices.map((c) => c.jabatan).filter((j): j is string => !!j))];
-  if (f.jab && !jabatans.includes(f.jab)) f.jab = "";
-  const unitOpts = choices.filter((c) => !f.jab || c.jabatan === f.jab).map((c) => c.code);
-  if (f.unit && !unitOpts.includes(f.unit)) f.unit = "";
+  f.jab = pick(f.jab, jabatans);
+  const unitOpts = choices.filter((c) => !f.jab || picks(f.jab).includes(c.jabatan ?? "")).map((c) => c.code);
+  f.unit = pick(f.unit, unitOpts);
   const jurusans = [...new Set(all.map((p) => p.jurusan).filter((j): j is string => !!j))].sort();
-  if (f.jur && !jurusans.includes(f.jur)) f.jur = "";
+  f.jur = pick(f.jur, jurusans);
   const units = effectiveUnits(viewer, f, choices);
   const sistems = SISTEM_ORDER.filter((s) => all.some((p) => p.aliran_label === s));
   const classes = [...new Set(applyFilter(all, { ...f, cls: "", combo: "" }, units).base.map((p) => p.class))].sort();
-  if (f.cls && !classes.includes(f.cls)) f.cls = "";
+  f.cls = pick(f.cls, classes);
   const { base, list, near, nearShown } = applyFilter(all, f, units);
   // Counts and charts use everyone; named rows show only the results this viewer may see (lib/excellence.ts namedList)
   const named = namedList(list, f, seen);
@@ -110,7 +111,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   // Number of A per student, by sistem
   const aRows = [4, 3, 2, 1, 0].map((k) => ({
     label: `${k}A`,
-    ...Object.fromEntries((f.sis ? [f.sis] : sistems).map((s) => [s, base.filter((p) => p.aliran_label === s && p.subjects.filter((x) => x.grade === "A").length === k).length])),
+    ...Object.fromEntries((f.sis ? picks(f.sis) : sistems).map((s) => [s, base.filter((p) => p.aliran_label === s && p.subjects.filter((x) => x.grade === "A").length === k).length])),
   }));
 
   // Near miss: which subject is not A, and its grade
@@ -135,21 +136,11 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
-          <select name="sis" defaultValue={f.sis} className="input">
-            <option value="">Semua sistem</option>{sistems.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}
-          </select>
-          {jabatans.length > 1 && <select name="jab" defaultValue={f.jab} className="input">
-            <option value="">Semua jabatan</option>{jabatans.map((j) => <option key={j} value={j}>{j}</option>)}
-          </select>}
-          {unitOpts.length > 1 && <select name="unit" defaultValue={f.unit} className="input">
-            <option value="">Semua unit</option>{unitOpts.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>}
-          <select name="jur" defaultValue={f.jur} className="input">
-            <option value="">Semua jurusan</option>{jurusans.map((j) => <option key={j} value={j}>{j}</option>)}
-          </select>
-          <select name="cls" defaultValue={f.cls} className="input">
-            <option value="">Semua kelas</option>{classes.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          <MultiSelect name="sis" value={f.sis} all="Semua sistem" label="Sistem" options={sistems.map((s) => ({ value: s, label: SISTEM[s] }))} />
+          {jabatans.length > 1 && <MultiSelect name="jab" value={f.jab} all="Semua jabatan" label="Jabatan" options={jabatans.map((j) => ({ value: j, label: j }))} />}
+          {unitOpts.length > 1 && <MultiSelect name="unit" value={f.unit} all="Semua unit" label="Unit" options={unitOpts.map((u) => ({ value: u, label: u }))} />}
+          <MultiSelect name="jur" value={f.jur} all="Semua jurusan" label="Jurusan" options={jurusans.map((j) => ({ value: j, label: j }))} />
+          <MultiSelect name="cls" value={f.cls} all="Semua kelas" label="Kelas" options={classes.map((c) => ({ value: c, label: c }))} />
           <input type="hidden" name="basis" value={f.basis} />
         </Filters>
       </PageHeader>
@@ -180,7 +171,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
               </ol>
             </Card>
             <Card title="Bilangan A setiap pelajar" hint="Bilangan pelajar mengikut berapa subjek mendapat A">
-              <GroupedBars int rows={aRows} series={(f.sis ? [f.sis] : sistems).map((s) => ({ key: s, label: SISTEM[s], color: PROG_COLOR[s] }))} />
+              <GroupedBars int rows={aRows} series={(f.sis ? picks(f.sis) : sistems).map((s) => ({ key: s, label: SISTEM[s], color: PROG_COLOR[s] }))} />
             </Card>
           </div>
 

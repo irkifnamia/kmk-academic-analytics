@@ -5,7 +5,8 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices } from "@/lib/unit";
 import { loadTov } from "@/lib/tov";
-import { PageHeader, Stat, Card, Empty, Filters, fmt } from "@/components/ui";
+import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt } from "@/components/ui";
+import { pick } from "@/lib/multi";
 import { GradeSpread } from "@/components/charts";
 import { MeanChart } from "@/components/MeanChart";
 
@@ -33,9 +34,7 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
   const units = (await q<{ code: string }>(`select distinct unit code from subject where counted and unit is not null order by 1`)).map((r) => r.code);
   const scope = {
     session, term: t,
-    sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
-    jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
-    unit: units.includes(sp.u ?? "") ? sp.u! : "",
+    sis: pick(sp.sis, SISTEM_ORDER), jur: pick(sp.jur, JURUSAN_ORDER), unit: pick(sp.u, units),
   };
   const [{ k, subjects, aliran, cells }, myUnits] = await Promise.all([loadTov(scope), unitChoices(user)]);
   const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
@@ -53,9 +52,9 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
           <select name="t" defaultValue={String(t)} className="input">
             {[1, 2].filter((x) => terms.includes(x)).map((x) => <option key={x} value={x}>TOV Sem {x === 1 ? "I / III" : "II / IV"}</option>)}
           </select>
-          <select name="sis" defaultValue={scope.sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
-          <select name="jur" defaultValue={scope.jur} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
-          <select name="u" defaultValue={scope.unit} className="input"><option value="">Semua unit</option>{units.map((u) => <option key={u} value={u}>{title(u)}</option>)}</select>
+          <MultiSelect name="sis" value={scope.sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={scope.jur} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
+          <MultiSelect name="u" value={scope.unit} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
         </Filters>
       </PageHeader>
 

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser, ROLE_LABEL, type Role } from "@/lib/session";
 import { q } from "@/lib/db";
-import { PageHeader, Filters, Stat, Card, Empty } from "@/components/ui";
+import { PageHeader, Filters, MultiSelect, Stat, Card, Empty } from "@/components/ui";
+import { pick, picks } from "@/lib/multi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Penggunaan" };
@@ -35,7 +36,7 @@ async function purge(formData: FormData) {
   redirect(`/admin/penggunaan?ok=${r[0].n}#padam`);
 }
 
-type Sp = { d?: string; adm?: string; s?: string; u?: string; all?: string; dari?: string; hingga?: string; padam?: string; pd?: string; ph?: string; pk?: string; ok?: string };
+type Sp = { d?: string; adm?: string; s?: string; u?: string | string[]; all?: string; dari?: string; hingga?: string; padam?: string; pd?: string; ph?: string; pk?: string; ok?: string };
 
 export default async function Penggunaan({ searchParams }: { searchParams: Promise<Sp> }) {
   await requireUser(["admin"]);
@@ -51,7 +52,7 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
     if (start > end) [start, end] = [end, start];
   }
   const adm = sp.adm === "1";
-  const unitF = sp.u ?? "";
+  const unitF = picks(sp.u).join(",");
 
   // Keep 12 months only
   await q(`delete from access_log where at < now() - interval '12 months'`);
@@ -59,7 +60,7 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
   // $1 = first day, $4 = last day (both included, Malaysia time)
   const P = [start, adm, unitF, end];
   const IN = (x: string) => `${x} >= ($1::date)::timestamp at time zone '${TZ}' and ${x} < ($4::date + 1)::timestamp at time zone '${TZ}'`;
-  const WHO = `($2::boolean or s.role <> 'admin') and ($3::text = '' or coalesce(s.unit, '—') = $3::text)`;
+  const WHO = `($2::boolean or s.role <> 'admin') and ($3::text = '' or coalesce(s.unit, '—') = any(string_to_array($3::text, ',')))`;
   const F = `${IN("a.at")} and ${WHO}`;
 
   const [[tot], [base], daily, heat, units, roles, pages, downloads, people, idle, unitList, [first]] = await Promise.all([
@@ -126,7 +127,7 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
   const link = (o: Partial<Sp>) => {
     const p = new URLSearchParams();
     const v = { d: custom ? "tarikh" : String(days), dari: custom ? start : "", hingga: custom ? end : "", adm: adm ? "1" : "", u: unitF, all: sp.all ?? "", ...o };
-    for (const [k, x] of Object.entries(v)) if (x) p.set(k, x);
+    for (const [k, x] of Object.entries(v)) if (x) p.set(k, String(x));
     return `/admin/penggunaan?${p}`;
   };
   const csv = `/api/penggunaan?${new URLSearchParams({ dari: start, hingga: end, adm: adm ? "1" : "", u: unitF })}`;
@@ -142,7 +143,7 @@ export default async function Penggunaan({ searchParams }: { searchParams: Promi
             <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">Dari<input type="date" name="dari" defaultValue={start} max={today} className="input w-auto" /></label>
             <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">Hingga<input type="date" name="hingga" defaultValue={end} max={today} className="input w-auto" /></label>
           </>}
-          <select name="u" defaultValue={unitF} className="input"><option value="">Semua unit</option>{unitList.map((r) => <option key={r.unit} value={r.unit}>{r.unit === "—" ? "Tanpa unit" : title(r.unit)}</option>)}</select>
+          <MultiSelect name="u" value={pick(unitF, unitList.map((r) => r.unit))} all="Semua unit" label="Unit" options={unitList.map((r) => ({ value: r.unit, label: r.unit === "—" ? "Tanpa unit" : title(r.unit) }))} />
           <select name="adm" defaultValue={adm ? "1" : ""} className="input"><option value="">Tanpa admin</option><option value="1">Termasuk admin</option></select>
         </Filters>
       </PageHeader>

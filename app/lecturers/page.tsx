@@ -4,12 +4,13 @@ import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
-import { PageHeader, Card, Stat, Filters, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
+import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
+import { pick, picks, anyOf, named } from "@/lib/multi";
 import { BenchmarkBars, LonjakanKekal } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pensyarah" };
-type Search = { session?: string; t?: string; unit?: string };
+type Search = { session?: string; t?: string; unit?: string | string[] };
 
 type Bench = { kmk_ng: string | null; bmkpm: string | null; ng_b: string | null; lj_kmk: string | null };
 
@@ -25,7 +26,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
   const units = (await q<{ code: string }>(
     `select distinct st.unit code from staff st where st.unit is not null and ${scope.sql.replaceAll("$4", "$1")} order by 1`,
     scope.params)).map((r) => r.code);
-  const unit = units.includes(sp.unit ?? "") ? sp.unit! : "";
+  const unit = pick(sp.unit, units);
 
   const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string; tova: number; kekal: number } & Bench>(
     `with ${LECTURER_RESULTS_CTE}
@@ -36,7 +37,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
-     where ${scope.sql} and ($3 = '' or st.unit = $3)
+     where ${scope.sql} and ${anyOf("st.unit", "$3")}
      group by st.unit order by st.unit`, [session, term, unit, ...scope.params]);
 
   const rowsP = q<{
@@ -55,7 +56,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      left join (select session, term, subject, aliran_label, avg(ng) ng from v_result where session = $1 group by 1, 2, 3, 4) km
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
-     where ${scope.sql} and ($3 = '' or st.unit = $3)
+     where ${scope.sql} and ${anyOf("st.unit", "$3")}
      group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params]);
 
   const kmkP = q<{ pct_kekal: string | null }>(
@@ -77,9 +78,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
           {units.length > 1 && (
-            <select name="unit" defaultValue={unit} className="input">
-              <option value="">Semua unit</option>{units.map((u) => <option key={u}>{u}</option>)}
-            </select>
+            <MultiSelect name="unit" value={unit} all="Semua unit" label="Unit" options={units.map((u) => ({ value: u, label: u }))} />
           )}
         </Filters>
       </PageHeader>
@@ -87,7 +86,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
       {!rows.length ? <Empty>Tiada data untuk pilihan ini.</Empty> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Stat label="Pensyarah" value={rows.length} sub={unit || (units.length > 1 ? `${units.length} unit` : units[0])} />
+            <Stat label="Pensyarah" value={rows.length} sub={named(unit) || (units.length > 1 ? `${units.length} unit` : units[0])} />
             <Stat label="Atas min" value={up} sub="beza lonjakan melebihi +0.05" />
             <Stat label="Bawah min" value={down} sub="beza lonjakan kurang daripada −0.05" tone={down ? "neg" : undefined} />
             <Stat label="Pelajar" value={rows.reduce((a, r) => a + r.n, 0)} sub="gred subjek dianalisis" />
@@ -96,7 +95,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
 
           {(() => {
             // With many lecturers in view (all units), compare units; within one unit, compare lecturers
-            const byUnit = !unit && unitRows.length > 1;
+            const byUnit = picks(unit).length !== 1 && unitRows.length > 1;
             const items = (byUnit ? unitRows.map((u) => ({ ...u, label: u.unit, sub: `${u.lecturers} pensyarah` }))
               : rows.map((r) => ({ ...r, label: `${r.code} · ${r.subjects.split(", ").join("/")}`, sub: r.name })));
             const num = (v: string | null) => (v === null ? null : Number(v));

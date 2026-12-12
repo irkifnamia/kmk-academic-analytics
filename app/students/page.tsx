@@ -5,7 +5,8 @@ import { sessionMeta } from "@/lib/meta";
 import { studentScope, unrestricted } from "@/lib/students";
 import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
-import { PageHeader, Card, Empty, Filters, fmt, Go, ScopeNote } from "@/components/ui";
+import { PageHeader, Card, Empty, Filters, MultiSelect, fmt, Go, ScopeNote } from "@/components/ui";
+import { pick, anyOf } from "@/lib/multi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pelajar" };
@@ -21,19 +22,19 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const meta = await sessionMeta(session);
   const hasT2 = meta.hasStudentT2 || meta.hasT2;
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "";
-  const jr = JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "";
+  const sis = pick(sp.sis, SISTEM_ORDER);
+  const jr = pick(sp.jur, JURUSAN_ORDER);
   const search = (sp.s ?? "").trim().toUpperCase().slice(0, 60);
   const scope = studentScope(user, 5);
 
   const classes = (await q<{ class: string }>(
     `select distinct e.class from enrolment e join aliran a on a.code = e.aliran
-     where e.session = $1 and e.term = $2 and ($3 = '' or a.label = $3) and ($4 = '' or a.jurusan = $4) and ${scope.sql}
+     where e.session = $1 and e.term = $2 and ${anyOf("a.label", "$3")} and ${anyOf("a.jurusan", "$4")} and ${scope.sql}
      order by 1`, [session, term, sis, jr, ...scope.params])).map((r) => r.class);
-  const kelas = classes.includes(sp.kelas ?? "") ? sp.kelas! : "";
+  const kelas = pick(sp.kelas, classes);
 
-  const where = `e.session = $1 and e.term = $2 and ($3 = '' or a.label = $3) and ($4 = '' or a.jurusan = $4) and ${scope.sql}
-    and ($6 = '' or e.class = $6) and ($7 = '' or s.matric ilike $7 || '%' or s.name ilike '%' || $7 || '%')`;
+  const where = `e.session = $1 and e.term = $2 and ${anyOf("a.label", "$3")} and ${anyOf("a.jurusan", "$4")} and ${scope.sql}
+    and ${anyOf("e.class", "$6")} and ($7 = '' or s.matric ilike $7 || '%' or s.name ilike '%' || $7 || '%')`;
   const args = [session, term, sis, jr, ...scope.params, kelas, search];
   const from = `from enrolment e join student s on s.matric = e.matric join aliran a on a.code = e.aliran
     left join student_term st on st.session = e.session and st.term = e.term and st.matric = e.matric`;
@@ -55,9 +56,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>
-          <select name="sis" defaultValue={sis} className="input"><option value="">Semua sistem</option>{SISTEM_ORDER.map((s) => <option key={s} value={s}>{SISTEM[s]}</option>)}</select>
-          <select name="jur" defaultValue={jr} className="input"><option value="">Semua jurusan</option>{JURUSAN_ORDER.map((j) => <option key={j} value={j}>{jur(j)}</option>)}</select>
-          <select name="kelas" defaultValue={kelas} className="input"><option value="">Semua kelas</option>{classes.map((c) => <option key={c}>{c}</option>)}</select>
+          <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
+          <MultiSelect name="kelas" value={kelas} all="Semua kelas" label="Kelas" options={classes.map((c) => ({ value: c, label: c }))} />
           {search && <input type="hidden" name="s" value={search} />}
         </Filters>
       </PageHeader>

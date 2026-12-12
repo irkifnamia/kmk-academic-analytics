@@ -1,4 +1,5 @@
 import "server-only";
+import { pick, picks } from "./multi";
 import { qc as q } from "./db";
 import { SISTEM, SISTEM_ORDER } from "./awards";
 import { resultScope, unrestricted } from "./students";
@@ -70,15 +71,18 @@ export function nearMiss(p: Pupil, basis: Basis): Subj | null {
 
 export type Filter = { sis: string; combo: string; cls: string; basis: Basis; nmsub: string; jab: string; unit: string; jur: string };
 
-export function parseFilter(sp: Record<string, string | undefined>): Filter {
+/** sis, jab, unit, jur and cls may each hold several choices, comma-separated (empty = all). combo and nmsub are one row picked from a list. */
+export function parseFilter(sp: Record<string, string | string[] | undefined>): Filter {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   return {
-    sis: SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis! : "",
-    combo: sp.combo ?? "", cls: sp.cls ?? "",
-    basis: sp.basis === "pspm" ? "pspm" : "tov",
-    nmsub: sp.nmsub ?? "",
-    jab: sp.jab ?? "", unit: sp.unit ?? "", jur: sp.jur ?? "",
+    sis: pick(sp.sis, SISTEM_ORDER),
+    combo: one(sp.combo), cls: picks(sp.cls).join(","),
+    basis: one(sp.basis) === "pspm" ? "pspm" : "tov",
+    nmsub: one(sp.nmsub),
+    jab: picks(sp.jab).join(","), unit: picks(sp.unit).join(","), jur: picks(sp.jur).join(","),
   };
 }
+const has = (list: string, v: string | null | undefined) => !list || picks(list).includes(v ?? "");
 
 /**
  * units: the viewer's units (null = all). Unit members see students who take at least one of their unit's subjects,
@@ -86,7 +90,7 @@ export function parseFilter(sp: Record<string, string | undefined>): Filter {
  */
 export function applyFilter(all: Pupil[], f: Filter, units: string[] | null = null) {
   const inUnit = (s: Subj) => !units || units.includes(s.unit ?? "");
-  const base = all.filter((p) => (!f.sis || p.aliran_label === f.sis) && (!f.jur || p.jurusan === f.jur) && (!f.cls || p.class === f.cls) && p.subjects.some(inUnit));
+  const base = all.filter((p) => has(f.sis, p.aliran_label) && has(f.jur, p.jurusan) && has(f.cls, p.class) && p.subjects.some(inUnit));
   const list = base.filter((p) => !f.combo || p.combo === f.combo);
   const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss && inUnit(x.miss));
   const nearShown = near.filter((x) => !f.nmsub || x.miss.subject === f.nmsub);
@@ -106,7 +110,7 @@ export async function unitChoices(viewer: string[] | null) {
  * Same rule as unit members' scope: students taking at least one of these subjects; near misses only in these units.
  */
 export function effectiveUnits(viewer: string[] | null, f: Filter, choices: { code: string; jabatan: string | null }[]): string[] | null {
-  const sel = f.unit ? [f.unit] : f.jab ? choices.filter((c) => c.jabatan === f.jab).map((c) => c.code) : null;
+  const sel = f.unit ? picks(f.unit) : f.jab ? choices.filter((c) => picks(f.jab).includes(c.jabatan ?? "")).map((c) => c.code) : null;
   if (!sel) return viewer;
   return viewer ? sel.filter((u) => viewer.includes(u)) : sel;
 }

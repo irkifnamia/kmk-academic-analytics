@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
+import { pick, picks } from "@/lib/multi";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, JURUSAN_ORDER, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
@@ -15,9 +16,9 @@ export async function GET(req: NextRequest) {
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const units = await boardUnits(user, "xpro");
   const [all, cls] = await Promise.all([lecturerAwards(session, term, undefined, units), awardClasses(session, term, units)]);
-  const sis = SISTEM_ORDER.includes(sp.sis ?? "") ? sp.sis : "";
-  const jr = JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur : "";
-  const rows = byJurusan(all.filter((r) => (!sis || r.aliran_label === sis) && (!sp.sub || r.subject === sp.sub)), jr);
+  const sis = pick(sp.sis, SISTEM_ORDER), sub = picks(sp.sub);
+  const jr = pick(sp.jur, JURUSAN_ORDER);
+  const rows = byJurusan(all.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub.length || sub.includes(r.subject))), jr);
   const kinds = awardsFor(term);
   const num = (v: string | null) => (v === null ? null : Number(v));
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
   for (const k of ["ng", "lj"]) ws2.getColumn(k).numFmt = "0.00";
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = `xpro_semakan_${session.replace("/", "-")}_pspm${term}${sp.sub ? `_${sp.sub}` : units ? `_${units.join("-").replace(/\s+/g, "")}` : ""}.xlsx`;
+  const name = `xpro_semakan_${session.replace("/", "-")}_pspm${term}${sub.length ? `_${sub.join("-")}` : units ? `_${units.join("-").replace(/\s+/g, "")}` : ""}.xlsx`;
   await logForCurrent("download", "XPRO: semakan (Excel)", req.nextUrl.pathname + req.nextUrl.search);
   return new NextResponse(buf as ArrayBuffer, { headers: {
     "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${name}"` } });

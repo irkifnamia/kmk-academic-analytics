@@ -4,6 +4,7 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName, seenResults, namedList, namedNear, gabLabel } from "@/lib/excellence";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
+import { named } from "@/lib/multi";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "./AutoPrint";
 
@@ -26,7 +27,7 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
   const items = near ? namedNear(nearShown, seen) : namedList(list, f, seen).rows.map((p) => ({ p, miss: undefined }));
   const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;
   const title = near ? `Near miss (${f.basis === "tov" ? "TOV" : "PSPM"}): 3A + 1 bukan A${f.nmsub ? ` · ${f.nmsub}` : ""}` : f.combo ? `Pelajar ${f.combo}` : "Senarai pelajar";
-  const sub = [`Sesi ${session}`, term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV", f.sis ? SISTEM[f.sis] : "Semua sistem", f.cls || null, `${items.length} pelajar`].filter(Boolean).join(" · ");
+  const sub = [`Sesi ${session}`, term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV", f.sis ? named(f.sis, (x) => SISTEM[x]) : "Semua sistem", f.cls ? named(f.cls) : null, `${items.length} pelajar`].filter(Boolean).join(" · ");
 
   return (
     <div className="text-[11px]">

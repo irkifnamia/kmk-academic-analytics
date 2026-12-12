@@ -1,13 +1,15 @@
 import "server-only";
 import { qc as q } from "./db";
 import { ROSTER } from "./unit";
+import { anyOf } from "./multi";
 
 /**
  * TOV page: the starting grades of a semester (SPM, Diagnostik 1 or PSPM I / III, see v_tov),
  * one row per student × subject taken that semester, whether or not PSPM is out.
  */
 export type TovScope = { session: string; term: number; sis: string; jur: string; unit: string };
-const W = `v.session = $1 and v.term = $2 and ($3 = '' or v.aliran_label = $3) and ($4 = '' or v.jurusan = $4) and ($5 = '' or v.unit = $5)`;
+/** $3 sistem · $4 jurusan · $5 unit: one or more, comma-joined ('' = all). */
+const W = `v.session = $1 and v.term = $2 and ${anyOf("v.aliran_label", "$3")} and ${anyOf("v.jurusan", "$4")} and ${anyOf("v.unit", "$5")}`;
 const FROM = `from ${ROSTER} v
   left join v_tov t on t.session = v.session and t.term = v.term and t.matric = v.matric and t.subject = v.subject
   join enrolment e on e.session = v.session and e.term = v.term and e.matric = v.matric`;
