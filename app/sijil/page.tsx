@@ -26,8 +26,8 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 
 /**
  * The subjects of a lecturer's awards (printed under the name as "Matematik (SM)") and one line per award.
- * A lecturer normally teaches one subject, so each line is "Anugerah Emas · Melebihi Min BMKPM · SDS Semester 2";
- * Sapphire is per jurusan: "Anugerah Sapphire · Lima Min Tertinggi Dalam Jurusan · Jurusan Sains Hayat · SES Semester 4".
+ * A lecturer normally teaches one subject, so each line is "Emas · Melebihi Min BMKPM · SDS Semester 2";
+ * Sapphire is per jurusan: "Sapphire · Lima Min Tertinggi Dalam Jurusan · Jurusan Sains Hayat · SES Semester 4".
  * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
 /** The reason printed after each award name on the certificate. */
@@ -47,8 +47,8 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], term: number, label: (co
     for (const r of won) {
       if (!r[k]) continue;
       const subj = `${one ? "" : `${label(r.subject)} · `}${sistemOnCert(r.aliran_label, term)}`;
-      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `Anugerah ${AWARD_NAME[k]} · ${REASON[k]} · Jurusan ${title(c.jurusan)} · ${subj}` });
-      else out.push({ kind: k, text: `Anugerah ${AWARD_NAME[k]} · ${REASON[k]} · ${subj}` });
+      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · Jurusan ${title(c.jurusan)} · ${subj}` });
+      else out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · ${subj}` });
     }
   }
   // An identical line is printed once.
@@ -159,8 +159,6 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
   const n = c.lines.length;
   const tier = n >= 9 ? 2 : n >= 6 ? 1 : 0;
   const sp = (a: number, b: number, d: number) => `${[a, b, d][tier]}mm`;
-  // A Sapphire line (with its jurusan) is the longest; at 9pt the longest one still fits on one line.
-  const listPt = c.lines.some((l) => l.kind === "sapphire") ? "9pt" : tier ? "10pt" : "11pt";
   const serif = "'Bricolage Grotesque Variable', sans-serif";
   return (
     <section data-code={c.code} className="cert mx-auto overflow-hidden bg-white shadow-sm print:shadow-none" style={{ width: "210mm", height: "297mm", breakAfter: "page", position: "relative", color: "#1b2266" }}>
@@ -187,9 +185,11 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: "1mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam.replace(" / ", "/")} Sesi {session}</p>
         <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
-        <ul style={{ marginTop: sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: listPt, fontWeight: 600 }}>
+        {/* The list is always 11pt. It may run 5mm wider than the text column on each side, so the longest Sapphire line
+            (about 159mm of text) stays on one line; anything longer continues on a second line under the text, not the medal. */}
+        <ul style={{ marginTop: sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: "11pt", fontWeight: 600, width: "max-content", maxWidth: "172mm" }}>
           {c.lines.map((l, i) => (
-            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
+            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" /><span>{l.text}</span></li>
           ))}
         </ul>
 
