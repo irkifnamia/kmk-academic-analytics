@@ -196,9 +196,10 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: sp(12, 9, 7), fontSize: "12pt", color: "#3c4383" }}>Dengan ini disahkan bahawa</p>
         <p style={{ marginTop: "5mm", fontFamily: serif, fontWeight: 700, fontSize: c.name.length > 34 ? "18pt" : "21pt", lineHeight: 1.2, maxWidth: "160mm" }}>{c.name}</p>
         <p style={{ marginTop: sp(5, 4, 3), fontSize: "12pt", color: "#3c4383" }}>pensyarah bagi subjek</p>
-        {/* Subject, PSPM and session on one line; the longest subject in the data ("Pengurusan Perniagaan (AP)") fits at 13pt (about 147mm of 162mm).
+        {/* Subject, PSPM and session on one line, e.g. "Matematik (SM) · PSPM II/IV · Sesi 2026/2027"; the longest subject in the data
+            ("Pengurusan Perniagaan (AP)") fits at 13pt.
             The space saved goes to the Pengarah's signature. */}
-        <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266", maxWidth: "162mm" }}>{c.subjects.join(" dan ")} · {exam.replace(" / ", "/")} Sesi {session}</p>
+        <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266", maxWidth: "162mm" }}>{c.subjects.join(" dan ")} · {exam.replace("Semester ", "").replace(" / ", "/")} · Sesi {session}</p>
         <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
         {/* The list is always 11pt. It may run 5mm wider than the text column on each side, so the longest Sapphire line
