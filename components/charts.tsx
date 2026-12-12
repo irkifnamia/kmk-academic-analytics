@@ -345,9 +345,9 @@ function printSized() {
   setTimeout(() => { window.print(); setTimeout(done, 300); }, 1300);
 }
 
-export function PrintButton({ label = "Simpan PDF", className = "", ghost = false }: { label?: string; className?: string; ghost?: boolean }) {
+export function PrintButton({ label = "Simpan PDF", className = "", ghost = false, bare = false }: { label?: string; className?: string; ghost?: boolean; bare?: boolean }) {
   return (
-    <button type="button" onClick={printSized} className={`${ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
+    <button type="button" onClick={printSized} className={`${bare ? "" : ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
       </svg>

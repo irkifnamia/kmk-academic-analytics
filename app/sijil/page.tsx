@@ -2,17 +2,18 @@ import Link from "next/link";
 import { q } from "@/lib/db";
 import { requireUser, currentSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { lecturerAwards, awardsFor, hasAward, jur, AWARD_NAME, SISTEM, type AwardKind, type AwardRow } from "@/lib/awards";
+import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, AWARD_NAME, SISTEM, SISTEM_ORDER, JURUSAN_ORDER, type AwardKind, type AwardRow } from "@/lib/awards";
 import { AwardIcon } from "@/components/AwardBadge";
 import { PrintButton } from "@/components/charts";
-import { Empty, Restricted } from "@/components/ui";
+import { Empty, Restricted, PageHeader, Filters, MultiSelect } from "@/components/ui";
+import { pick, picks, named } from "@/lib/multi";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/cinzel";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sijil" };
 
-type Search = { session?: string; t?: string; sub?: string; code?: string };
+type Search = { session?: string; t?: string; sis?: string | string[]; sub?: string | string[]; jur?: string | string[]; code?: string };
 type Line = { kind: AwardKind; text: string };
 type Cert = { no: string; code: string; name: string; lines: Line[] };
 
@@ -39,18 +40,18 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const units = null as string[] | null; // JK Sijil, Admin and Pengurusan: every unit
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { hasT2 } = await sessionMeta(session);
+  const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const kinds = awardsFor(term);
 
   // Numbering runs over every recipient in the college for this session and semester (by name),
   // so a lecturer's certificate number stays the same whatever filter is used to print it.
-  const [everyone, subjects, director] = await Promise.all([
+  const [everyone, subjectRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
     q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'PGRH' limit 1`),
   ]);
-  const unitOf = new Map(subjects.map((s) => [s.code, s.unit]));
+  const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
   const won = everyone.filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
@@ -60,43 +61,54 @@ export default async function XproCertificates({ searchParams }: { searchParams:
     lines: linesFor(won.filter((r) => r.staff_id === p.id), kinds, unitOf),
   }));
 
-  // Scope: every unit (kept as a filter so the page can be narrowed later)
-  const inScope = new Set(won.filter((r) => !units || units.includes(unitOf.get(r.subject) ?? "")).map((r) => r.code));
-  const scoped = certsAll.filter((c) => inScope.has(c.code));
-  const subjectsIn = [...new Set(won.filter((r) => inScope.has(r.code)).map((r) => r.subject))].sort();
-  const sub = subjectsIn.includes(sp.sub ?? "") ? sp.sub! : "";
-  const bySub = sub ? scoped.filter((c) => won.some((r) => r.code === c.code && r.subject === sub)) : scoped;
+  // Scope: every unit (kept so the page can be narrowed later). Filters, as on XPRO: sistem, subjek, jurusan.
+  // They choose whose certificates are shown; each certificate still lists all of that lecturer's awards.
+  const scopedAll = everyone.filter((r) => !units || units.includes(unitOf.get(r.subject) ?? ""));
+  const subjects = [...new Set(scopedAll.map((r) => r.subject))].sort();
+  const sistems = SISTEM_ORDER.filter((s) => scopedAll.some((r) => r.aliran_label === s));
+  const jurs = JURUSAN_ORDER.filter((j) => scopedAll.some((r) => r.sap.some((c) => c.jurusan === j)));
+  const sis = pick(sp.sis, sistems);
+  const sub = pick(sp.sub, subjects);
+  const jr = pick(sp.jur, jurs);
+  const matched = byJurusan(scopedAll.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr).filter(hasAward);
+  const inScope = new Set(matched.map((r) => r.code));
+  const bySub = certsAll.filter((c) => inScope.has(c.code));
   const code = bySub.some((c) => c.code === sp.code) ? sp.code! : "";
   const certs = bySub.filter((c) => !code || c.code === code);
 
   const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
+  const examShort = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const signer = director[0]?.name ?? "";
-  const link = (p: Partial<Search>) => `/sijil?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sub, code, ...p }).filter(([, v]) => v)) as Record<string, string>)}`;
-  const seg = "rounded-lg px-3 py-1.5 text-center text-sm font-medium";
+  const qs = (p: Partial<Search>) => new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr, code, ...p }).filter(([, v]) => v)) as Record<string, string>).toString();
+  const link = (p: Partial<Search>) => `/sijil?${qs(p)}`;
+  const scope = [sub ? `Subjek ${named(sub)}` : "", sis ? named(sis, (x) => SISTEM[x]) : "", jr ? `Jurusan ${named(jr, jur)}` : ""].filter(Boolean).join(" · ");
+  const XBTN = "flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-3 py-3 text-sm font-semibold text-kgold hover:bg-navy-800 sm:justify-start sm:px-4 sm:py-2.5";
 
   return (
     <>
       <style>{`@media print { @page { size: A4 portrait; margin: 0; } html, body { background: #fff !important; } }`}</style>
+      <div className="no-print">
+        <PageHeader title="Sijil"
+          sub={<>Untuk JK Sijil. Satu sijil bagi setiap pensyarah penerima anugerah XPRO, semua unit. A4 menegak, satu muka surat setiap sijil. {exam}.</>}>
+          <Filters>
+            {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+            <select name="t" defaultValue={String(term)} className="input">
+              <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
+            </select>
+            <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={sistems.map((s) => ({ value: s, label: SISTEM[s] }))} />
+            <MultiSelect name="sub" value={sub} all="Semua subjek" label="Subjek" options={subjects.map((s) => ({ value: s, label: s }))} />
+            <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={jurs.map((j) => ({ value: j, label: jur(j) }))} />
+          </Filters>
+        </PageHeader>
+      </div>
       <div className="no-print mb-4 space-y-3">
-        <h1 className="text-2xl font-bold text-navy-900">Sijil</h1>
-        <p className="text-sm text-muted">Untuk JK Sijil. Satu sijil bagi setiap pensyarah, menyenaraikan semua anugerah XPRO yang diterima. A4 menegak, satu muka surat setiap sijil. Senarai penerima rasmi juga boleh dimuat turun di sini.</p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1">
-            {[1, ...(hasT2 ? [2] : [])].map((t) => <Link key={t} href={link({ t: String(t), code: "", sub: "" })} className={`${seg} ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>)}
-          </div>
-          {subjectsIn.length > 1 && (
-            <div className="flex flex-wrap gap-1">
-              {["", ...subjectsIn].map((s) => <Link key={s || "all"} href={link({ sub: s, code: "" })} className={`rounded-full border px-3 py-1 text-xs font-medium ${s === sub ? "border-navy-900 bg-navy-900 text-white" : "border-line bg-white text-navy-800"}`}>{s || "Semua subjek"}</Link>)}
-            </div>
-          )}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <PrintButton bare className={XBTN} label={code ? "Download sijil" : "Download semua sijil"} />
+          <Link href={`/sijil/senarai?${qs({ code: "" })}`} target="_blank" rel="noopener" className={XBTN}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Senarai penerima</span>
+          </Link>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white p-3">
-          <p className="text-sm"><b className="text-navy-900">{certs.length}</b> sijil{code ? "" : ", satu muka surat setiap sijil"}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/sijil/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sub }).filter(([, v]) => v)))}`} target="_blank" rel="noopener" className="btn-ghost">Senarai penerima</Link>
-            <PrintButton label={code ? "Download sijil" : "Download semua sijil"} />
-          </div>
-        </div>
+        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil{scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
         {bySub.length > 1 && (
           <details className="rounded-xl border border-line bg-white p-3 text-sm">
             <summary className="cursor-pointer font-medium text-navy-900">Pilih seorang pensyarah {code && `(${code})`}</summary>
