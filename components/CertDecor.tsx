@@ -2,10 +2,11 @@
 // ribbons in the top-left and bottom-right corners, and fine gold line waves in the
 // top-right and bottom-left corners. Drawn in millimetres (viewBox 0 0 210 297) under the frame.
 
-const N_LINES = 34;
-// Two outer curves of the line wave (top-right); the lines in between are blended from them.
-const WAVE_A = [128, 8, 168, 34, 168, 58, 202, 70];
-const WAVE_B = [176, 8, 182, 52, 150, 82, 202, 122];
+const N_LINES = 22;
+// Outer and inner curves of the line wave, tucked into the top-right corner so it stays clear of the text;
+// the evenly spaced lines in between are blended from them.
+const WAVE_A = [146, 8, 170, 36, 164, 54, 203, 64];
+const WAVE_B = [182, 8, 190, 18, 190, 28, 203, 34];
 
 const waveLines = Array.from({ length: N_LINES }, (_, i) => {
   const t = i / (N_LINES - 1);
@@ -71,7 +72,7 @@ export function CertDecor({ uid }: { uid: string }) {
         <g transform="translate(13.4 13.4)"><Ribbons id={id} /></g>
         <g transform={`${turn} translate(13.4 13.4)`}><Ribbons id={id} /></g>
         {[undefined, turn].map((tf, k) => (
-          <g key={k} transform={tf} fill="none" stroke={`url(#${id}line)`} strokeWidth={0.14} opacity={0.6}>
+          <g key={k} transform={tf} fill="none" stroke={`url(#${id}line)`} strokeWidth={0.14} opacity={0.7}>
             {waveLines.map((d, i) => <path key={i} d={d} />)}
           </g>
         ))}
