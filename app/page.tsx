@@ -88,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
       <div className="mb-6">
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>

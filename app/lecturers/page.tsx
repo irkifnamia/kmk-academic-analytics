@@ -73,7 +73,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
         sub={<>{user.role === "ketua_unit" ? `Pensyarah unit ${user.unit}. ` : user.role === "ketua_jabatan" ? `Pensyarah dalam jabatan ${user.jabatan}. ` : "Semua pensyarah. "}
           Disusun ikut <b>beza lonjakan</b>: lonjakan pelajar (NG PSPM − NG TOV) berbanding lonjakan min KMK bagi subjek dan program yang sama. Klik nama untuk profil dan PDF.</>}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>

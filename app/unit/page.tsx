@@ -114,7 +114,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
         sub={<>Prestasi subjek {subjects.join(", ")} mengikut kelas, jurusan, sistem dan pelajar, {sem}.</>}>
         <Filters>
           {units.length > 1 && <select name="u" defaultValue={unit} className="input">{units.map((x) => <option key={x} value={x}>{title(x)}</option>)}</select>}
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>

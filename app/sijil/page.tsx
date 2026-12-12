@@ -132,7 +132,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
         <PageHeader title="Sijil"
           sub={<>Untuk JK Sijil. Sehingga dua sijil bagi setiap pensyarah penerima anugerah XPRO (Emas / Opal / Amethyst, dan Sapphire), semua unit. A4 menegak, satu muka surat setiap sijil. {exam}.</>}>
           <Filters>
-            {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+            <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
             <select name="t" defaultValue={String(term)} className="input">
               <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
             </select>

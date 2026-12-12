@@ -85,7 +85,7 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
     <>
       <PageHeader title="Analisis PSPM" sub="Prestasi PSPM mengikut subjek, band, PNGS dan aliran, berbanding TOV dan min nasional BMKPM.">
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(t)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>

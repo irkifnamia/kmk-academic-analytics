@@ -52,7 +52,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Profil pelajar" sub="Cari pelajar dengan nama atau no. matrik, atau tapis ikut sistem, jurusan dan kelas. Tekan nama untuk profil penuh dan PDF.">
         <Filters>
-          {meta.sessions.length > 1 && <select name="session" defaultValue={session} className="input">{meta.sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{meta.sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">Sem I / III</option>{hasT2 && <option value="2">Sem II / IV</option>}
           </select>

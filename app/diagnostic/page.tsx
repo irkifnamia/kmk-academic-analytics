@@ -92,7 +92,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
     <>
       <PageHeader title="Diagnostik" sub={<>Ujian Diagnostik 1 dan 2 bagi {TERM[t]}: markah (%), gred, dan perbandingan dengan PSPM.{title && <> Pilihan: <b>{title}</b>.</>}</>}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <input type="hidden" name="t" value={t} />
           <MultiSelect name="p" value={p} all="Semua program" label="Program" options={PROGS.map((x) => ({ value: x, label: SHORT[x] }))} />
           <MultiSelect name="sub" value={subs} all="Semua subjek" label="Subjek" options={subjOpts.map((s) => ({ value: s.subject, label: s.subject }))} />

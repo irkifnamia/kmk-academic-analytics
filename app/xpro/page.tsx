@@ -126,7 +126,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
       <PageHeader title="XPRO"
         sub={<>Rujukan JK XPRO. Prestasi pensyarah bagi setiap subjek dan sistem, menggabungkan semua pelajar yang diajar. {exam}.{units && <> Subjek unit <b>{units.join(", ")}</b>{subjects.length ? ` (${subjects.join(", ")})` : ""}.</>}</>}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>

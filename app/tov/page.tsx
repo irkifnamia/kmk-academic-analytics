@@ -48,7 +48,7 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
       <PageHeader title="Analisis TOV"
         sub={<>Titik mula pelajar bagi {sem}: gred SPM, Diagnostik 1 atau PSPM I / III mengikut subjek dan jurusan. Sasaran = satu gred di atas TOV.</>}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(t)} className="input">
             {[1, 2].filter((x) => terms.includes(x)).map((x) => <option key={x} value={x}>TOV Sem {x === 1 ? "I / III" : "II / IV"}</option>)}
           </select>

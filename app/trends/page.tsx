@@ -61,7 +61,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Trend" sub={`Perubahan dari Sem I ke Sem II, dan dari sesi ke sesi.${trend.length < 2 ? " Perbandingan antara sesi muncul selepas data sesi seterusnya dimuat naik." : ""}`}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <MultiSelect name="u" value={f.u} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
           <MultiSelect name="sub" value={f.sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
           <MultiSelect name="sis" value={f.sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />

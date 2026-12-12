@@ -132,7 +132,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
       <PageHeader title="Kecemerlangan"
         sub={<>Rujukan JK Kecemerlangan untuk merancang program pelajar cemerlang. Keputusan empat subjek setiap pelajar, {exam}.{units && <> Skop unit <b>{units.join(", ")}</b>: pelajar yang mengambil subjek unit ini; near miss bagi subjek unit ini sahaja.</>}</>}>
         <Filters>
-          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
             <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
           </select>
