@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
-import { studentScope } from "@/lib/students";
+import { studentScope, unrestricted } from "@/lib/students";
+import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PageHeader, Card, Empty, Filters, fmt, Go, ScopeNote } from "@/components/ui";
 
@@ -60,7 +61,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           {search && <input type="hidden" name="s" value={search} />}
         </Filters>
       </PageHeader>
-      {user.role === "lecturer" && <ScopeNote className="mb-4">Anda boleh melihat profil pelajar dalam kelas yang anda ajar.</ScopeNote>}
+      {!unrestricted(user) && <ScopeNote className="mb-4">{STUDENT_SCOPE_TEXT} Dalam profil, subjek lain hanya dipaparkan bagi pelajar kelas anda.</ScopeNote>}
 
       <form className="mb-6 flex gap-2">
         {Object.entries(keep).filter(([, v]) => v).map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}

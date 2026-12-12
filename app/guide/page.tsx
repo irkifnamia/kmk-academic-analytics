@@ -241,7 +241,7 @@ export default async function GuidePage() {
               <Term t="Dari TOV ke PSPM">Bilangan pelajar mengikut gred TOV (baris, di kiri) dan gred PSPM (lajur, di atas). Jumlah TOV di hujung kanan; Jumlah PSPM di baris bawah. Bingkai kuning = capai sasaran. Tekan nombor untuk senarai pelajar itu.</Term>
               <Term t="Carta min NG">Min NG TOV dan min NG PSPM bagi setiap jurusan (kumpulan bar) dan sistem (warna). Bar kelabu = semua sistem. Kedua-dua carta menggunakan paksi yang sama.</Term>
               <Term t="Kedudukan kelas">Tiga jadual: PSPM (min NG, lonjakan, % A dan A-, % B- ke bawah), TOV (min NG TOV, % A dan A-, % B- ke bawah) dan Diagnostik (min markah D1 dan D2). Kedudukan dikira dalam setiap subjek; nilai seri berkongsi kedudukan.</Term>
-              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, PNGS dan julat markah D1 / D2, kemudian muat turun Excel, CSV atau PDF untuk memasukkan pelajar ke program.</Term>
+              <Term t="Senarai pelajar">Satu baris bagi setiap pelajar × subjek semester itu. Status sasaran, lonjakan dan band ikut PSPM (— jika PSPM belum keluar). Tapis ikut kelas, gred TOV, gred PSPM, status sasaran, band, gabungan gred, PNGS, PNGK dan julat markah D1 / D2, kemudian muat turun Excel, CSV atau PDF untuk memasukkan pelajar ke program.</Term>
             </dl>
           </Sec>
 
@@ -255,6 +255,7 @@ export default async function GuidePage() {
               <Term t="Sapphire">Sem I / III dan II / IV. Dinilai berasingan bagi setiap jurusan (Sains Hayat, Sains Fizikal, Sains Teknologi, Sains Komputer, Perakaunan) dalam setiap subjek dan sistem: 5 min NG tertinggi pensyarah bagi pelajar jurusan itu, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi kedudukan, jadi penerima boleh lebih daripada 5 orang. Contoh: SK SDS mempunyai tiga kategori Sapphire, iaitu Hayat, Fizikal dan Teknologi.</Term>
               <Term t="Lencana">Penerima anugerah memaparkan lencana pada profil pensyarah bagi PSPM yang dipilih.</Term>
               <Term t="Gabungan gred">Gred empat subjek pelajar, dikira mengikut bilangan setiap gred. Disusun dari 4A, 3A 1A−, 3A 1B+ hingga 4F.</Term>
+              <Term t="Gabungan gred (Unit)">Lajur di senarai pelajar Unit: 4A (keempat-empat subjek A), 3A near miss (tepat 3 subjek A dan 1 subjek bukan A) atau lain-lain, dinilai berdasarkan TOV dan berdasarkan PSPM. Kosong jika gred keempat-empat subjek belum lengkap.</Term>
               <Term t="Near miss">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A. Boleh dinilai berdasarkan TOV (sebelum PSPM) atau keputusan PSPM.</Term>
               <Term t="Akses XPRO">JK XPRO unit (dilantik oleh admin, boleh lebih daripada seorang bagi setiap unit) dan Ketua Unit: subjek unit sendiri, contoh unit Matematik: SM, AM, DM. Ketua Jabatan: unit dalam jabatannya. Ketua JK XPRO, Admin dan Pengurusan: semua subjek. Kedudukan Top 5 tetap dikira dalam kalangan semua pensyarah subjek itu.</Term>
               <Term t="Slip pensyarah">Halaman XPRO boleh memuat turun slip pencapaian atau slip perancangan semua pensyarah bagi subjek dalam skop, satu slip setiap muka surat, untuk diedarkan.</Term>
@@ -276,8 +277,9 @@ export default async function GuidePage() {
           <Sec id="paparan" title="Siapa nampak apa">
             <dl>
               <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain.</Term>
-              <Term t="Ketua Jabatan / Unit">Semua statistik dan nama pelajar. Profil pensyarah: pensyarah dalam jabatan atau unit masing-masing.</Term>
-              <Term t="Pensyarah">Statistik keseluruhan boleh dilihat, tetapi nama dan keputusan individu hanya untuk pelajar dalam kelas yang anda ajar. Pengecualian: halaman Unit memaparkan semua pelajar yang mengambil subjek unit anda.</Term>
+              <Term t="Ketua Jabatan">Semua statistik, nama dan keputusan pelajar. Profil pensyarah: pensyarah dalam jabatannya.</Term>
+              <Term t="Ketua Unit">Keputusan semua subjek unitnya bagi semua pelajar, dan semua subjek bagi pelajar kelas yang diajar. Profil pensyarah: pensyarah dalam unitnya.</Term>
+              <Term t="Pensyarah">Statistik keseluruhan boleh dilihat. Keputusan individu: subjek yang anda ajar bagi semua pelajar, dan subjek lain bagi pelajar kelas yang anda ajar sahaja. Ini berlaku di semua halaman, termasuk Unit, Profil pelajar dan Diagnostik.</Term>
               <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
             </dl>
           </Sec>

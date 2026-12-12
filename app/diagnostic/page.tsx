@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
-import { studentScope } from "@/lib/students";
+import { resultScope, unrestricted } from "@/lib/students";
 import { PageHeader, Stat, Card, Empty, Filters, ScopeNote, fmt, Go } from "@/components/ui";
 import { GradeSpread, GroupedBars } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
@@ -62,8 +62,8 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
     q<{ subject: string }>(`select distinct subject from v_diag where session = $1 and term = $2 order by 1`, [session, t]),
   ]);
 
-  // Name list: subject + class chosen; lecturers see only students in classes they teach
-  const scope = studentScope(user, 6);
+  // Name list: subject + class chosen; only results this user may see (own subject: every class; other subjects: own students)
+  const scope = resultScope(user, 6, { session: "d.session", matric: "d.matric", subject: "d.subject" });
   const names = sub && cls ? await q<{
     matric: string; name: string; aliran_label: string; tov: string | null; etr: string | null;
     m1: string | null; g1: string | null; m2: string | null; g2: string | null; pspm: string | null;
@@ -197,8 +197,8 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
 
           {sub && cls && (
             <Card className="mt-6" title={`Pelajar · ${cls} · ${sub}`} hint="Markah (%) dan gred diagnostik, dengan TOV, sasaran dan gred PSPM.">
-              {user.role === "lecturer" && names.length < classTotal && (
-                <ScopeNote className="mb-3">{names.length ? `Nama dipaparkan untuk ${names.length} pelajar anda sahaja.` : `Anda tidak mengajar kelas ${cls}, jadi nama pelajar tidak dipaparkan.`}</ScopeNote>
+              {!unrestricted(user) && names.length < classTotal && (
+                <ScopeNote className="mb-3">{names.length ? `Nama dipaparkan untuk ${names.length} pelajar anda sahaja.` : `Subjek ini bukan subjek anda dan kelas ${cls} bukan kelas anda, jadi nama pelajar tidak dipaparkan.`}</ScopeNote>
               )}
               {names.length > 0 && (
                 <div className="overflow-x-auto">

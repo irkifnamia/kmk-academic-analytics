@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
-import { studentScope } from "@/lib/students";
+import { studentScope, resultScope, unrestricted } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
 import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";
 import { SubjectJourney, PrintButton } from "@/components/charts";
@@ -58,7 +58,7 @@ export default async function StudentProfile({
      where s.matric = $2 and ${scope.sql}`, [session, decodeURIComponent(matric), ...scope.params]);
   if (!s) {
     // Exists but outside a lecturer's classes: explain instead of a bare "not found"
-    const [exists] = user.role === "lecturer"
+    const [exists] = !unrestricted(user)
       ? await q<{ name: string }>(`select s.name from student s join enrolment e on e.matric = s.matric and e.session = $1 where s.matric = $2 limit 1`, [session, decodeURIComponent(matric)])
       : [];
     if (!exists) notFound();
@@ -68,6 +68,8 @@ export default async function StudentProfile({
       </Restricted>
     );
   }
+  // Only subjects whose results this user may see (own subject, own unit for Ketua Unit, or every subject of their own students)
+  const rs = resultScope(user, 3);
   const ses34 = s.label === "SES-3|4";
   const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
 
@@ -105,14 +107,17 @@ export default async function StudentProfile({
             (select string_agg(st.name, ', ' order by st.name) from teaching tc join staff st on st.id = tc.staff_id
               where tc.session = v.session and tc.term = 2 and tc.class = max(v.class) filter (where v.term = 2) and tc.subject = v.subject) l2
      from v_result v left join v_tov t on t.session = v.session and t.term = v.term and t.matric = v.matric and t.subject = v.subject
-     where v.session = $1 and v.matric = $2 group by v.session, v.subject order by v.subject`, [session, s.matric]);
+     where v.session = $1 and v.matric = $2 and ${rs.sql} group by v.session, v.subject order by v.subject`, [session, s.matric, ...rs.params]);
 
   // Diagnostik 1 / 2 and PSPM per subject and semester
   const diagP = q<{ subject: string; term: number; test: number; mark: string | null; grade: string | null }>(
-    `select subject, term, test, mark, grade from v_diag where session = $1 and matric = $2
+    `select subject, term, test, mark, grade from v_diag v where session = $1 and matric = $2 and ${rs.sql}
      union all
-     select subject, term, 3, null, grade from v_result where session = $1 and matric = $2`, [session, s.matric]);
-  const [terms, subjects, diag] = await Promise.all([termsP, subjectsP, diagP]);
+     select subject, term, 3, null, grade from v_result v where session = $1 and matric = $2 and ${rs.sql}`, [session, s.matric, ...rs.params]);
+  // How many of the student's subjects are hidden from this user (shown as a note, never the subjects themselves)
+  const hiddenP = q<{ n: number }>(
+    `select count(distinct v.subject)::int n from v_roster v where v.session = $1 and v.matric = $2 and not ${rs.sql}`, [session, s.matric, ...rs.params]);
+  const [terms, subjects, diag, [{ n: hidden }]] = await Promise.all([termsP, subjectsP, diagP, hiddenP]);
   const diagSubjects = [...new Set(diag.filter((d) => d.test < 3).map((d) => d.subject))].sort();
   const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);
@@ -162,6 +167,12 @@ export default async function StudentProfile({
             `Kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` → ${s.class2}` : ""}`, `Sesi ${session}`].filter(Boolean).join(" · ")}
         </p>
       </section>
+
+      {hidden > 0 && (
+        <p className="no-print mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-900">
+          {hidden} subjek lain pelajar ini tidak dipaparkan. Anda boleh melihat keputusan subjek yang anda ajar{user.role === "ketua_unit" ? " dan subjek unit anda" : ""}; semua subjek hanya bagi pelajar kelas anda.
+        </p>
+      )}
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
         {terms.map((t) => (

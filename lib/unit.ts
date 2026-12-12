@@ -1,6 +1,6 @@
 import "server-only";
 import { qc as q } from "./db";
-import { PNGS_BINS } from "./students";
+import { PNGS_BINS, resultScope } from "./students";
 import { staffScope, type User } from "./session";
 
 /**
@@ -187,8 +187,8 @@ export function rankWithin<T extends { subject: string }>(rows: T[], value: (r: 
 /* ───────── Student list ───────── */
 
 export type StudentFilter = {
-  kelas: string; tov: string; pspm: string; st: "" | "capai" | "belum" | "tiada" | "kekal"; band: string; pngs: string;
-  d1min: string; d1max: string; d2min: string; d2max: string;
+  kelas: string; tov: string; pspm: string; st: "" | "capai" | "belum" | "tiada" | "kekal"; band: string; pngs: string; pngk: string;
+  gab: string; d1min: string; d1max: string; d2min: string; d2max: string;
 };
 /** Grade filter values beyond single grades. */
 export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) => string }> = {
@@ -198,11 +198,24 @@ export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) =>
   gagal: { label: "C- ke bawah (gagal)", test: (ng) => `${ng} < 2` },
 };
 
+/**
+ * Grade combination of a student's four subjects in the semester (same rule as the Kecemerlangan page):
+ * 4A = all four subjects A; 3A = near miss, exactly three A and one subject below A; lain = any other complete set of four grades.
+ * Judged on the PSPM grades, or on the TOV grades (starting point, known before PSPM). Incomplete sets have no category.
+ */
+export const GAB = { "4a": "4A", "3a": "3A (near miss)", lain: "Lain-lain" } as const;
+export type Gab = keyof typeof GAB;
+/** Filter values: basis + category, e.g. "pspm-4a", "tov-3a". */
+export const GAB_FILTERS = (["pspm", "tov"] as const).flatMap((b) => (Object.keys(GAB) as Gab[]).map((k) => ({ value: `${b}-${k}`, label: `${b === "pspm" ? "PSPM" : "TOV"}: ${GAB[k]}` })));
+const gabCase = (n: string, a: string) => `case when ${n} <> 4 then null when ${a} = 4 then '4a' when ${a} = 3 then '3a' else 'lain' end`;
+
 export function parseStudentFilter(sp: Record<string, string | undefined>): StudentFilter {
   const st = ["capai", "belum", "tiada", "kekal"].includes(sp.st ?? "") ? (sp.st as StudentFilter["st"]) : "";
   const num = (v?: string) => (v && /^\d+(\.\d+)?$/.test(v.trim()) ? v.trim() : "");
+  const bin = (v?: string) => (v !== undefined && v !== "" && PNGS_BINS[Number(v)] ? String(Number(v)) : "");
   return {
-    kelas: sp.kelas ?? "", tov: sp.tov ?? "", pspm: sp.pspm ?? "", st, band: sp.band ?? "", pngs: sp.pngs ?? "",
+    kelas: sp.kelas ?? "", tov: sp.tov ?? "", pspm: sp.pspm ?? "", st, band: sp.band ?? "", pngs: bin(sp.pngs), pngk: bin(sp.pngk),
+    gab: GAB_FILTERS.some((g) => g.value === sp.gab) ? sp.gab! : "",
     d1min: num(sp.d1min), d1max: num(sp.d1max), d2min: num(sp.d2min), d2max: num(sp.d2max),
   };
 }
@@ -212,15 +225,26 @@ export type StudentRow = {
   matric: string; student_name: string; class: string; aliran_label: string; jurusan: string; subject: string;
   tov_grade: string | null; etr_grade: string | null; ng: string | null; score: string | null; band: string | null;
   d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; pspm: string | null; pngs: string | null;
+  pngk: string | null;
+  /** Grade combination category from PSPM and from TOV (null = incomplete). */
+  gab_pspm: Gab | null; gab_tov: Gab | null;
+  /** Full combination, e.g. "3A 1B+", only when the viewer may see all four of the student's subjects (else null). */
+  combo_pspm: string | null; combo_tov: string | null;
 };
 
 /**
  * Students of the unit matching the page filters and the student filters, one row per student × subject.
  * Every student of the semester is listed; sasaran status, lonjakan and band come from PSPM (empty before PSPM).
  */
-export async function loadStudents(s: Scope, f: StudentFilter, limit?: number) {
+export async function loadStudents(s: Scope, f: StudentFilter, user: User, limit?: number) {
   const cond: string[] = [];
   const params: unknown[] = args(s);
+  // Visibility: only rows (student × subject) whose result this user may see. $7 = viewer id.
+  const rs = resultScope(user, 7);
+  params.push(...rs.params);
+  cond.push(rs.sql);
+  // All four subjects visible (for the full combination text)? Same rule, applied to every subject of the student.
+  const allRs = resultScope(user, 7, { session: "a9.session", matric: "a9.matric", subject: "a9.subject" });
   const add = (sql: string, v: unknown) => { params.push(v); cond.push(sql.replace("?", `$${params.length}`)); };
   const grade = (v: string, gradeCol: string, ngCol: string) => {
     if (GRADE_GROUPS[v]) cond.push(GRADE_GROUPS[v].test(ngCol));
@@ -241,19 +265,46 @@ export async function loadStudents(s: Scope, f: StudentFilter, limit?: number) {
   if (f.d2max) add("d2.mark <= ?", Number(f.d2max));
   const bin = PNGS_BINS[Number(f.pngs)];
   if (f.pngs !== "" && bin) { add("st.pngs >= ?", bin.lo); add("st.pngs < ?", bin.hi); }
+  const kbin = PNGS_BINS[Number(f.pngk)];
+  if (f.pngk !== "" && kbin) { add("st.pngk >= ?", kbin.lo); add("st.pngk < ?", kbin.hi); }
+  if (f.gab) { const [b, k] = f.gab.split("-"); add(`${b === "tov" ? "gt.gab" : "gp.gab"} = ?`, k); }
   const where = [WHERE, ...cond].join(" and ");
   const from = `from ${ROSTER} v
     left join v_diag d1 on d1.session = v.session and d1.term = v.term and d1.test = 1 and d1.matric = v.matric and d1.subject = v.subject
     left join v_diag d2 on d2.session = v.session and d2.term = v.term and d2.test = 2 and d2.matric = v.matric and d2.subject = v.subject
     left join v_result p on p.session = v.session and p.term = v.term and p.matric = v.matric and p.subject = v.subject
     left join student_term st on st.session = v.session and st.term = v.term and st.matric = v.matric
+    left join gp on gp.matric = v.matric
+    left join gt on gt.matric = v.matric
     where ${where}`;
+  // Per-student combination over the four subjects of the semester: PSPM grades (v_result) and TOV grades (v_roster).
+  // "full" is true when the viewer may see every subject of that student.
+  const combo = (tbl: string, col: string) => `select a9.matric, ${gabCase("count(*)", `count(*) filter (where a9.${col} = 'A')`)} gab,
+      string_agg(a9.${col}, ' ' order by g9.point desc nulls last) grades, bool_and(${allRs.sql}) full_view
+    from ${tbl} a9 left join grade_scale g9 on g9.grade = a9.${col}
+    where a9.session = $1 and a9.term = $2 group by a9.matric having count(a9.${col}) = count(*)`;
+  const ctes = `with gp as (${combo("v_result", "grade")}), gt as (${combo(ROSTER, "tov_grade")})`;
   const [rows, [{ n }]] = await Promise.all([
-    q<StudentRow>(
-      `select v.matric, v.student_name, v.class, v.aliran_label, v.jurusan, v.subject, v.tov_grade, v.etr_grade, p.ng, p.score, p.band,
-              d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, p.grade pspm, st.pngs
+    q<StudentRow & { grades_pspm: string | null; grades_tov: string | null; full_pspm: boolean | null; full_tov: boolean | null }>(
+      `${ctes}
+       select v.matric, v.student_name, v.class, v.aliran_label, v.jurusan, v.subject, v.tov_grade, v.etr_grade, p.ng, p.score, p.band,
+              d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, p.grade pspm, st.pngs, st.pngk,
+              gp.gab gab_pspm, gt.gab gab_tov, gp.grades grades_pspm, gt.grades grades_tov, gp.full_view full_pspm, gt.full_view full_tov
        ${from} order by v.subject, v.class, v.student_name ${limit ? `limit ${Number(limit)}` : ""}`, params),
-    q<{ n: number }>(`select count(*)::int n ${from}`, params),
+    q<{ n: number }>(`${ctes} select count(*)::int n ${from}`, params),
   ]);
-  return { rows, total: n };
+  // Only the category leaves the server unless the viewer may see all four subjects of that student.
+  const out: StudentRow[] = rows.map(({ grades_pspm, grades_tov, full_pspm, full_tov, ...r }) => ({
+    ...r,
+    combo_pspm: full_pspm && grades_pspm ? comboText(grades_pspm) : null,
+    combo_tov: full_tov && grades_tov ? comboText(grades_tov) : null,
+  }));
+  return { rows: out, total: n };
+}
+
+/** "A A A- B+" (best first) → "2A 1A- 1B+". */
+function comboText(grades: string) {
+  const c = new Map<string, number>();
+  for (const g of grades.split(" ")) c.set(g, (c.get(g) ?? 0) + 1);
+  return [...c.entries()].map(([g, n]) => `${n}${g}`).join(" ");
 }

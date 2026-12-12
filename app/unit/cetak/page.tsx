@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
-import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS } from "@/lib/unit";
+import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS, GAB, GAB_FILTERS } from "@/lib/unit";
 import { PNGS_BINS } from "@/lib/students";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
@@ -31,7 +31,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
     jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
   };
   const f = parseStudentFilter(sp);
-  const { rows } = await loadStudents(scope, f);
+  const { rows } = await loadStudents(scope, f, user);
 
   const g = (v: string) => GRADE_GROUPS[v]?.label ?? (v === "tiada" ? "Tiada TOV" : v);
   const bits = [
@@ -40,12 +40,15 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
     f.kelas ? `Kelas ${f.kelas}` : null, f.tov ? `TOV ${g(f.tov)}` : null, f.pspm ? `PSPM ${g(f.pspm)}` : null,
     f.st === "capai" ? "Capai sasaran" : f.st === "belum" ? "Tidak capai sasaran" : null, f.band ? `Band ${f.band}` : null,
     f.pngs !== "" && PNGS_BINS[Number(f.pngs)] ? `PNGS ${PNGS_BINS[Number(f.pngs)].label}` : null,
+    f.pngk !== "" && PNGS_BINS[Number(f.pngk)] ? `PNGK ${PNGS_BINS[Number(f.pngk)].label}` : null,
+    f.gab ? `Gabungan ${GAB_FILTERS.find((x) => x.value === f.gab)?.label}` : null,
     f.d1min || f.d1max ? `D1 ${f.d1min || "0"}–${f.d1max || "100"}%` : null,
     f.d2min || f.d2max ? `D2 ${f.d2min || "0"}–${f.d2max || "100"}%` : null,
     `${rows.length} baris`,
   ].filter(Boolean).join(" · ");
   const back = `/unit?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][])}#pelajar`;
   const head = `Senarai pelajar · Unit ${title(unit)}`;
+  const gab = (g: keyof typeof GAB | null, combo: string | null) => (g ? <>{GAB[g]}{combo && g !== "4a" ? <><br /><span className="text-muted">{combo}</span></> : null}</> : "—");
   const mk = (gr: string | null, m: string | null) => (gr ? `${gr}${m === null ? "" : ` (${fmt.n0(m)})`}` : "—");
 
   return (
@@ -62,7 +65,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
       <table className="slip w-full">
         <thead><tr>
           <th>Bil</th><th>Nama / No. matrik</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
-          <th>D1 (%)</th><th>D2 (%)</th><th>PSPM</th><th>Lonjakan</th><th>Band</th><th>PNGS</th>
+          <th>D1 (%)</th><th>D2 (%)</th><th>PSPM</th><th>Lonjakan</th><th>Band</th><th>Gab. TOV</th><th>Gab. PSPM</th><th>PNGS</th><th>PNGK</th>
         </tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={r.matric + r.subject} className="break-inside-avoid">
@@ -75,7 +78,9 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
             <td className="whitespace-nowrap text-center">{mk(r.d1, r.d1mark)}</td><td className="whitespace-nowrap text-center">{mk(r.d2, r.d2mark)}</td>
             <td className="text-center font-bold">{r.pspm ?? "—"}</td>
             <td className="text-center">{r.pspm ? fmt.sign(r.score) : "—"}</td><td className="text-center">{r.band ?? "—"}</td>
-            <td className="text-center">{fmt.n2(r.pngs)}</td>
+            <td className="whitespace-nowrap text-center">{gab(r.gab_tov, r.combo_tov)}</td>
+            <td className="whitespace-nowrap text-center">{gab(r.gab_pspm, r.combo_pspm)}</td>
+            <td className="text-center">{fmt.n2(r.pngs)}</td><td className="text-center">{fmt.n2(r.pngk)}</td>
           </tr>
         ))}</tbody>
       </table>

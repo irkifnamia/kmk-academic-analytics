@@ -2,10 +2,10 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
-import { PNGS_BINS } from "@/lib/students";
+import { PNGS_BINS, unrestricted } from "@/lib/students";
 import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
-  type Scope, type StudentFilter, type JourneyRow,
+  GAB, GAB_FILTERS, type Scope, type StudentFilter, type JourneyRow, type StudentRow,
 } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, Restricted, JumpNav, KekalCell, kekalText, fmt } from "@/components/ui";
 import { TrendLines, LonjakanKekal } from "@/components/charts";
@@ -26,6 +26,20 @@ function GradeChip({ g, mark }: { g: string | null; mark?: string | null }) {
       <span className="inline-grid h-6 min-w-8 place-items-center rounded-md px-1.5 text-xs font-bold"
         style={{ background: GRADE_COLOR[g] ?? "#e2e5ef", color: LIGHT.has(g) ? "#1a1f3d" : "#fff" }}>{g}</span>
       {mark != null && <span className="text-[11px] tabular-nums text-muted">{fmt.n0(mark)}</span>}
+    </span>
+  );
+}
+
+/** Grade combination of the student's four subjects: category (4A, 3A near miss, others), with the full combination when the viewer may see it. */
+function Gab({ r, basis }: { r: StudentRow; basis: "pspm" | "tov" }) {
+  const g = basis === "pspm" ? r.gab_pspm : r.gab_tov;
+  const combo = basis === "pspm" ? r.combo_pspm : r.combo_tov;
+  if (!g) return <span className="text-muted">—</span>;
+  const tone = g === "4a" ? "bg-navy-900 text-white" : g === "3a" ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800";
+  return (
+    <span className="inline-flex flex-col items-start leading-tight" title={combo ?? undefined}>
+      <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${tone}`}>{GAB[g]}</span>
+      {combo && g !== "4a" && <span className="mt-0.5 whitespace-nowrap text-[10px] text-muted">{combo}</span>}
     </span>
   );
 }
@@ -52,7 +66,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
     sub: subjects.includes(sp.sub ?? "") ? sp.sub! : "", jur: JURUSAN_ORDER.includes(sp.jur ?? "") ? sp.jur! : "",
   };
   const f = parseStudentFilter(sp);
-  const [d, students] = await Promise.all([loadUnit(scope, user), loadStudents(scope, f, SHOW)]);
+  const [d, students] = await Promise.all([loadUnit(scope, user), loadStudents(scope, f, user, SHOW)]);
   const { kpi, kmk, roster } = d;
 
   const page = { session, t: String(term), u: unit, sis: scope.sis, sub: scope.sub, jur: scope.jur };
@@ -223,6 +237,14 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <a href={`/unit/cetak?${clean({ ...page, ...f })}`} className="btn-ghost !min-h-9 !px-3 text-xs">PDF</a>
           </div>}>
           <StudentForm page={page} f={f} classes={classList} />
+          {!unrestricted(user) && (
+            <p className="mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-xs text-navy-900">
+              {user.role === "ketua_unit"
+                ? "Anda melihat semua subjek unit anda bagi semua pelajar."
+                : "Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja."}
+              {" "}Gabungan gred (4A, 3A near miss, lain-lain) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan jika anda boleh melihat keempat-empat subjek itu.
+            </p>
+          )}
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
             {students.total > SHOW ? `, ${SHOW} pertama dipaparkan. Muat turun untuk senarai penuh.` : "."}</p>
           {students.rows.length > 0 && (
@@ -239,6 +261,12 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                     <span className="inline-flex items-center gap-1">PSPM <GradeChip g={r.pspm} /></span>
                     {r.pspm && <span className={`font-semibold tabular-nums ${fmt.tone(r.score)}`}>{fmt.sign(r.score)}{r.band ? ` · ${r.band}` : ""}</span>}
                   </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
+                    <span className="inline-flex items-center gap-1">Gabungan TOV <Gab r={r} basis="tov" /></span>
+                    <span className="inline-flex items-center gap-1">PSPM <Gab r={r} basis="pspm" /></span>
+                    <span>PNGS <b className="tabular-nums text-navy-900">{fmt.n2(r.pngs)}</b></span>
+                    <span>PNGK <b className="tabular-nums text-navy-900">{fmt.n2(r.pngk)}</b></span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -248,7 +276,9 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               <table className="tbl text-xs">
                 <thead className="sticky top-0 z-10 bg-white"><tr>
                   <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
-                  <th>D1</th><th>D2</th><th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th><th className="num">PNGS</th></tr></thead>
+                  <th>D1</th><th>D2</th><th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th>
+                  <th title="Gabungan gred empat subjek: 4A, 3A (near miss) atau lain-lain">Gabungan TOV</th><th>Gabungan PSPM</th>
+                  <th className="num">PNGS</th><th className="num">PNGK</th></tr></thead>
                 <tbody>{students.rows.map((r) => (
                   <tr key={r.matric + r.subject}>
                     <td className="whitespace-nowrap tabular-nums text-muted">{r.matric}</td>
@@ -262,7 +292,10 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                     <td><GradeChip g={r.pspm} /></td>
                     <td className={`num ${fmt.tone(r.score)}`}>{r.pspm ? fmt.sign(r.score) : "—"}</td>
                     <td className="text-center">{r.band ?? "—"}</td>
+                    <td><Gab r={r} basis="tov" /></td>
+                    <td><Gab r={r} basis="pspm" /></td>
                     <td className="num">{fmt.n2(r.pngs)}</td>
+                    <td className="num">{fmt.n2(r.pngk)}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -388,7 +421,12 @@ function StudentForm({ page, f, classes }: { page: Record<string, string>; f: St
         <option value="">Sasaran (PSPM): semua</option><option value="capai">Capai sasaran</option><option value="belum">Tidak capai sasaran</option><option value="kekal">Kekal A (TOV A → PSPM A)</option>
       </select>
       <select name="band" defaultValue={f.band} className="input"><option value="">Band (PSPM): semua</option>{BANDS.map((b) => <option key={b} value={b}>Band {b}</option>)}</select>
+      <select name="gab" defaultValue={f.gab} className="input" aria-label="Gabungan gred">
+        <option value="">Gabungan gred: semua</option>
+        {GAB_FILTERS.map((g) => <option key={g.value} value={g.value}>Gabungan {g.label}</option>)}
+      </select>
       <select name="pngs" defaultValue={f.pngs} className="input"><option value="">PNGS: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGS {b.label}</option>)}</select>
+      <select name="pngk" defaultValue={f.pngk} className="input"><option value="">PNGK: semua</option>{PNGS_BINS.map((b, i) => <option key={i} value={i}>PNGK {b.label}</option>)}</select>
       <MarkRange n={1} f={f} />
       <MarkRange n={2} f={f} />
       <button className="btn !min-h-10">Tapis</button>

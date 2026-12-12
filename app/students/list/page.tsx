@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { qc as q } from "@/lib/db";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
-import { studentScope, PNGS_BINS } from "@/lib/students";
+import { studentScope, resultScope, unrestricted, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";
 import { listHref, type ListFilter } from "@/lib/links";
 import { Card, PrintHeader, Empty, ScopeNote, fmt } from "@/components/ui";
@@ -54,7 +54,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     if (st) { f.staff = st.code; staffName = st.name; } else staffDropped = sp.staff.toUpperCase();
   }
   // For a lecturer filtering by a class they do not teach this semester, say so plainly
-  const teachesClass = user.role !== "lecturer" || !f.class ? true : (await q(
+  const teachesClass = unrestricted(user) || !f.class ? true : (await q(
     `select 1 from teaching where session = $1 and term = $2 and class = $3 and staff_id = $4 limit 1`, [session, t, f.class, user.id])).length > 0;
 
   // Shared WHERE over enrolment e / aliran a for the selected semester, plus this user's student scope
@@ -63,9 +63,12 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const scope = studentScope(user, P.length + 1); P.push(...scope.params);
   // Statistics cover everyone matching the filters; names and individual results only students in scope.
   const w = [`e.session = $1`, `e.term = $2`, "__SCOPE__"];
-  const isLect = user.role === "lecturer";
-  const scoped = (sql: string) => sql.replace("__SCOPE__", scope.sql);
-  const unscoped = (sql: string) => sql.replace("__SCOPE__", "($3::int is null or true)");
+  const isLect = !unrestricted(user);
+  // Individual results: only subjects this user may see (same viewer id parameter, $3)
+  const rsV = resultScope(user, 3).sql;
+  const rsX = resultScope(user, 3, { session: "x.session", matric: "x.matric", subject: "x.subject" }).sql;
+  const scoped = (sql: string) => sql.replace("__SCOPE__", scope.sql).replace("__RSV__", rsV).replace("__RSX__", rsX);
+  const unscoped = (sql: string) => sql.replace("__SCOPE__", "($3::int is null or true)").replace("__RSV__", "true").replace("__RSX__", "true");
   if (f.p) w.push(`a.label = ${add(f.p)}`);
   if (f.aliran) w.push(`e.aliran = ${add(f.aliran)}`);
   if (f.class) w.push(`e.class = ${add(f.class)}`);
@@ -74,7 +77,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   let general: General[] = [], generalAll: General[] = [];
   if (f.sub) {
     const s = add(f.sub);
-    w.push(`v.subject = ${s}`);
+    w.push(`v.subject = ${s}`, "__RSV__");
     if (f.staff) w.push(`exists (select 1 from teaching tc join staff x on x.id = tc.staff_id where tc.session = e.session and tc.term = e.term and tc.class = e.class and tc.subject = v.subject and x.code = ${add(f.staff)})`);
     if (f.tov) w.push(`v.tov_grade = ${add(f.tov)}`);
     if (f.grade) w.push(`v.grade = ${add(f.grade)}`);
@@ -102,8 +105,8 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
        left join student_term st on st.session = e.session and st.term = e.term and st.matric = e.matric
        left join student_term s1 on s1.session = e.session and s1.term = 1 and s1.matric = e.matric
        left join student_term s2 on s2.session = e.session and s2.term = 2 and s2.matric = e.matric
-       left join (select matric, jsonb_object_agg(subject, grade) grades, count(*) filter (where ng >= etr_ng) etr_ok, count(etr_ng) etr_n
-                  from v_result where session = $1 and term = $2 group by matric) g on g.matric = e.matric
+       left join (select x.matric, jsonb_object_agg(x.subject, x.grade) grades, count(*) filter (where x.ng >= x.etr_ng) etr_ok, count(x.etr_ng) etr_n
+                  from v_result x where x.session = $1 and x.term = $2 and __RSX__ group by x.matric) g on g.matric = e.matric
        where ${w.join(" and ")}
        order by e.class, a.label, s.name limit 1000`;
     [general, generalAll] = await Promise.all([q<General>(scoped(sql), P), isLect ? q<General>(unscoped(sql), P) : Promise.resolve(null)])

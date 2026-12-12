@@ -4,6 +4,7 @@ import Link from "next/link";
 import { GRADES } from "@/components/palette";
 import { notFound } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
+import { resultScope } from "@/lib/students";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
@@ -126,8 +127,11 @@ export default async function LecturerDetail({
   const scaleP = q<Scale>(`select grade, ng::float8 ng from grade_scale`);
 
   // Every student this lecturer teaches in the selected semester, with the subject's results in both semesters
+  // Only results the viewer may see (a Ketua Unit viewing a lecturer who also teaches another unit's subject sees that unit's rows only)
+  const rsm = resultScope(user, 4, { session: "m.session", matric: "m.matric", subject: "m.subject" });
   const studentsP = q<StudentRow>(
-    `with mine as (select distinct matric, student_name, class, aliran_label, subject from v_lecturer where session = $1 and term = $2 and staff_id = $3)
+    `with mine as (select * from (select distinct session, matric, student_name, class, aliran_label, subject from v_lecturer where session = $1 and term = $2 and staff_id = $3) m
+                   where ${rsm.sql})
      select m.matric, m.student_name, m.class, m.aliran_label, m.subject, max(t.source) tov_src, max(t.basis) tov_basis,
             max(v.tov_grade) filter (where v.term = $2) tov, max(v.etr_grade) filter (where v.term = $2) etr,
             max(v.tov_ng) filter (where v.term = $2) tov_ng, max(v.etr_ng) filter (where v.term = $2) etr_ng,
@@ -136,7 +140,7 @@ export default async function LecturerDetail({
      from mine m
      join v_result v on v.session = $1 and v.matric = m.matric and v.subject = m.subject
      left join v_tov t on t.session = $1 and t.term = $2 and t.matric = m.matric and t.subject = m.subject
-     group by 1, 2, 3, 4, 5 order by m.subject, m.class, m.aliran_label, m.student_name`, [session, term, me.id]);
+     group by 1, 2, 3, 4, 5 order by m.subject, m.class, m.aliran_label, m.student_name`, [session, term, me.id, ...rsm.params]);
 
   // TOV × PSPM grade matrix for both semesters (all of this lecturer's classes)
   const matrixP = q<{ term: number; aliran_label: string; tov: string | null; grade: string; n: number }>(

@@ -8,4 +8,4 @@ export const STAFF_SCOPE_TEXT: Record<Role, string> = {
   ketua_unit: "Ketua Unit hanya boleh melihat pensyarah dalam unitnya.",
   lecturer: "Pensyarah hanya boleh melihat profil sendiri.",
 };
-export const STUDENT_SCOPE_TEXT = "Pensyarah hanya boleh melihat pelajar dalam kelas yang diajar.";
+export const STUDENT_SCOPE_TEXT = "Pensyarah boleh melihat pelajar dalam kelas yang diajar, dan pelajar yang mengambil subjek yang diajar. Ketua Unit juga boleh melihat pelajar yang mengambil subjek unitnya.";
