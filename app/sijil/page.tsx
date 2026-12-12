@@ -166,7 +166,7 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
 
         <div style={{ marginTop: many ? "6mm" : "10mm", lineHeight: 1.55, maxWidth: "150mm" }}>
           <p style={{ fontSize: "13pt", fontWeight: 700, color: "#8a6d10" }}>Tahniah di atas kecemerlangan!</p>
-          <p style={{ marginTop: "1mm", fontSize: "11pt", color: "#3c4383" }}>Semoga terus menjadi pemangkin kemenjadian pelajar dan inspirasi<br />kepada seluruh warga Kolej Matrikulasi Kedah.</p>
+          <p style={{ marginTop: "1mm", fontSize: "11pt", color: "#3c4383" }}>Semoga terus menjadi pemangkin kemenjadian pelajar<br />dan inspirasi kepada seluruh warga Kolej Matrikulasi Kedah.</p>
         </div>
 
         <div style={{ marginTop: "auto", width: "80mm", textAlign: "center", fontSize: "9.5pt", color: "#3c4383" }}>
