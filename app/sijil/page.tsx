@@ -18,11 +18,13 @@ type Search = { session?: string; t?: string; sis?: string | string[]; sub?: str
 type Line = { kind: AwardKind; text: string };
 type Cert = { no: string; code: string; name: string; subjects: string[]; lines: Line[] };
 
+// Sistem written in full on the certificate (filters and the recipient list keep the short SDS / SES 1|2 / SES 3|4).
+const SISTEM_FULL: Record<string, string> = { "SDS-1|2": "Sistem Dua Semester", "SES-1|2": "Sistem Empat Semester", "SES-3|4": "Sistem Empat Semester" };
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 /**
- * The subjects of a lecturer's awards (printed under the name as "Matematik SM025") and one line per award.
- * A lecturer normally teaches one subject, so each line is "Anugerah Emas · SDS"; Sapphire is per jurusan.
+ * The subjects of a lecturer's awards (printed under the name as "Matematik (SM)") and one line per award.
+ * A lecturer normally teaches one subject, so each line is "Anugerah Emas · Sistem Dua Semester"; Sapphire is per jurusan.
  * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
 function linesFor(rows: AwardRow[], kinds: AwardKind[], label: (code: string) => string): { subjects: string[]; lines: Line[] } {
@@ -33,12 +35,14 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], label: (code: string) =>
   for (const k of kinds) {
     for (const r of won) {
       if (!r[k]) continue;
-      const subj = `${one ? "" : `${label(r.subject)} · `}${SISTEM[r.aliran_label] ?? r.aliran_label}`;
+      const subj = `${one ? "" : `${label(r.subject)} · `}${SISTEM_FULL[r.aliran_label] ?? SISTEM[r.aliran_label] ?? r.aliran_label}`;
       if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `Anugerah Sapphire · ${subj} · Jurusan ${jur(c.jurusan)}` });
       else out.push({ kind: k, text: `Anugerah ${AWARD_NAME[k]} · ${subj}` });
     }
   }
-  return { subjects: codes.map(label), lines: out };
+  // SES 1|2 and SES 3|4 both read "Sistem Empat Semester", so the same award in both would repeat: print it once.
+  const seen = new Set<string>();
+  return { subjects: codes.map(label), lines: out.filter((l) => !seen.has(l.text) && !!seen.add(l.text)) };
 }
 
 /** JK Sijil: one printable certificate per lecturer listing all of that lecturer's XPRO awards for the semester, every unit. */
@@ -54,16 +58,14 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 
   // Numbering runs over every recipient in the college for this session and semester (by name),
   // so a lecturer's certificate number stays the same whatever filter is used to print it.
-  const [everyone, subjectRows, paperRows, director] = await Promise.all([
+  const [everyone, subjectRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
-    q<{ subject: string; code: string }>(`select subject, min(code) code from paper where term = $1 group by subject`, [term]),
     q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'PGRH' limit 1`),
   ]);
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
-  const paperOf = new Map(paperRows.map((p) => [p.subject, p.code]));
-  // "Matematik SM025": unit name, then this semester's paper code (the 2-letter code if no paper is set up).
-  const subjectLabel = (code: string) => [unitOf.get(code) ? title(unitOf.get(code)!) : "", paperOf.get(code) ?? code].filter(Boolean).join(" ");
+  // "Matematik (SM)": unit name, then the subject code.
+  const subjectLabel = (code: string) => (unitOf.get(code) ? `${title(unitOf.get(code)!)} (${code})` : code);
   const won = everyone.filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
