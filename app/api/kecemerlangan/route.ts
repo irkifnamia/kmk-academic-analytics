@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, exportRows, seenResults, namedList, namedNear } from "@/lib/excellence";
+import { sessionSlug } from "@/lib/sessionName";
 
 /** JK Kecemerlangan downloads: the student list or the near-miss list, as CSV or Excel, with the page's filters. */
 export async function GET(req: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
   // Only the results this user may see by name (same rule as the page)
   const seen = await seenResults(session, term, user);
   const rows = near ? exportRows(namedNear(nearShown, seen), f.basis) : exportRows(namedList(list, f, seen).rows.map((p) => ({ p })));
-  const name = `kecemerlangan_${near ? `nearmiss_${f.basis}${f.nmsub ? `_${f.nmsub}` : ""}` : f.combo ? `gabungan_${f.combo.replace(/\s+/g, "")}` : "pelajar"}_${session.replace("/", "-")}_pspm${term}`;
+  const name = `kecemerlangan_${near ? `nearmiss_${f.basis}${f.nmsub ? `_${f.nmsub}` : ""}` : f.combo ? `gabungan_${f.combo.replace(/\s+/g, "")}` : "pelajar"}_${sessionSlug(session)}_pspm${term}`;
   const cols = rows.length ? Object.keys(rows[0]) : ["Bil"];
 
   if (sp.format === "xlsx") {

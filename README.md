@@ -24,7 +24,7 @@ Filters: sistem, subject, jurusan, unit, jabatan, class, programme, grade and ga
 First admin: `npx tsx scripts/admin-sql.mts CODE "FULL NAME" IC` prints the SQL to run once.
 
 ## Data (per session, admin → Data)
-Pick or create a session, then upload each dataset. Every dataset has a downloadable template; KMK's own exports (student list, lecturer-class list) and BMKPM result files are accepted as-is.
+Pick or create a session, then upload each dataset. Session codes are `YYYY/YYYY`; a code ending " (demo)" (e.g. `2026/2027 (demo)`) is demo data kept for reference (lib/sessionName.ts). Demo sessions refuse uploads (api/import, api/diagnostic), sort after real sessions (`SESSION_ORDER`), are compared only with other demo sessions on Trend, get "-demo" in download filenames, and their sijil numbers end in "D". Creating the real `2026/2027` makes a separate, empty session. The one-off migrations in db/migrations rename the old demo session (`2026-12-12-demo-session.sql`) and optionally move demo students to "D-" matric numbers (`2026-12-12-demo-matric.sql`) so a real upload with the same matric numbers cannot overwrite demo names, gender or SPM grades. Every dataset has a downloadable template; KMK's own exports (student list, lecturer-class list) and BMKPM result files are accepted as-is.
 
 | Dataset | Scope | Notes |
 |---|---|---|

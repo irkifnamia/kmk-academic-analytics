@@ -10,6 +10,7 @@ import { Empty, Restricted, PageHeader, Filters, MultiSelect } from "@/component
 import { pick, picks, named } from "@/lib/multi";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/cinzel";
+import { isDemo } from "@/lib/sessionName";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sijil" };
@@ -82,7 +83,8 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const won = everyone.filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
-  const ses = session.replace(/\D/g, "");
+  // Demo and real sessions of the same years get different numbers: "20262027" and "20262027D".
+  const ses = session.replace(/\D/g, "") + (isDemo(session) ? "D" : "");
   // Two sijil per lecturer at most: Emas / Opal / Amethyst, then Sapphire. A lecturer with only one kind gets only that one.
   // Each kind is numbered in its own series (".../001" and ".../S001"), so a number stays the same whatever filter is used.
   const mainKinds = kinds.filter((k) => k !== "sapphire");

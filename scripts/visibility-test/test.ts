@@ -5,6 +5,11 @@ import { loadStudents, parseStudentFilter, comboOptions, gabText } from "./lib/u
 import { q } from "./lib/db.ts";
 import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
+import { execFileSync } from "node:child_process";
+import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
+
+// run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
+const S = "2026/2027 (demo)";
 
 const mk = (id: number, code: string, role: Role, unit: string | null, jabatan: string | null = null): User =>
   ({ id, code, name: code, role, unit, jabatan, password_is_initial: false, committees: [] });
@@ -68,7 +73,7 @@ for (const [name, u] of [...Object.entries(U), ["KUM as lecturer", KUM_AS_LECT] 
   // 3. Unit page student list, term 2, every unit this role may open
   const units = ["admin", "management"].includes(u.role) ? ["MATEMATIK", "KIMIA"] : u.role === "ketua_jabatan" ? ["MATEMATIK"] : [u.unit!];
   for (const unit of units) {
-    const scope = { session: "2026/2027", term: 2, unit, sis: "", sub: "", jur: "" };
+    const scope = { session: S, term: 2, unit, sis: "", sub: "", jur: "" };
     const { rows, total } = await loadStudents(scope, parseStudentFilter({}), u);
     const want = sorted([...expected(u)].filter((k) => unitOf[k.split("|")[1]] === unit));
     check(`${name} unit ${unit} rows`, sorted(rows.map((r) => `${r.matric}|${r.subject}`)), want);
@@ -83,12 +88,12 @@ for (const [name, u] of [...Object.entries(U), ["KUM as lecturer", KUM_AS_LECT] 
 }
 
 // 4. Kecemerlangan page and its downloads, for everyone who may open it
-const pupils = await loadPupils("2026/2027", 2);
+const pupils = await loadPupils(S, 2);
 for (const [name, u] of Object.entries(U)) {
   const opens = ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees.includes("kecemerlangan");
   if (!opens) continue;
   const units = u.role === "ketua_unit" ? [u.unit!] : null; // the page's unit scope (boardUnits); KJ narrows by jabatan, not tested here
-  const seen = await seenResults("2026/2027", 2, u);
+  const seen = await seenResults(S, 2, u);
   const exp = expected(u);
   for (const combo of ["", "4A", "3A 1B+"]) for (const basis of ["pspm", "tov"]) {
     const f = parseExcel({ combo, basis });
@@ -120,7 +125,7 @@ for (const [name, u] of Object.entries(U)) {
 }
 
 // 5. Category definitions (admin, unit KIMIA covers every student via SK, term 2 PSPM; term 1 TOV)
-const adm = (f: Record<string, string>, term = 2, unit = "KIMIA") => loadStudents({ session: "2026/2027", term, unit, sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.ADM);
+const adm = (f: Record<string, string>, term = 2, unit = "KIMIA") => loadStudents({ session: S, term, unit, sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.ADM);
 const byM = (rows: { matric: string; gab_pspm: string | null; gab_tov: string | null; combo_pspm: string | null; pngk: string | null }[]) => Object.fromEntries(rows.map((r) => [r.matric, [r.gab_pspm, r.combo_pspm, r.gab_tov]]));
 const all2 = await adm({});
 check("categories term 2", byM(all2.rows), {
@@ -138,14 +143,14 @@ check("old link gab=pspm-4a still works", await ms({ gab: "pspm-4a" }), ["S1", "
 check("TOV and PSPM filters together", await ms({ gt: "3a", gp: "3A 1A-" }), ["S5"]);
 // Restricted viewer: Ketua Unit Kimia sees SK for everyone but all four subjects only for class B (S4-S6).
 // Categories filter everyone they see; a detailed combination only matches students whose four subjects they may all see.
-const kuk = async (f: Record<string, string>) => (await loadStudents({ session: "2026/2027", term: 2, unit: "KIMIA", sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.KUK)).rows.map((r) => r.matric).sort();
+const kuk = async (f: Record<string, string>) => (await loadStudents({ session: S, term: 2, unit: "KIMIA", sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.KUK)).rows.map((r) => r.matric).sort();
 check("KU category filter covers all students", await kuk({ gp: "3a" }), ["S2", "S5"]);
 check("KU detailed combination hidden student not matched", await kuk({ gp: "3A 1B+" }), []);
 check("KU detailed combination own student matched", await kuk({ gp: "3A 1A-" }), ["S5"]);
-check("comboOptions start with 4A and 3A", (await comboOptions("2026/2027", 2)).pspm.slice(0, 2).map((o) => o.value), ["4a", "3a"]);
-check("comboOptions list each combination", (await comboOptions("2026/2027", 2)).pspm.slice(2).map((o) => o.value).sort(), ["1A 1A- 1B 1C", "1A 1B 1C 1D", "3A 1A-", "3A 1B+"]);
+check("comboOptions start with 4A and 3A", (await comboOptions(S, 2)).pspm.slice(0, 2).map((o) => o.value), ["4a", "3a"]);
+check("comboOptions list each combination", (await comboOptions(S, 2)).pspm.slice(2).map((o) => o.value).sort(), ["1A 1A- 1B 1C", "1A 1B 1C 1D", "3A 1A-", "3A 1B+"]);
 // Several programs / subjects / classes at once
-const sc = async (sub: string, sis = "") => sorted((await loadStudents({ session: "2026/2027", term: 2, unit: "MATEMATIK", sis, sub, jur: "" }, parseStudentFilter({}), U.ADM)).rows.map((r) => `${r.matric}|${r.subject}`));
+const sc = async (sub: string, sis = "") => sorted((await loadStudents({ session: S, term: 2, unit: "MATEMATIK", sis, sub, jur: "" }, parseStudentFilter({}), U.ADM)).rows.map((r) => `${r.matric}|${r.subject}`));
 check("scope two subjects", await sc("SM,DM"), sorted(["S1|SM", "S2|SM", "S3|SM", "S4|DM", "S5|DM", "S6|DM"]));
 check("scope one subject", await sc("DM"), sorted(["S4|DM", "S5|DM", "S6|DM"]));
 check("filter two classes", await ms({ kelas: "A,B" }), ["S1", "S2", "S3", "S4", "S5", "S6"]);
@@ -166,13 +171,22 @@ check("PNGK several bins", await ms({ pngk: "6,7" }), Object.entries(pngk).filte
 
 // Cells show the combination itself, never a "Lain-lain" label
 check("gabText other combination", [gabText("lain", "2A 2A-"), gabText("lain", null), gabText("3a", "3A 1B+"), gabText("4a", "4A"), gabText(null, null)], ["2A 2A-", "", "3A (near miss)", "4A", ""]);
-const kukSeen = await seenResults("2026/2027", 2, U.KUK);
+const kukSeen = await seenResults(S, 2, U.KUK);
 check("Kecemerlangan export never says Lain-lain", exportRows(namedList(pupils, parseExcel({}), kukSeen).rows.map((p) => ({ p }))).some((r) => JSON.stringify(r).includes("Lain")), false);
 
 // Sijil and senarai penerima: Admin, Pengurusan and JK Sijil only; JK XPRO, Ketua XPRO, KU and KJ no longer
 const JKS = { ...mk(11, "JKS", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["sijil"] };
 const XP = { ...mk(12, "XP", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["xpro", "xpro_ketua"] };
 check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u) => canSijil(u)), [true, true, true, false, false, false, false, false]);
+
+// Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty
+const sess = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by code`);
+check("demo rename: only the demo session, still current", sess.map((r) => `${r.code}|${r.is_current}`), ["2026/2027 (demo)|true"]);
+execFileSync("psql", ["-qc", "insert into academic_session(code) values ('2026/2027')"]);
+check("real 2026/2027 is a separate, empty session", (await loadPupils("2026/2027", 2)).length, 0);
+check("demo session data unchanged after adding the real one", (await loadPupils(S, 2)).length, pupils.length);
+check("session names", [isDemo(S), isDemo("2026/2027"), isRealSession("2026/2027"), isRealSession(S), sessionSlug(S), sessionSlug("2026/2027")],
+  [true, false, true, false, "2026-2027-demo", "2026-2027"]);
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

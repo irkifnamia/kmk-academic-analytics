@@ -5,6 +5,7 @@ import { listHref } from "@/lib/links";
 import { PageHeader, Card, Filters, fmt } from "@/components/ui";
 import { TrendLines, CompareBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
+import { isDemo, SESSION_ORDER } from "@/lib/sessionName";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Trend" };
@@ -17,17 +18,19 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by code`)).map((r) => r.code);
+  const sessions = (await q<{ code: string }>(`select code from academic_session order by ${SESSION_ORDER}`)).map((r) => r.code);
+  // Session-to-session lines compare real sessions with each other, and demo sessions with each other, never one with the other.
+  const trend = sessions.filter((s) => isDemo(s) === isDemo(session)).reverse(); // oldest first
 
   const seriesP = q<{ session: string; term: number; pngs: string; pct4: string; ng: string | null; pct_etr: string | null }>(
     `select st.session, st.term, avg(st.pngs) pngs, 100.0 * avg((st.pngs >= 4)::int) pct4,
             (select avg(ng) from v_result v where v.session = st.session and v.term = st.term) ng,
             (select 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) from v_result v where v.session = st.session and v.term = st.term) pct_etr
-     from student_term st group by st.session, st.term order by st.session, st.term`);
+     from student_term st where st.session = any($1) group by st.session, st.term order by st.session, st.term`, [trend]);
   const byProgP = q<{ session: string; term: number; label: string; pngs: string }>(
     `select st.session, st.term, a.label, avg(st.pngs) pngs from student_term st
      join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric join aliran a on a.code = e.aliran
-     group by 1, 2, 3 order by 1, 2`);
+     where st.session = any($1) group by 1, 2, 3 order by 1, 2`, [trend]);
 
   const subjP = q<{ subject: string; aliran_label: string; ng1: string | null; ng2: string | null; etr1: string | null; etr2: string | null }>(
     `select subject, aliran_label,
@@ -38,8 +41,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
 
   const acrossP = q<{ subject: string; aliran_label: string; session: string; ng: string }>(
     `select subject, aliran_label, session, avg(ng) ng from v_result
-     where term = 2 or not exists (select 1 from result r where r.session = v_result.session and r.exam = 'PSPM2')
-     group by subject, aliran_label, session`);
+     where session = any($1) and (term = 2 or not exists (select 1 from result r where r.session = v_result.session and r.exam = 'PSPM2'))
+     group by subject, aliran_label, session`, [trend]);
 
   const moveP = q<{ b1: number; b2: number; n: number }>(
     `select ${bandSql("a.pngs")} b1, ${bandSql("b.pngs")} b2, count(*)::int n
@@ -61,7 +64,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   };
   const jRows = steps.map((x) => ({ label: x.label, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, jv(x.t, x.k, l, "ng")])), pass: jv(x.t, x.k, null, "pass"), all: jv(x.t, x.k, null, "ng") }));
   const hasDiag = journey.some((j) => j.step !== "P");
-  const pt = (s: { session: string; term: number }) => `${sessions.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
+  const pt = (s: { session: string; term: number }) => `${trend.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
   const points = [...new Set(series.map(pt))];
   const progRows = points.map((p) => ({
     label: p, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, (() => { const r = byProg.find((b) => pt(b) === p && b.label === l); return r ? Number(r.pngs) : null; })()])),
@@ -77,7 +80,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Trend" sub={`Perubahan dari Sem I ke Sem II, dan dari sesi ke sesi.${sessions.length < 2 ? " Perbandingan antara sesi muncul selepas data sesi seterusnya dimuat naik." : ""}`}>
+      <PageHeader title="Trend" sub={`Perubahan dari Sem I ke Sem II, dan dari sesi ke sesi.${trend.length < 2 ? " Perbandingan antara sesi muncul selepas data sesi seterusnya dimuat naik." : ""}`}>
         {sessions.length > 1 && (
           <Filters>
             <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
@@ -149,16 +152,16 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
         </details>
       </Card>
 
-      {sessions.length > 1 && (
+      {trend.length > 1 && (
         <Card className="mt-6" title="Subjek merentas sesi" hint="NG akhir sesi">
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th>Program</th><th>Subjek</th>{sessions.map((s) => <th key={s} className="num">{s}</th>)}</tr></thead>
+              <thead><tr><th>Program</th><th>Subjek</th>{trend.map((s) => <th key={s} className="num">{s}</th>)}</tr></thead>
               <tbody>{acrossKeys.map((k) => {
                 const [lbl, sub] = k.split("|");
                 return (
                   <tr key={k}><td className="text-muted">{SHORT[lbl]}</td><td className="font-semibold text-navy-900">{sub}</td>
-                    {sessions.map((s) => <td key={s} className="num">{fmt.n2(across.find((a) => a.session === s && a.subject === sub && a.aliran_label === lbl)?.ng)}</td>)}</tr>
+                    {trend.map((s) => <td key={s} className="num">{fmt.n2(across.find((a) => a.session === s && a.subject === sub && a.aliran_label === lbl)?.ng)}</td>)}</tr>
                 );
               })}</tbody>
             </table>

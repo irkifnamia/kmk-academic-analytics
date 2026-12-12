@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { USER_COOKIE, VIEW_COOKIE, readUserCookie, readViewAs, pwVersionOf } from "./auth";
 import { q } from "./db";
+import { SESSION_ORDER } from "./sessionName";
 
 export type Role = "admin" | "management" | "ketua_jabatan" | "ketua_unit" | "lecturer";
 export type User = {
@@ -132,6 +133,6 @@ export function staffScope(u: User, alias = "st", firstParam = 1): { sql: string
 
 export const currentSession = cache(async function currentSession(): Promise<string | null> {
   const r = await q<{ code: string }>(
-    `select code from academic_session order by is_current desc, code desc limit 1`);
+    `select code from academic_session order by is_current desc, ${SESSION_ORDER} limit 1`);
   return r[0]?.code ?? null;
 });

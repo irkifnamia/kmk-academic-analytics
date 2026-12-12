@@ -6,10 +6,19 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"; mkdir -p "$work/lib"
-for f in students unit excellence awards multi committees; do
+for f in students unit excellence awards multi committees sessionName; do
   grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards|multi)"#from "./\1.ts"#' > "$work/lib/$f.ts"
 done
 cp "$here/stubs/db.ts" "$here/stubs/session.ts" "$work/lib/"
 cp "$here/test.ts" "$work/test.ts"
-for s in "$repo/db/schema.sql" "$repo/db/seed.sql" "$here/data.sql"; do psql -q -v ON_ERROR_STOP=1 -f "$s" >/dev/null; done
+for s in "$repo/db/schema.sql" "$repo/db/seed.sql" "$here/data.sql" "$repo/db/migrations/2026-12-12-demo-session.sql"; do psql -q -v ON_ERROR_STOP=1 -f "$s" >/dev/null; done
+# Running the rename a second time must change nothing.
+psql -q -v ON_ERROR_STOP=1 -f "$repo/db/migrations/2026-12-12-demo-session.sql" >/dev/null 2>&1
 node "$work/test.ts"
+# Demo matric numbers: every demo student moves to "D-..." with all their rows; nothing is left under the old numbers.
+before="$(psql -tAc "select (select count(*) from result where session like '% (demo)') || '/' || (select count(*) from spm_result) || '/' || (select count(*) from student_term)")"
+psql -q -v ON_ERROR_STOP=1 -f "$repo/db/migrations/2026-12-12-demo-matric.sql" >/dev/null
+psql -q -v ON_ERROR_STOP=1 -f "$repo/db/migrations/2026-12-12-demo-matric.sql" >/dev/null
+after="$(psql -tAc "select (select count(*) from result where session like '% (demo)' and matric like 'D-%') || '/' || (select count(*) from spm_result where matric like 'D-%') || '/' || (select count(*) from student_term where matric like 'D-%')")"
+left="$(psql -tAc "select count(*) from student where matric not like 'D-%'")"
+if [ "$before" = "$after" ] && [ "$left" = "0" ]; then echo "ok   demo matric numbers moved ($after), none left behind"; else echo "FAIL demo matric numbers: before $before, after $after, left $left"; exit 1; fi

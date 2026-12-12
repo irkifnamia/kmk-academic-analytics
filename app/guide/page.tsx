@@ -209,6 +209,7 @@ export default async function GuidePage() {
               <Term t="Lulus (C ke atas)">Peratus pelajar dengan gred C atau lebih tinggi. Digunakan untuk diagnostik dan perbandingan dengan PSPM.</Term>
               <Term t="Taburan gred">Bilangan pelajar bagi setiap gred. Klik pada bar untuk melihat senarai pelajar (jika anda dibenarkan melihat nama).</Term>
               <Term t="Penapis pilihan berbilang">Penapis seperti sistem, subjek, jurusan, unit, jabatan, kelas, program, gred dan gabungan gred membenarkan lebih daripada satu pilihan. Tekan penapis, tandakan pilihan, atau tekan Pilih semua / Kosongkan, kemudian Guna (atau Siap, lalu Tapis di senarai pelajar Unit). Tiada pilihan bermaksud semua. Sesi dan semester kekal satu pilihan. Di Diagnostik, senarai kelas dan nama pelajar dibuka apabila satu subjek dipilih.</Term>
+              <Term t="Sesi demo">Sesi yang bertanda <b>(demo)</b>, contohnya 2026/2027 (demo), ialah data demo untuk rujukan sahaja dan bukan keputusan sebenar. Data sebenar dimuat naik ke sesi sebenar yang berasingan (Admin → Data, + Sesi baharu, contohnya 2026/2027), jadi data demo tidak ditimpa. Muat naik tidak diterima untuk sesi demo. Pilih sesi dalam penapis Sesi di setiap halaman, termasuk Sijil; sijil daripada sesi demo bertulis Sesi 2026/2027 (demo). Sesi sebenar disenaraikan dahulu, dan halaman Trend hanya membandingkan sesi sebenar dengan sesi sebenar (atau demo dengan demo).</Term>
             </dl>
           </Sec>
 

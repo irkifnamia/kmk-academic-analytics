@@ -8,13 +8,14 @@ import DiagCard from "./DiagCard";
 import { REFRESH_SQL } from "@/lib/lecturers";
 
 import { Orbit } from "@/components/ui";
+import { isDemo, isRealSession, SESSION_ORDER } from "@/lib/sessionName";
 export const dynamic = "force-dynamic";
 
 async function createSession(formData: FormData) {
   "use server";
   await requireUser(["admin"]);
   const code = String(formData.get("code") ?? "").trim();
-  if (!/^\d{4}\/\d{4}$/.test(code)) redirect("/admin/data?e=fmt");
+  if (!isRealSession(code)) redirect("/admin/data?e=fmt");
   await q(`insert into academic_session(code) values ($1) on conflict do nothing`, [code]);
   dataChanged();
   redirect(`/admin/data?s=${encodeURIComponent(code)}`);
@@ -48,7 +49,7 @@ async function copyTeaching(formData: FormData) {
 export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string }> }) {
   const user = await requireUser(["admin", "ketua_unit", "lecturer"]);
   const sp = await searchParams;
-  const sessions = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by code desc`);
+  const sessions = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by ${SESSION_ORDER}`);
   const session = sp.s ?? sessions.find((s) => s.is_current)?.code ?? sessions[0]?.code ?? "";
 
   // Diagnostic marks already saved, within what this user may upload
@@ -126,6 +127,11 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
         </div>
       </div>
       {sp.e === "fmt" && <p className="text-sm text-red-600">Format sesi mesti seperti 2027/2028.</p>}
+      {isDemo(session) && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <b>{session}</b> ialah data demo untuk rujukan. Muat naik tidak diterima untuk sesi demo. Untuk data sebenar, cipta sesi {session.replace(" (demo)", "")} dengan + Sesi baharu, muat naik ke sesi itu, kemudian jadikannya sesi semasa.
+        </p>
+      )}
 
       <div className="card overflow-x-auto p-0">
         <table className="tbl">

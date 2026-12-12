@@ -6,6 +6,7 @@ import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, gabText } from "@/lib/unit";
 import { pick, picks } from "@/lib/multi";
+import { sessionSlug } from "@/lib/sessionName";
 
 /** Unit page: download the filtered student list (one row per student × subject) as Excel or CSV. */
 export async function GET(req: NextRequest) {
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     PNGS: r.pngs === null ? "" : Number(r.pngs),
     PNGK: r.pngk === null ? "" : Number(r.pngk),
   }));
-  const name = ["unit", unit.toLowerCase().replace(/\s+/g, "-"), picks(scope.sub).join("-"), picks(sp.kelas).slice(0, 3).join("-").replace(/[^\w-]/g, ""), session.replace("/", "-"), `sem${term}`].filter(Boolean).join("_");
+  const name = ["unit", unit.toLowerCase().replace(/\s+/g, "-"), picks(scope.sub).join("-"), picks(sp.kelas).slice(0, 3).join("-").replace(/[^\w-]/g, ""), sessionSlug(session), `sem${term}`].filter(Boolean).join("_");
   const cols = out.length ? Object.keys(out[0]) : ["Bil"];
 
   if (sp.format === "xlsx") {

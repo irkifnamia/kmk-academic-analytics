@@ -5,6 +5,7 @@ import { tx, dataChanged } from "@/lib/db";
 import { readWorkbook } from "@/lib/importers/excel";
 import { datasetByKey } from "@/lib/importers/datasets";
 import { REFRESH_SQL } from "@/lib/lecturers";
+import { isDemo, isRealSession } from "@/lib/sessionName";
 
 export const maxDuration = 60;
 
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest) {
   const commit = String(form.get("mode")) === "commit";
   if (!ds) return NextResponse.json({ error: "Dataset tidak dikenali." }, { status: 400 });
   if (!(file instanceof File)) return NextResponse.json({ error: "Tiada fail." }, { status: 400 });
-  if (ds.perSession && !/^\d{4}\/\d{4}$/.test(session)) return NextResponse.json({ error: "Pilih sesi dahulu." }, { status: 400 });
+  if (ds.perSession && isDemo(session)) return NextResponse.json({ error: "Sesi demo hanya untuk rujukan, jadi data tidak dimuat naik ke sesi ini. Cipta sesi sebenar (contoh 2026/2027) dengan + Sesi baharu dan muat naik ke sesi itu." }, { status: 400 });
+  if (ds.perSession && !isRealSession(session)) return NextResponse.json({ error: "Pilih sesi dahulu." }, { status: 400 });
 
   try {
     const parsed = await ds.parse(await readWorkbook(await file.arrayBuffer()), session);

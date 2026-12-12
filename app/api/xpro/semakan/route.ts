@@ -5,6 +5,7 @@ import { pick, picks } from "@/lib/multi";
 import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, JURUSAN_ORDER, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { sessionSlug } from "@/lib/sessionName";
 
 /** JK XPRO checking sheet: every lecturer in scope with the figures behind each award, plus the class breakdown. */
 export async function GET(req: NextRequest) {
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
   for (const k of ["ng", "lj"]) ws2.getColumn(k).numFmt = "0.00";
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = `xpro_semakan_${session.replace("/", "-")}_pspm${term}${sub.length ? `_${sub.join("-")}` : units ? `_${units.join("-").replace(/\s+/g, "")}` : ""}.xlsx`;
+  const name = `xpro_semakan_${sessionSlug(session)}_pspm${term}${sub.length ? `_${sub.join("-")}` : units ? `_${units.join("-").replace(/\s+/g, "")}` : ""}.xlsx`;
   await logForCurrent("download", "XPRO: semakan (Excel)", req.nextUrl.pathname + req.nextUrl.search);
   return new NextResponse(buf as ArrayBuffer, { headers: {
     "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${name}"` } });
