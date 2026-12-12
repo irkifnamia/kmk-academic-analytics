@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName, seenResults, namedList, namedNear, gabLabel } from "@/lib/excellence";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import AutoPrint from "./AutoPrint";
@@ -21,7 +21,9 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
   const f = parseFilter(sp);
   const { list, nearShown } = applyFilter(await loadPupils(session, term), f, await (async () => { const v = await boardUnits(user, "kecemerlangan"); return effectiveUnits(v, f, await unitChoices(v)); })());
   const near = sp.list === "near";
-  const items = near ? nearShown : list.map((p) => ({ p, miss: undefined }));
+  // Only the results this user may see by name (same rule as the page)
+  const seen = await seenResults(session, term, user);
+  const items = near ? namedNear(nearShown, seen) : namedList(list, f, seen).rows.map((p) => ({ p, miss: undefined }));
   const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;
   const title = near ? `Near miss (${f.basis === "tov" ? "TOV" : "PSPM"}): 3A + 1 bukan A${f.nmsub ? ` · ${f.nmsub}` : ""}` : f.combo ? `Pelajar ${f.combo}` : "Senarai pelajar";
   const sub = [`Sesi ${session}`, term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV", f.sis ? SISTEM[f.sis] : "Semua sistem", f.cls || null, `${items.length} pelajar`].filter(Boolean).join(" · ");
@@ -49,11 +51,12 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
               <td className="text-center">{i + 1}</td>
               <td><b>{p.name}</b><br /><span className="text-muted">{p.matric}</span></td>
               <td className="text-center">{p.class}</td><td className="text-center">{sistemName(p.aliran_label)}</td>
-              <td className="whitespace-nowrap text-center">{p.combo}</td><td className="text-center">{fmt.n2(p.pngs)}</td>
+              <td className="whitespace-nowrap text-center">{gabLabel(p)}</td><td className="text-center">{fmt.n2(p.pngs)}</td>
               {near && miss && <><td className="text-center font-bold">{miss.subject}</td><td className="text-center">{miss.tov}</td><td className="text-center">{miss.grade}</td></>}
               {p.subjects.map((s) => (
                 <td key={s.subject} className={miss?.subject === s.subject ? "bg-kred-50" : ""}>
-                  <b>{s.subject} {s.grade}</b> <span className="text-muted">(TOV {s.tov ?? "—"})</span><br />{s.lecNames || "—"}
+                  {s.hidden ? <><b>{s.subject}</b> <span className="text-muted">tidak dipaparkan</span></>
+                    : <><b>{s.subject} {s.grade}</b> <span className="text-muted">(TOV {s.tov ?? "—"})</span><br />{s.lecNames || "—"}</>}
                 </td>
               ))}
             </tr>

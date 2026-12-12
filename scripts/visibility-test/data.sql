@@ -8,7 +8,9 @@ insert into staff (id, code, name, unit, role) values
  (6,'KUK','KU KIMIA','KIMIA','ketua_unit'),
  (7,'KJM','KJ MATH','MATEMATIK','ketua_jabatan'),
  (8,'MGT','PENGARAH',null,'management'),
- (9,'NON','NO CLASS','FIZIK','lecturer');
+ (9,'NON','NO CLASS','FIZIK','lecturer'),
+ (10,'JKX','JK KECEMERLANGAN','MATEMATIK','lecturer');
+update staff set committees = '{kecemerlangan}' where id = 10;
 select setval('staff_id_seq', 20);
 insert into class values ('2026/2027','A'),('2026/2027','B');
 insert into enrolment select '2026/2027', t, m, 'M002', c from (values ('S1','A'),('S2','A'),('S3','A'),('S4','B'),('S5','B'),('S6','B')) x(m,c), generate_series(1,2) t;

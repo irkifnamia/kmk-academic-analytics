@@ -1,9 +1,12 @@
 import "server-only";
 import { qc as q } from "./db";
 import { SISTEM, SISTEM_ORDER } from "./awards";
+import { resultScope, unrestricted } from "./students";
+import { GAB, type Gab } from "./unit";
+import type { User } from "./session";
 
 /** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */
-export type Subj = { subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string };
+export type Subj = { subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string; hidden?: boolean };
 export type Pupil = {
   matric: string; name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
   subjects: Subj[]; combo: string; key: number[]; tovCombo: string | null; tovKey: number[] | null;
@@ -108,12 +111,62 @@ export function effectiveUnits(viewer: string[] | null, f: Filter, choices: { co
   return viewer ? sel.filter((u) => viewer.includes(u)) : sel;
 }
 
+/**
+ * Which results this viewer may see by name (same rule as the rest of the site, see lib/students.ts):
+ * null = all; otherwise the set of "matric|subject" keys they may see.
+ */
+export async function seenResults(session: string, term: number, u: User): Promise<Set<string> | null> {
+  if (unrestricted(u)) return null;
+  const rs = resultScope(u, 3, { session: "r.session", matric: "r.matric", subject: "r.subject" });
+  const rows = await q<{ k: string }>(
+    `select r.matric || '|' || r.subject k from v_result r where r.session = $1 and r.term = $2 and ${rs.sql}`, [session, term, ...rs.params]);
+  return new Set(rows.map((r) => r.k));
+}
+
+export type Shown = Pupil & { full: boolean; gab: Gab };
+/** PSPM category, as on the Unit page: 4A, 3A (near miss) or lain-lain. */
+export const gabOf = (p: Pupil): Gab => {
+  const a = p.subjects.filter((s) => s.grade === "A").length;
+  return p.subjects.length === 4 && a === 4 ? "4a" : p.subjects.length === 4 && a === 3 ? "3a" : "lain";
+};
+export const gabLabel = (p: Shown) => (p.full ? p.combo : GAB[p.gab]);
+
+/**
+ * A row as this viewer may see it. Subjects they may not see lose their grade, TOV and lecturer;
+ * the full combination (e.g. "3A 1B+") is kept only when all four subjects are visible, otherwise only the category.
+ */
+export function shown(p: Pupil, seen: Set<string> | null): Shown {
+  if (!seen) return { ...p, full: true, gab: gabOf(p) };
+  const subjects = p.subjects.map((s) => seen.has(`${p.matric}|${s.subject}`) ? s
+    : { ...s, grade: null, point: null, tov: null, tovPoint: null, lecCodes: "", lecNames: "", hidden: true });
+  const full = subjects.every((s) => !s.hidden);
+  return { ...p, subjects, full, gab: gabOf(p), combo: full ? p.combo : "", tovCombo: full ? p.tovCombo : null };
+}
+
+const GAB_ORDER: Gab[] = ["4a", "3a", "lain"];
+/**
+ * The named student list for this viewer. A restricted viewer (Ketua Unit) sees every student who takes their unit's subjects,
+ * but a list picked by combination names only students whose four subjects they may all see (the combination would show the rest),
+ * and rows are ordered by category and PNGS instead of the full combination.
+ */
+export function namedList(list: Pupil[], f: Filter, seen: Set<string> | null) {
+  const rows = list.map((p) => shown(p, seen));
+  if (!seen) return { rows, unnamed: 0 };
+  const named = f.combo ? rows.filter((r) => r.full) : rows;
+  named.sort((a, b) => GAB_ORDER.indexOf(a.gab) - GAB_ORDER.indexOf(b.gab) || Number(b.pngs ?? 0) - Number(a.pngs ?? 0) || a.name.localeCompare(b.name));
+  return { rows: named, unnamed: rows.length - named.length };
+}
+/** Near misses for this viewer: only where they may see the subject that is not A; other subjects masked. */
+export function namedNear(items: { p: Pupil; miss: Subj }[], seen: Set<string> | null) {
+  return items.filter(({ p, miss }) => !seen || seen.has(`${p.matric}|${miss.subject}`)).map(({ p, miss }) => ({ p: shown(p, seen), miss }));
+}
+
 /** Flat rows for CSV / Excel / PDF downloads. Near-miss rows add the subject that is not A. */
-export function exportRows(items: { p: Pupil; miss?: Subj }[], basis?: Basis) {
+export function exportRows(items: { p: Shown; miss?: Subj }[], basis?: Basis) {
   return items.map(({ p, miss }, i) => {
     const row: Record<string, string | number> = {
       "Bil": i + 1, "No. Matrik": p.matric, "Nama": p.name, "Kelas": p.class, "Sistem": sistemName(p.aliran_label),
-      "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "Gabungan PSPM": p.combo, "Gabungan TOV": p.tovCombo ?? "",
+      "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "Gabungan PSPM": gabLabel(p), "Gabungan TOV": p.tovCombo ?? "",
     };
     if (miss) {
       row["Subjek bukan A"] = miss.subject;
@@ -122,7 +175,7 @@ export function exportRows(items: { p: Pupil; miss?: Subj }[], basis?: Basis) {
       row["Pensyarah subjek itu"] = miss.lecNames;
     }
     p.subjects.forEach((s, j) => {
-      row[`Subjek ${j + 1}`] = s.subject; row[`Gred ${j + 1}`] = s.grade ?? ""; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Pensyarah ${j + 1}`] = s.lecNames;
+      row[`Subjek ${j + 1}`] = s.subject; row[`Gred ${j + 1}`] = s.hidden ? "tidak dipaparkan" : s.grade ?? ""; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Pensyarah ${j + 1}`] = s.lecNames;
     });
     return row;
   });

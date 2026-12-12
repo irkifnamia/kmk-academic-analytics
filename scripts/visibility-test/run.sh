@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Role tests for who can see which results (lib/students.ts resultScope / studentScope, lib/unit.ts loadStudents).
+# Role tests for who can see which results (lib/students.ts resultScope / studentScope, lib/unit.ts loadStudents,
+# lib/excellence.ts Kecemerlangan rows and downloads).
 # Needs node 22+ and psql pointed (PGHOST / PGPORT / PGUSER) at an EMPTY scratch database named in PGDATABASE.
 # It loads db/schema.sql, db/seed.sql and made-up students from data.sql. Never point it at the real database.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"; mkdir -p "$work/lib"
-for f in students unit; do
-  grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session)"#from "./\1.ts"#' > "$work/lib/$f.ts"
+for f in students unit excellence awards; do
+  grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards)"#from "./\1.ts"#' > "$work/lib/$f.ts"
 done
 cp "$here/stubs/db.ts" "$here/stubs/session.ts" "$work/lib/"
 cp "$here/test.ts" "$work/test.ts"

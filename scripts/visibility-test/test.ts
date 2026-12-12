@@ -2,6 +2,7 @@
 import { resultScope, studentScope } from "./lib/students.ts";
 import { loadStudents, parseStudentFilter } from "./lib/unit.ts";
 import { q } from "./lib/db.ts";
+import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
 
 const mk = (id: number, code: string, role: Role, unit: string | null, jabatan: string | null = null): User =>
@@ -16,6 +17,8 @@ const U = {
   KJM: mk(7, "KJM", "ketua_jabatan", "MATEMATIK", "MATEMATIK"),
   MGT: mk(8, "MGT", "management", null, null),
   NON: mk(9, "NON", "lecturer", "FIZIK", "SAINS"),
+  // JK Kecemerlangan member: a lecturer who teaches nothing, but plans for the whole college
+  JKX: { ...mk(10, "JKX", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["kecemerlangan"] },
 };
 // A Ketua Unit who switched to "Pensyarah" mode is a lecturer for these rules
 const KUM_AS_LECT = { ...U.KUM, role: "lecturer" as Role, homeRole: "ketua_unit" as Role };
@@ -30,7 +33,7 @@ const STUDENTS = Object.keys(classOf);
 function expected(u: User): Set<string> {
   const out = new Set<string>();
   for (const m of STUDENTS) for (const s of subjOf(m)) {
-    if (["admin", "management", "ketua_jabatan"].includes(u.role)) { out.add(`${m}|${s}`); continue; }
+    if (["admin", "management", "ketua_jabatan"].includes(u.role) || u.committees.includes("kecemerlangan")) { out.add(`${m}|${s}`); continue; }
     const ownSubject = teaching.some(([, sub, st]) => sub === s && st === u.id);
     const ownStudent = teaching.some(([c, , st]) => c === classOf[m] && st === u.id);
     const unitSub = u.role === "ketua_unit" && unitOf[s] === u.unit;
@@ -78,7 +81,44 @@ for (const [name, u] of [...Object.entries(U), ["KUM as lecturer", KUM_AS_LECT] 
   }
 }
 
-// 4. Category definitions (admin, unit KIMIA covers every student via SK, term 2 PSPM; term 1 TOV)
+// 4. Kecemerlangan page and its downloads, for everyone who may open it
+const pupils = await loadPupils("2026/2027", 2);
+for (const [name, u] of Object.entries(U)) {
+  const opens = ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees.includes("kecemerlangan");
+  if (!opens) continue;
+  const units = u.role === "ketua_unit" ? [u.unit!] : null; // the page's unit scope (boardUnits); KJ narrows by jabatan, not tested here
+  const seen = await seenResults("2026/2027", 2, u);
+  const exp = expected(u);
+  for (const combo of ["", "4A", "3A 1B+"]) for (const basis of ["pspm", "tov"]) {
+    const f = parseExcel({ combo, basis });
+    const { list, nearShown } = applyFilter(pupils, f, units);
+    const rows = namedList(list, f, seen).rows;
+    const nearRows = namedNear(nearShown, seen);
+    const all = [...rows.map((p) => ({ p, inList: true })), ...nearRows.map((x) => ({ ...x, inList: false }))];
+    for (const { p, inList } of all) {
+      const four = subjOf(p.matric).every((s) => exp.has(`${p.matric}|${s}`));
+      for (const sj of p.subjects) {
+        const may = exp.has(`${p.matric}|${sj.subject}`);
+        check(`${name} kecemerlangan ${p.matric} ${sj.subject} combo=${combo}`, [!!sj.grade || !!sj.tov || !!sj.lecNames, !!sj.hidden], [may, !may]);
+      }
+      check(`${name} kecemerlangan ${p.matric} full combination`, !!p.combo, four);
+      if (combo && inList) check(`${name} kecemerlangan ${p.matric} named under combo ${combo}`, four, true);
+    }
+    for (const { miss, p } of nearRows) check(`${name} near miss ${p.matric} subject visible`, exp.has(`${p.matric}|${miss.subject}`), true);
+    // Downloads use the same rows
+    for (const r of exportRows(rows.map((p) => ({ p })))) {
+      for (let j = 1; j <= 4; j++) {
+        const k = `${r["No. Matrik"]}|${r[`Subjek ${j}`]}`;
+        check(`${name} download ${k}`, r[`Gred ${j}`] === "tidak dipaparkan", !exp.has(k));
+      }
+    }
+  }
+  // Ketua Unit still sees everyone who takes a unit subject, with categories
+  if (units) check(`${name} kecemerlangan students`, namedList(applyFilter(pupils, parseExcel({}), units).list, parseExcel({}), seen).rows.map((p) => p.matric).sort(),
+    STUDENTS.filter((m) => subjOf(m).some((s) => unitOf[s] === u.unit)).sort());
+}
+
+// 5. Category definitions (admin, unit KIMIA covers every student via SK, term 2 PSPM; term 1 TOV)
 const adm = (f: Record<string, string>, term = 2, unit = "KIMIA") => loadStudents({ session: "2026/2027", term, unit, sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.ADM);
 const byM = (rows: { matric: string; gab_pspm: string | null; gab_tov: string | null; combo_pspm: string | null; pngk: string | null }[]) => Object.fromEntries(rows.map((r) => [r.matric, [r.gab_pspm, r.combo_pspm, r.gab_tov]]));
 const all2 = await adm({});

@@ -15,6 +15,8 @@ Staff log in with a code (3-letter name initials, e.g. `AFJ`) and password. The 
 
 Roles: **Admin** (everything + data), **Pengurusan** (Pengarah/TP: everything), **Ketua Jabatan** (units in own jabatan), **Ketua Unit** (own unit), **Pensyarah** (own classes; others anonymised).
 
+Individual results (lib/students.ts `resultScope`, enforced in SQL on every page and download): a Pensyarah sees the subjects they teach for all students and every subject of students in classes they teach; a Ketua Unit also sees every subject of their unit for all students; Ketua Jabatan, Pengurusan, Admin and JK Kecemerlangan members see everything. Role tests: `scripts/visibility-test/run.sh` (made-up data, scratch database only).
+
 First admin: `npx tsx scripts/admin-sql.mts CODE "FULL NAME" IC` prints the SQL to run once.
 
 ## Data (per session, admin → Data)

@@ -6,10 +6,11 @@ import type { User } from "./session";
  *   1. A lecturer sees the results of the subjects they teach (that session) for every student.
  *   2. A Ketua Unit also sees every subject of their unit for every student.
  *   3. A lecturer (and Ketua Unit) sees every subject only for their own students: students in a class they teach that session.
- * Admin, Pengurusan and Ketua Jabatan: unrestricted.
+ * Admin, Pengurusan, Ketua Jabatan and JK Kecemerlangan members (they plan for the whole college): unrestricted.
  * Each helper takes one SQL parameter: the viewer's staff id (null when unrestricted), so parameter numbering stays fixed.
  */
-export const unrestricted = (u: User) => u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan";
+export const unrestricted = (u: User) =>
+  u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan" || !!u.committees?.includes("kecemerlangan");
 
 type Cols = { session: string; matric: string; subject: string };
 

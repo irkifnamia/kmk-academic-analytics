@@ -2,8 +2,8 @@ import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, type Pupil, type Subj, type Filter } from "@/lib/excellence";
-import { PageHeader, Card, Stat, Filters, Empty, Restricted, fmt } from "@/components/ui";
+import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, seenResults, namedList, namedNear, gabLabel, type Shown, type Subj, type Filter } from "@/lib/excellence";
+import { PageHeader, Card, Stat, Filters, Empty, Restricted, ScopeNote, fmt } from "@/components/ui";
 import { GroupedBars } from "@/components/charts";
 import { PROG_COLOR, GRADE_COLOR } from "@/components/palette";
 
@@ -34,13 +34,14 @@ function ComboChips({ combo }: { combo: string }) {
   );
 }
 
-function SubjectCells({ p, highlight }: { p: Pupil; highlight?: string }) {
+function SubjectCells({ p, highlight }: { p: Shown; highlight?: string }) {
   return (
     <>
       {p.subjects.map((s) => (
         <td key={s.subject} className={`text-left ${highlight === s.subject ? "bg-kred-50" : ""}`}>
           <div className="flex items-center gap-1.5">
-            <span className="w-6 text-xs text-muted">{s.subject}</span><Chip g={s.grade} />
+            <span className="w-6 text-xs text-muted">{s.subject}</span>
+            {s.hidden ? <span className="text-[11px] text-muted" title="Bukan subjek anda dan bukan pelajar kelas anda">tidak dipaparkan</span> : <Chip g={s.grade} />}
           </div>
           <p className="mt-0.5 max-w-36 truncate text-[11px] text-muted" title={s.lecNames}>{s.lecCodes || "—"}</p>
         </td>
@@ -72,7 +73,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f: Filter = parseFilter(sp as Record<string, string | undefined>);
-  const [all, viewer] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan")]);
+  const [all, viewer, seen] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan"), seenResults(session, term, user)]);
   const choices = await unitChoices(viewer);
   const jabatans = [...new Set(choices.map((c) => c.jabatan).filter((j): j is string => !!j))];
   if (f.jab && !jabatans.includes(f.jab)) f.jab = "";
@@ -85,6 +86,9 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const classes = [...new Set(applyFilter(all, { ...f, cls: "", combo: "" }, units).base.map((p) => p.class))].sort();
   if (f.cls && !classes.includes(f.cls)) f.cls = "";
   const { base, list, near, nearShown } = applyFilter(all, f, units);
+  // Counts and charts use everyone; named rows show only the results this viewer may see (lib/excellence.ts namedList)
+  const named = namedList(list, f, seen);
+  const nearNamed = namedNear(nearShown, seen);
 
   const qs = (p: Partial<Filter & { t: string; session: string }>, hash = "") => {
     const v = { session, t: String(term), ...f, ...p } as Record<string, string>;
@@ -217,10 +221,10 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
                 </div>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-navy-900">{f.nmsub ? `Subjek bukan A: ${f.nmsub}` : "Semua near miss"} <span className="font-normal text-muted">· {nearShown.length} pelajar</span></p>
+                  <p className="text-sm font-semibold text-navy-900">{f.nmsub ? `Subjek bukan A: ${f.nmsub}` : "Semua near miss"} <span className="font-normal text-muted">· {nearNamed.length} pelajar</span></p>
                   <Downloads href={dl("near")} />
                 </div>
-                <NearTable items={nearShown} basis={f.basis} />
+                <NearTable items={nearNamed} basis={f.basis} />
               </>
             )}
           </Card>
@@ -229,6 +233,12 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
             hint={<>Disusun ikut gabungan gred, kemudian PNGS. Kod di bawah gred ialah pensyarah subjek itu.{f.combo && <> <Link href={qs({ combo: "" }, "#senarai")} scroll={false} className="font-medium text-navy-700 underline">Papar semua</Link></>}</>}
             action={<Downloads href={dl("all")} />}>
             <div id="senarai" className="scroll-mt-24" />
+            {seen && (
+              <ScopeNote className="mb-3">
+                Gred semua subjek dipaparkan bagi pelajar kelas anda. Bagi pelajar lain, hanya subjek unit anda dan kategori gabungan (4A, 3A near miss, lain-lain) dipaparkan.
+                {named.unnamed > 0 && <> {named.unnamed} pelajar lain dengan gabungan ini tidak dinamakan kerana gabungan penuh mereka mendedahkan gred subjek lain.</>}
+              </ScopeNote>
+            )}
             <div className="-mx-5 overflow-x-auto sm:mx-0">
               <table className="tbl text-sm">
                 <thead><tr>
@@ -236,12 +246,12 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
                   <th className="text-left" colSpan={4}>Gred subjek · pensyarah</th>
                 </tr></thead>
                 <tbody>
-                  {list.slice(0, SHOW).map((p, i) => (
+                  {named.rows.slice(0, SHOW).map((p, i) => (
                     <tr key={p.matric}>
                       <td className="num text-muted">{i + 1}</td>
                       <td className="text-left"><Link href={`/students/${p.matric}`} className="font-medium text-navy-900 hover:underline">{p.name}</Link><p className="text-[11px] text-muted">{p.matric}</p></td>
                       <td className="text-left whitespace-nowrap">{p.class}<p className="text-[11px] text-muted">{sistemName(p.aliran_label)}</p></td>
-                      <td className="text-left whitespace-nowrap"><ComboChips combo={p.combo} /></td>
+                      <td className="text-left whitespace-nowrap">{p.full ? <ComboChips combo={p.combo} /> : <span className="text-xs font-semibold text-navy-900">{gabLabel(p)}</span>}</td>
                       <td className="num">{fmt.n2(p.pngs)}</td>
                       <SubjectCells p={p} />
                     </tr>
@@ -249,7 +259,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
                 </tbody>
               </table>
             </div>
-            {list.length > SHOW && <p className="hint mt-3">Memaparkan {SHOW} daripada {list.length} pelajar. Pilih gabungan, sistem atau kelas, atau muat turun untuk senarai penuh.</p>}
+            {named.rows.length > SHOW && <p className="hint mt-3">Memaparkan {SHOW} daripada {named.rows.length} pelajar. Pilih gabungan, sistem atau kelas, atau muat turun untuk senarai penuh.</p>}
           </Card>
         </>
       )}
@@ -257,7 +267,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   );
 }
 
-function NearTable({ items, basis }: { items: { p: Pupil; miss: Subj }[]; basis: "tov" | "pspm" }) {
+function NearTable({ items, basis }: { items: { p: Shown; miss: Subj }[]; basis: "tov" | "pspm" }) {
   return (
     <div className="-mx-5 mt-2 overflow-x-auto sm:mx-0">
       <table className="tbl text-sm">
