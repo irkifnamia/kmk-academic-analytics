@@ -158,15 +158,15 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         </p>
         <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam}, Sesi {session}</p>
 
-        <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", gap: many ? "2mm" : "3mm", textAlign: "left", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
+        <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", alignItems: "center", gap: many ? "2mm" : "3mm", textAlign: "center", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
           {c.lines.map((l, i) => (
-            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
+            <li key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
           ))}
         </ul>
 
         <div style={{ marginTop: many ? "6mm" : "10mm", lineHeight: 1.55, maxWidth: "150mm" }}>
           <p style={{ fontSize: "13pt", fontWeight: 700, color: "#8a6d10" }}>Tahniah di atas kecemerlangan!</p>
-          <p style={{ marginTop: "1mm", fontSize: "11pt", color: "#3c4383" }}>Semoga terus menjadi pemangkin kemenjadian pelajar<br />dan inspirasi kepada seluruh warga Kolej Matrikulasi Kedah.</p>
+          <p style={{ marginTop: "1mm", fontSize: "10pt", color: "#3c4383" }}>Semoga terus menjadi pemangkin kemenjadian pelajar<br />dan inspirasi kepada seluruh warga Kolej Matrikulasi Kedah.</p>
         </div>
 
         <div style={{ marginTop: "auto", width: "80mm", textAlign: "center", fontSize: "9.5pt", color: "#3c4383" }}>
