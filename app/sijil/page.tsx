@@ -16,19 +16,18 @@ export const metadata = { title: "Sijil" };
 
 type Search = { session?: string; t?: string; sis?: string | string[]; sub?: string | string[]; jur?: string | string[]; code?: string };
 type Line = { kind: AwardKind; text: string };
-type Cert = { no: string; code: string; name: string; subject: string | null; lines: Line[] };
+type Cert = { no: string; code: string; name: string; subjects: string[]; lines: Line[] };
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 /**
- * One line per award won. A lecturer normally teaches one subject, so the subject goes once under the exam
- * ("bagi subjek SP (Fizik)") and each line is "Anugerah Emas · SDS"; Sapphire is per jurusan.
- * If the awards span more than one subject, subject stays null and every line names its subject instead.
+ * The subjects of a lecturer's awards (printed under the name as "Matematik SM025") and one line per award.
+ * A lecturer normally teaches one subject, so each line is "Anugerah Emas · SDS"; Sapphire is per jurusan.
+ * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
-function linesFor(rows: AwardRow[], kinds: AwardKind[], unitOf: Map<string, string | null>): { subject: string | null; lines: Line[] } {
-  const label = (code: string) => `${code}${unitOf.get(code) ? ` (${title(unitOf.get(code)!)})` : ""}`;
+function linesFor(rows: AwardRow[], kinds: AwardKind[], label: (code: string) => string): { subjects: string[]; lines: Line[] } {
   const won = rows.filter((r) => kinds.some((k) => r[k]));
-  const codes = [...new Set(won.map((r) => r.subject))];
+  const codes = [...new Set(won.map((r) => r.subject))].sort();
   const one = codes.length === 1;
   const out: Line[] = [];
   for (const k of kinds) {
@@ -39,7 +38,7 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], unitOf: Map<string, stri
       else out.push({ kind: k, text: `Anugerah ${AWARD_NAME[k]} · ${subj}` });
     }
   }
-  return { subject: one ? label(codes[0]) : null, lines: out };
+  return { subjects: codes.map(label), lines: out };
 }
 
 /** JK Sijil: one printable certificate per lecturer listing all of that lecturer's XPRO awards for the semester, every unit. */
@@ -55,19 +54,23 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 
   // Numbering runs over every recipient in the college for this session and semester (by name),
   // so a lecturer's certificate number stays the same whatever filter is used to print it.
-  const [everyone, subjectRows, director] = await Promise.all([
+  const [everyone, subjectRows, paperRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
+    q<{ subject: string; code: string }>(`select subject, min(code) code from paper where term = $1 group by subject`, [term]),
     q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'PGRH' limit 1`),
   ]);
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
+  const paperOf = new Map(paperRows.map((p) => [p.subject, p.code]));
+  // "Matematik SM025": unit name, then this semester's paper code (the 2-letter code if no paper is set up).
+  const subjectLabel = (code: string) => [unitOf.get(code) ? title(unitOf.get(code)!) : "", paperOf.get(code) ?? code].filter(Boolean).join(" ");
   const won = everyone.filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
   const ses = session.replace(/\D/g, "");
   const certsAll: Cert[] = people.map((p, i) => ({
     no: `xpro/${ses}/S${term}/${String(i + 1).padStart(3, "0")}`, code: p.code, name: p.name,
-    ...linesFor(won.filter((r) => r.staff_id === p.id), kinds, unitOf),
+    ...linesFor(won.filter((r) => r.staff_id === p.id), kinds, subjectLabel),
   }));
 
   // Scope: every unit (kept so the page can be narrowed later). Filters, as on XPRO: sistem, subjek, jurusan.
@@ -139,7 +142,10 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 }
 
 function Certificate({ c, session, exam, signer }: { c: Cert; session: string; exam: string; signer: string }) {
-  const many = c.lines.length > 6;
+  // Spacing tightens as the award list grows so the signature stays inside the frame (the most a lecturer has won is 9 lines).
+  const n = c.lines.length;
+  const tier = n >= 9 ? 2 : n >= 6 ? 1 : 0;
+  const sp = (a: number, b: number, d: number) => `${[a, b, d][tier]}mm`;
   const serif = "'Bricolage Grotesque Variable', sans-serif";
   return (
     <section data-code={c.code} className="cert mx-auto overflow-hidden bg-white shadow-sm print:shadow-none" style={{ width: "210mm", height: "297mm", breakAfter: "page", position: "relative", color: "#1b2266" }}>
@@ -156,30 +162,29 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: "4mm", fontSize: "13pt", fontWeight: 700, letterSpacing: "0.12em" }}>KOLEJ MATRIKULASI KEDAH</p>
         <p style={{ marginTop: "0.5mm", fontSize: "8pt", letterSpacing: "0.14em", color: "#4a5190" }}>KEMENTERIAN PENDIDIKAN MALAYSIA</p>
 
-        <h2 style={{ marginTop: many ? "10mm" : "14mm", fontFamily: "'Cinzel Variable', serif", fontWeight: 700, fontSize: "33pt", lineHeight: 1.1, letterSpacing: "0.04em", color: "#1b2266" }}>Sijil Pencapaian</h2>
+        <h2 style={{ marginTop: sp(14, 10, 8), fontFamily: "'Cinzel Variable', serif", fontWeight: 700, fontSize: "33pt", lineHeight: 1.1, letterSpacing: "0.04em", color: "#1b2266" }}>Sijil Pencapaian</h2>
         <div style={{ marginTop: "5mm", width: "50mm", borderTop: "0.9mm solid #c9a227" }} />
 
-        <p style={{ marginTop: many ? "9mm" : "12mm", fontSize: "12pt", color: "#3c4383" }}>Dengan ini disahkan bahawa</p>
+        <p style={{ marginTop: sp(12, 9, 7), fontSize: "12pt", color: "#3c4383" }}>Dengan ini disahkan bahawa</p>
         <p style={{ marginTop: "5mm", fontFamily: serif, fontWeight: 700, fontSize: c.name.length > 34 ? "18pt" : "21pt", lineHeight: 1.2, maxWidth: "160mm" }}>{c.name}</p>
-        <p style={{ marginTop: "5mm", fontSize: "12pt", lineHeight: 1.5, color: "#3c4383", maxWidth: "150mm" }}>
-          telah menerima anugerah berikut bagi peperiksaan
-        </p>
-        <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam}, Sesi {session}</p>
-        {c.subject && <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>bagi subjek <span style={{ fontWeight: 700, color: "#1b2266" }}>{c.subject}</span></p>}
+        <p style={{ marginTop: sp(5, 4, 3), fontSize: "12pt", color: "#3c4383" }}>pensyarah bagi subjek</p>
+        <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266", maxWidth: "150mm" }}>{c.subjects.join(" dan ")}</p>
+        <p style={{ marginTop: "1mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam.replace(" / ", "/")} Sesi {session}</p>
+        <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
-        <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", gap: many ? "2mm" : "3mm", textAlign: "left", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
+        <ul style={{ marginTop: sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: tier ? "10pt" : "11pt", fontWeight: 600 }}>
           {c.lines.map((l, i) => (
             <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
           ))}
         </ul>
 
-        <div style={{ marginTop: many ? "6mm" : "10mm", lineHeight: 1.55, maxWidth: "150mm" }}>
+        <div style={{ marginTop: sp(10, 6, 5), lineHeight: 1.55, maxWidth: "150mm" }}>
           <p style={{ fontSize: "13pt", fontWeight: 700, color: "#8a6d10" }}>Tahniah di atas kecemerlangan!</p>
           <p style={{ marginTop: "1mm", fontSize: "10pt", color: "#3c4383" }}>Semoga terus menjadi pemangkin kemenjadian pelajar<br />dan inspirasi kepada seluruh warga Kolej Matrikulasi Kedah.</p>
         </div>
 
         <div style={{ marginTop: "auto", width: "80mm", textAlign: "center", fontSize: "9.5pt", color: "#3c4383" }}>
-          <div style={{ height: many ? "12mm" : "16mm" }} />
+          <div style={{ height: sp(16, 10, 8) }} />
           <div style={{ borderTop: "0.3mm solid #1b2266" }} />
           <p style={{ marginTop: "2mm", fontSize: "11pt", fontWeight: 700, color: "#1b2266" }}>{signer || "\u00a0"}</p>
           <p>Pengarah</p>
