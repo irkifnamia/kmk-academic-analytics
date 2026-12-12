@@ -80,14 +80,14 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
 
   const UnitSelect = ({ value, compact }: { value?: string | null; compact?: boolean }) => (
     <select name="unit" defaultValue={value ?? ""} aria-label="Unit"
-      className={compact ? "input min-h-8 w-52 shrink-0 py-1 text-xs" : "input py-1"}>
+      className={compact ? "input min-h-8 w-48 shrink-0 px-2 py-1 text-xs" : "input py-1"}>
       <option value="">—</option>
       {units.map((u) => <option key={u}>{u}</option>)}
     </select>
   );
   const RoleSelect = ({ value, compact }: { value?: Role; compact?: boolean }) => (
     <select name="role" defaultValue={value ?? "lecturer"} aria-label="Peranan"
-      className={compact ? "input min-h-8 w-32 shrink-0 py-1 text-xs" : "input py-1"}>
+      className={compact ? "input min-h-8 w-32 shrink-0 px-2 py-1 text-xs" : "input py-1"}>
       {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
     </select>
   );
@@ -120,7 +120,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       </form>
 
       <div className="card overflow-x-auto p-0">
-        <table className="tbl">
+        <table className="tbl [&_td]:px-2 [&_th]:px-2">
           <thead><tr><th>Kod</th><th>Nama</th><th>Kata laluan</th><th>Peranan & unit</th><th>JK</th><th>Status</th><th>Paparan</th></tr></thead>
           <tbody>
             {users.map((u) => (
@@ -130,20 +130,22 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <td>
                   <form action={resetPw} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={u.id} />
-                    <span className="text-xs text-slate-400">{u.password_is_initial ? "NO KP" : "ditukar"}</span>
-                    <input name="ic" placeholder="NO KP" className="input w-32 py-1 text-xs" />
-                    <button className="text-xs underline">Set semula</button>
+                    <input name="ic" placeholder="NO KP" aria-label="NO KP baharu" className="input min-h-8 w-24 shrink-0 px-2 py-1 text-xs" />
+                    <span className="flex flex-col leading-tight">
+                      <span className="text-[10px] text-slate-400">{u.password_is_initial ? "NO KP" : "ditukar"}</span>
+                      <button className="whitespace-nowrap text-left text-xs underline">Set semula</button>
+                    </span>
                   </form>
                 </td>
                 <td>
                   <form action={save} className="flex flex-nowrap items-center gap-2">
                     <input type="hidden" name="id" value={u.id} />
                     <RoleSelect value={u.role} compact /><UnitSelect value={u.unit} compact />
-                    <button className="btn-ghost min-h-8 py-1 text-xs">Simpan</button>
+                    <button className="btn-ghost min-h-8 px-2 py-1 text-xs">Simpan</button>
                   </form>
                 </td>
                 <td>
-                  <div className="flex gap-1">
+                  <div className="flex w-44 flex-wrap gap-1">
                     {(Object.keys(COMMITTEES) as Committee[]).map((c) => {
                       const on = u.committees.includes(c);
                       return (
