@@ -245,9 +245,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           <StudentForm page={page} f={f} classes={classList} combos={combos} />
           {!unrestricted(user) && (
             <p className="mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-xs text-navy-900">
-              {user.role === "ketua_unit"
-                ? "Anda melihat semua subjek unit anda bagi semua pelajar."
-                : "Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja."}
+              Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja.
               {" "}Gabungan gred (4A, 3A near miss, atau gabungan gred lain seperti 2A 2A-) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan, dan hanya boleh ditapis, jika anda boleh melihat keempat-empat subjek itu.
             </p>
           )}

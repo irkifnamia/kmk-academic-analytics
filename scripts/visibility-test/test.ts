@@ -40,11 +40,11 @@ const STUDENTS = Object.keys(classOf);
 function expected(u: User): Set<string> {
   const out = new Set<string>();
   for (const m of STUDENTS) for (const s of subjOf(m)) {
-    if (["admin", "management", "ketua_jabatan"].includes(u.role) || u.committees.includes("kecemerlangan")) { out.add(`${m}|${s}`); continue; }
+    // Admin, Pengurusan, Ketua Jabatan, Ketua Unit and JK Kecemerlangan: every student, every subject
+    if (["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees.includes("kecemerlangan")) { out.add(`${m}|${s}`); continue; }
     const ownSubject = teaching.some(([, sub, st]) => sub === s && st === u.id);
     const ownStudent = teaching.some(([c, , st]) => c === classOf[m] && st === u.id);
-    const unitSub = u.role === "ketua_unit" && unitOf[s] === u.unit;
-    if (ownSubject || ownStudent || unitSub) out.add(`${m}|${s}`);
+    if (ownSubject || ownStudent) out.add(`${m}|${s}`);
   }
   return out;
 }
@@ -93,7 +93,7 @@ const pupils = await loadPupils(S, 2);
 for (const [name, u] of Object.entries(U)) {
   const opens = ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(u.role) || u.committees.includes("kecemerlangan");
   if (!opens) continue;
-  const units = u.role === "ketua_unit" ? [u.unit!] : null; // the page's unit scope (boardUnits); KJ narrows by jabatan, not tested here
+  const units = null; // the page's unit scope (boardUnits): every unit for everyone who opens Kecemerlangan, KU and KJ included
   const seen = await seenResults(S, 2, u);
   const exp = expected(u);
   for (const combo of ["", "4A", "3A 1B+"]) for (const basis of ["pspm", "tov"]) {
@@ -142,12 +142,15 @@ check("filter PSPM two detailed combinations", await ms({ gp: "1A 1A- 1B 1C,1A 1
 check("filter PSPM category + combination", await ms({ gp: "4a,1A 1B 1C 1D" }), ["S1", "S4", "S6"]);
 check("old link gab=pspm-4a still works", await ms({ gab: "pspm-4a" }), ["S1", "S4"]);
 check("TOV and PSPM filters together", await ms({ gt: "3a", gp: "3A 1A-" }), ["S5"]);
-// Restricted viewer: Ketua Unit Kimia sees SK for everyone but all four subjects only for class B (S4-S6).
+// Restricted viewer: lecturer NON (Fizik) teaches SP to class A, so sees SP for everyone but all four subjects only for class A (S1-S3).
 // Categories filter everyone they see; a detailed combination only matches students whose four subjects they may all see.
+const non = async (f: Record<string, string>) => (await loadStudents({ session: S, term: 2, unit: "FIZIK", sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.NON)).rows.map((r) => r.matric).sort();
+check("lecturer category filter covers all students", await non({ gp: "3a" }), ["S2", "S5"]);
+check("lecturer detailed combination hidden student not matched", await non({ gp: "3A 1A-" }), []);
+check("lecturer detailed combination own student matched", await non({ gp: "3A 1B+" }), ["S2"]);
+// Ketua Unit sees every student and every subject now, so the same filter matches the other unit's students too
 const kuk = async (f: Record<string, string>) => (await loadStudents({ session: S, term: 2, unit: "KIMIA", sis: "", sub: "", jur: "" }, parseStudentFilter(f), U.KUK)).rows.map((r) => r.matric).sort();
-check("KU category filter covers all students", await kuk({ gp: "3a" }), ["S2", "S5"]);
-check("KU detailed combination hidden student not matched", await kuk({ gp: "3A 1B+" }), []);
-check("KU detailed combination own student matched", await kuk({ gp: "3A 1A-" }), ["S5"]);
+check("KU detailed combination matches any student", await kuk({ gp: "3A 1B+" }), ["S2"]);
 check("comboOptions start with 4A and 3A", (await comboOptions(S, 2)).pspm.slice(0, 2).map((o) => o.value), ["4a", "3a"]);
 check("comboOptions list each combination", (await comboOptions(S, 2)).pspm.slice(2).map((o) => o.value).sort(), ["1A 1A- 1B 1C", "1A 1B 1C 1D", "3A 1A-", "3A 1B+"]);
 // Several programs / subjects / classes at once

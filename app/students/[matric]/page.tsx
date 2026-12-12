@@ -68,7 +68,7 @@ export default async function StudentProfile({
       </Restricted>
     );
   }
-  // Only subjects whose results this user may see (own subject, own unit for Ketua Unit, or every subject of their own students)
+  // Only subjects whose results this user may see (lecturers: own subject, or every subject of their own students)
   const rs = resultScope(user, 3);
   const ses34 = s.label === "SES-3|4";
   const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
@@ -170,7 +170,7 @@ export default async function StudentProfile({
 
       {hidden > 0 && (
         <p className="no-print mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-900">
-          {hidden} subjek lain pelajar ini tidak dipaparkan. Anda boleh melihat keputusan subjek yang anda ajar{user.role === "ketua_unit" ? " dan subjek unit anda" : ""}; semua subjek hanya bagi pelajar kelas anda.
+          {hidden} subjek lain pelajar ini tidak dipaparkan. Anda boleh melihat keputusan subjek yang anda ajar; semua subjek hanya bagi pelajar kelas anda.
         </p>
       )}
 

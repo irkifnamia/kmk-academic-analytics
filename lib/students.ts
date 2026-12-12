@@ -4,13 +4,13 @@ import type { User } from "./session";
 /**
  * Visibility of individual student results (grades, marks), enforced in SQL wherever results are served.
  *   1. A lecturer sees the results of the subjects they teach (that session) for every student.
- *   2. A Ketua Unit also sees every subject of their unit for every student.
- *   3. A lecturer (and Ketua Unit) sees every subject only for their own students: students in a class they teach that session.
- * Admin, Pengurusan, Ketua Jabatan and JK Kecemerlangan members (they plan for the whole college): unrestricted.
+ *   2. A lecturer sees every subject only for their own students: students in a class they teach that session.
+ * Admin, Pengurusan, Ketua Jabatan, Ketua Unit and JK Kecemerlangan members: unrestricted (every student, every subject).
+ * Lecturers themselves are scoped separately (staffScope in lib/session.ts: KU own unit, KJ own jabatan).
  * Each helper takes one SQL parameter: the viewer's staff id (null when unrestricted), so parameter numbering stays fixed.
  */
 export const unrestricted = (u: User) =>
-  u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan" || !!u.committees?.includes("kecemerlangan");
+  u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan" || u.role === "ketua_unit" || !!u.committees?.includes("kecemerlangan");
 
 type Cols = { session: string; matric: string; subject: string };
 
@@ -21,9 +21,6 @@ const ownStudent = (c: { session: string; matric: string }, p: string) =>
 /** The viewer teaches this subject (any class) in that session. */
 const ownSubject = (c: Cols, p: string) =>
   `exists (select 1 from teaching t8 where t8.session = ${c.session} and t8.subject = ${c.subject} and t8.staff_id = ${p})`;
-/** The subject belongs to the viewer's own unit. */
-const unitSubject = (c: Cols, p: string) =>
-  `exists (select 1 from subject x8 join staff y8 on y8.unit = x8.unit where x8.code = ${c.subject} and y8.id = ${p})`;
 
 /**
  * May this user see this student's result in this subject? SQL condition on the given columns, one parameter at $firstParam.
@@ -32,9 +29,7 @@ const unitSubject = (c: Cols, p: string) =>
 export function resultScope(u: User, firstParam: number, c: Cols = { session: "v.session", matric: "v.matric", subject: "v.subject" }): { sql: string; params: unknown[] } {
   const p = `$${firstParam}::int`;
   if (unrestricted(u)) return { sql: `${p} is null`, params: [null] };
-  const parts = [ownSubject(c, p), ownStudent(c, p)];
-  if (u.role === "ketua_unit") parts.push(unitSubject(c, p));
-  return { sql: `(${parts.join(" or ")})`, params: [u.id] };
+  return { sql: `(${ownSubject(c, p)} or ${ownStudent(c, p)})`, params: [u.id] };
 }
 
 /**
@@ -45,7 +40,7 @@ export function studentScope(u: User, firstParam: number): { sql: string; params
   const p = `$${firstParam}::int`;
   if (unrestricted(u)) return { sql: `${p} is null`, params: [null] };
   const r: Cols = { session: "r9.session", matric: "r9.matric", subject: "r9.subject" };
-  const subj = [ownSubject(r, p), ...(u.role === "ketua_unit" ? [unitSubject(r, p)] : [])].join(" or ");
+  const subj = ownSubject(r, p);
   return {
     sql: `(${ownStudent({ session: "e.session", matric: "e.matric" }, p)}
            or exists (select 1 from v_roster r9 where r9.session = e.session and r9.matric = e.matric and (${subj})))`,

@@ -96,10 +96,12 @@ export function canBoard(u: User, b: Board) {
 }
 /**
  * Units whose subjects they see on that page. null = all (admin, management, committee leader).
- * Ketua Jabatan: units in their jabatan. Ketua Unit and unit members: their own unit.
+ * Kecemerlangan: Ketua Jabatan and Ketua Unit see every unit too (they see every student's results).
+ * XPRO: Ketua Jabatan sees units in their jabatan; Ketua Unit and unit members their own unit.
  */
 export async function boardUnits(u: User, b: Board): Promise<string[] | null> {
   if (u.role === "admin" || u.role === "management") return null;
+  if (b === "kecemerlangan" && (u.role === "ketua_jabatan" || u.role === "ketua_unit")) return null;
   if (b === "kecemerlangan" ? u.committees?.includes("kecemerlangan") : u.committees?.includes("xpro_ketua")) return null;
   if (u.role === "ketua_jabatan") return (await q<{ code: string }>(`select code from unit where jabatan = $1`, [u.jabatan])).map((r) => r.code);
   return u.unit ? [u.unit] : [];

@@ -233,7 +233,7 @@ export default async function GuidePage() {
           <Sec id="unit" title="Halaman unit">
             <dl>
               <Term t="Tujuan">Analisis prestasi subjek sebuah unit (contoh unit Matematik: AM, DM, SM) mengikut kelas, jurusan, sistem dan pelajar. Nama pensyarah dipaparkan di podium; dalam kedudukan pensyarah, pensyarah hanya melihat namanya sendiri.</Term>
-              <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Dalam senarai pelajar, pensyarah melihat keputusan subjek yang diajarnya bagi semua pelajar, dan semua subjek bagi pelajar kelasnya; Ketua Unit juga melihat semua subjek unitnya bagi semua pelajar. Ketua Jabatan, JK Kecemerlangan, Admin dan Pengurusan melihat semua.</Term>
+              <Term t="Akses">Semua ahli unit (pensyarah dan Ketua Unit): unit sendiri. Ketua Jabatan: unit dalam jabatannya. Admin dan Pengurusan: semua unit. Dalam senarai pelajar, pensyarah melihat keputusan subjek yang diajarnya bagi semua pelajar, dan semua subjek bagi pelajar kelasnya. Ketua Unit, Ketua Jabatan, JK Kecemerlangan, Admin dan Pengurusan melihat semua.</Term>
               <Term t="Kad">Nombor besar ialah PSPM (— jika PSPM belum keluar). Baris kecil di bawah min NG menunjukkan D1 dan D2. Capai sasaran dan lonjakan hanya untuk PSPM kerana kedua-duanya diukur dari TOV ke PSPM; diagnostik tidak mempunyai sasaran atau lonjakan.</Term>
               <Term t="Podium">Tiga tempat teratas pensyarah unit bagi min NG PSPM dan lonjakan PSPM, semua kelas pensyarah digabung, dibundarkan kepada 2 titik perpuluhan. Nilai seri berkongsi tempat. Ini satu-satunya bahagian halaman unit yang memaparkan nama pensyarah, sebagai penghargaan.</Term>
               <Term t="Pergerakan min NG">Min NG TOV → Diagnostik 1 → Diagnostik 2 → PSPM bagi semester yang dipilih: satu garis bagi semua pelajar dan satu garis bagi setiap subjek dan sistem.</Term>
@@ -262,7 +262,7 @@ export default async function GuidePage() {
                 <p>Admin melantik JK XPRO (ikut unit), Ketua JK XPRO, JK Sijil dan JK Kecemerlangan di halaman Pengguna. Setiap JK boleh ada lebih daripada seorang.</p>
                 <p className="mt-1"><b>XPRO:</b> JK XPRO dan Ketua Unit melihat subjek unit sendiri, Ketua Jabatan melihat unit dalam jabatannya, dan Ketua JK XPRO, Admin dan Pengurusan melihat semua.</p>
                 <p className="mt-1"><b>Sijil:</b> hanya JK Sijil, Admin dan Pengurusan boleh melihat dan memuat turun sijil dan senarai penerima, bagi semua unit.</p>
-                <p className="mt-1"><b>Kecemerlangan:</b> JK Kecemerlangan, Admin dan Pengurusan melihat semua pelajar dan semua subjek. Ketua Jabatan melihat pelajar yang mengambil subjek jabatannya. Ketua Unit melihat pelajar yang mengambil subjek unitnya, tetapi gred subjek lain hanya bagi pelajar kelasnya.</p>
+                <p className="mt-1"><b>Kecemerlangan:</b> JK Kecemerlangan, Ketua Unit, Ketua Jabatan, Admin dan Pengurusan melihat semua pelajar dan semua subjek.</p>
               </Term>
               <Term t="Slip pensyarah">Halaman XPRO boleh memuat turun slip pencapaian atau slip perancangan semua pensyarah bagi subjek dalam skop, satu slip setiap muka surat, untuk diedarkan.</Term>
             </dl>
@@ -281,10 +281,10 @@ export default async function GuidePage() {
           <Sec id="paparan" title="Siapa nampak apa">
             <dl>
               <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain.</Term>
-              <Term t="Ketua Jabatan">Semua statistik, nama dan keputusan pelajar. Profil pensyarah: pensyarah dalam jabatannya.</Term>
+              <Term t="Ketua Jabatan">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam jabatannya sahaja.</Term>
               <Term t="JK Sijil">Halaman Sijil: sijil dan senarai penerima anugerah XPRO bagi semua unit. Halaman lain ikut peranan asal.</Term>
               <Term t="JK Kecemerlangan">Semua pelajar dan keputusan semua subjek di semua halaman, kerana jawatankuasa ini merancang program untuk seluruh kolej. Profil pensyarah ikut peranan asal.</Term>
-              <Term t="Ketua Unit">Keputusan semua subjek unitnya bagi semua pelajar, dan semua subjek bagi pelajar kelas yang diajar. Ini juga berlaku di halaman Kecemerlangan. Profil pensyarah: pensyarah dalam unitnya.</Term>
+              <Term t="Ketua Unit">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam unitnya sahaja.</Term>
               <Term t="Pensyarah">Statistik keseluruhan boleh dilihat. Keputusan individu: subjek yang anda ajar bagi semua pelajar, dan subjek lain bagi pelajar kelas yang anda ajar sahaja. Ini berlaku di semua halaman, termasuk Unit, Senarai pelajar, Profil pelajar, Profil pensyarah dan Diagnostik, serta muat turun.</Term>
               <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
             </dl>
