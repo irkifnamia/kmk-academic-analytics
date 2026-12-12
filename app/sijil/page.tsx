@@ -16,22 +16,30 @@ export const metadata = { title: "Sijil" };
 
 type Search = { session?: string; t?: string; sis?: string | string[]; sub?: string | string[]; jur?: string | string[]; code?: string };
 type Line = { kind: AwardKind; text: string };
-type Cert = { no: string; code: string; name: string; lines: Line[] };
+type Cert = { no: string; code: string; name: string; subject: string | null; lines: Line[] };
 
 const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-/** One line per award won: "Anugerah Emas · SP (Fizik) · SDS"; Sapphire per jurusan. */
-function linesFor(rows: AwardRow[], kinds: AwardKind[], unitOf: Map<string, string | null>): Line[] {
+/**
+ * One line per award won. A lecturer normally teaches one subject, so the subject goes once under the exam
+ * ("bagi subjek SP (Fizik)") and each line is "Anugerah Emas · SDS"; Sapphire is per jurusan.
+ * If the awards span more than one subject, subject stays null and every line names its subject instead.
+ */
+function linesFor(rows: AwardRow[], kinds: AwardKind[], unitOf: Map<string, string | null>): { subject: string | null; lines: Line[] } {
+  const label = (code: string) => `${code}${unitOf.get(code) ? ` (${title(unitOf.get(code)!)})` : ""}`;
+  const won = rows.filter((r) => kinds.some((k) => r[k]));
+  const codes = [...new Set(won.map((r) => r.subject))];
+  const one = codes.length === 1;
   const out: Line[] = [];
   for (const k of kinds) {
-    for (const r of rows) {
+    for (const r of won) {
       if (!r[k]) continue;
-      const subj = `${r.subject}${unitOf.get(r.subject) ? ` (${title(unitOf.get(r.subject)!)})` : ""} · ${SISTEM[r.aliran_label] ?? r.aliran_label}`;
+      const subj = `${one ? "" : `${label(r.subject)} · `}${SISTEM[r.aliran_label] ?? r.aliran_label}`;
       if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `Anugerah Sapphire · ${subj} · Jurusan ${jur(c.jurusan)}` });
       else out.push({ kind: k, text: `Anugerah ${AWARD_NAME[k]} · ${subj}` });
     }
   }
-  return out;
+  return { subject: one ? label(codes[0]) : null, lines: out };
 }
 
 /** JK Sijil: one printable certificate per lecturer listing all of that lecturer's XPRO awards for the semester, every unit. */
@@ -59,7 +67,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const ses = session.replace(/\D/g, "");
   const certsAll: Cert[] = people.map((p, i) => ({
     no: `xpro/${ses}/S${term}/${String(i + 1).padStart(3, "0")}`, code: p.code, name: p.name,
-    lines: linesFor(won.filter((r) => r.staff_id === p.id), kinds, unitOf),
+    ...linesFor(won.filter((r) => r.staff_id === p.id), kinds, unitOf),
   }));
 
   // Scope: every unit (kept so the page can be narrowed later). Filters, as on XPRO: sistem, subjek, jurusan.
@@ -157,6 +165,7 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
           telah menerima anugerah berikut bagi peperiksaan
         </p>
         <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam}, Sesi {session}</p>
+        {c.subject && <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>bagi subjek <span style={{ fontWeight: 700, color: "#1b2266" }}>{c.subject}</span></p>}
 
         <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", gap: many ? "2mm" : "3mm", textAlign: "left", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
           {c.lines.map((l, i) => (
