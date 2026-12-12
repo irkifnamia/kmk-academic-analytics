@@ -4,7 +4,7 @@ import ExcelJS from "exceljs";
 import { currentUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
-import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GAB } from "@/lib/unit";
+import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, gabText } from "@/lib/unit";
 import { pick, picks } from "@/lib/multi";
 
 /** Unit page: download the filtered student list (one row per student × subject) as Excel or CSV. */
@@ -33,8 +33,8 @@ export async function GET(req: NextRequest) {
     Lonjakan: r.score === null ? "" : Math.round(Number(r.score) * 100) / 100,
     Band: r.band ?? "",
     "Capai sasaran": r.etr_grade === null ? "Tiada TOV" : !r.pspm ? "" : gradeAtLeast(r.pspm, r.etr_grade) ? "Ya" : "Tidak",
-    "Gabungan TOV": r.gab_tov ? GAB[r.gab_tov] : "", "Gabungan TOV (gred)": r.combo_tov ?? "",
-    "Gabungan PSPM": r.gab_pspm ? GAB[r.gab_pspm] : "", "Gabungan PSPM (gred)": r.combo_pspm ?? "",
+    "Gabungan TOV": gabText(r.gab_tov, r.combo_tov), "Gabungan TOV (gred)": r.combo_tov ?? "",
+    "Gabungan PSPM": gabText(r.gab_pspm, r.combo_pspm), "Gabungan PSPM (gred)": r.combo_pspm ?? "",
     PNGS: r.pngs === null ? "" : Number(r.pngs),
     PNGK: r.pngk === null ? "" : Number(r.pngk),
   }));

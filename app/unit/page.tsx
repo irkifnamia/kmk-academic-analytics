@@ -37,7 +37,11 @@ function Gab({ r, basis }: { r: StudentRow; basis: "pspm" | "tov" }) {
   const g = basis === "pspm" ? r.gab_pspm : r.gab_tov;
   const combo = basis === "pspm" ? r.combo_pspm : r.combo_tov;
   if (!g) return <span className="text-muted">—</span>;
-  const tone = g === "4a" ? "bg-navy-900 text-white" : g === "3a" ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800";
+  // Other combinations show only the grades themselves; hidden when the viewer can't see all four subjects
+  if (g === "lain") return combo
+    ? <span className="whitespace-nowrap rounded-md bg-navy-50 px-1.5 py-0.5 text-[11px] font-bold text-navy-800">{combo}</span>
+    : <span className="text-muted" title="Gabungan penuh dipaparkan hanya jika anda boleh melihat keempat-empat subjek pelajar ini">—</span>;
+  const tone = g === "4a" ? "bg-navy-900 text-white" : "bg-kgold text-navy-950";
   return (
     <span className="inline-flex flex-col items-start leading-tight" title={combo ?? undefined}>
       <span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${tone}`}>{GAB[g]}</span>
@@ -158,6 +162,13 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
           {hasP && <TovMatrix cells={d.matrix} href={(tov, g) => `/unit?${clean({ ...page, tov: tov === "—" ? "tiada" : tov, pspm: g || "semua" })}#pelajar`} />}
 
+          {lkPoints.length > 0 && (
+            <Card title="Lonjakan dan Kekal A pensyarah" className="mt-6"
+              hint={`Setiap titik ialah seorang pensyarah bagi satu subjek (sekurang-kurangnya ${5} pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.${lecNote}`}>
+              <LonjakanKekal points={lkPoints} xRef={hasP && kmk.score !== null ? Number(kmk.score) : null} yRef={hasP && kmk.pct_kekal !== null ? Number(kmk.pct_kekal) : null} />
+            </Card>
+          )}
+
           <Card id="pensyarah" title="Kedudukan pensyarah · PSPM" className="mt-6" hint={`Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`}>
             {!lp.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
               <LecTable rows={lp} me={user.id} cols={[
@@ -169,13 +180,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               ]} />
             )}
           </Card>
-
-          {lkPoints.length > 0 && (
-            <Card title="Lonjakan dan Kekal A pensyarah" className="mt-6"
-              hint={`Setiap titik ialah seorang pensyarah bagi satu subjek (sekurang-kurangnya ${5} pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.${lecNote}`}>
-              <LonjakanKekal points={lkPoints} xRef={hasP && kmk.score !== null ? Number(kmk.score) : null} yRef={hasP && kmk.pct_kekal !== null ? Number(kmk.pct_kekal) : null} />
-            </Card>
-          )}
 
           <Card title="Kedudukan pensyarah · TOV" className="mt-6" hint={`Disusun ikut min NG TOV pelajar dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.${lecNote}`}>
             <LecTable rows={lt} me={user.id} cols={[
@@ -244,7 +248,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               {user.role === "ketua_unit"
                 ? "Anda melihat semua subjek unit anda bagi semua pelajar."
                 : "Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja."}
-              {" "}Gabungan gred (4A, 3A near miss, lain-lain) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan, dan hanya boleh ditapis, jika anda boleh melihat keempat-empat subjek itu.
+              {" "}Gabungan gred (4A, 3A near miss, atau gabungan gred lain seperti 2A 2A-) dikira daripada empat subjek pelajar; gred penuh setiap gabungan hanya dipaparkan, dan hanya boleh ditapis, jika anda boleh melihat keempat-empat subjek itu.
             </p>
           )}
           <p className="mt-4 text-sm text-muted"><span className="font-semibold text-navy-900">{students.total}</span> baris
@@ -279,7 +283,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                 <thead className="sticky top-0 z-10 bg-white"><tr>
                   <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
                   <th>D1</th><th>D2</th><th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th>
-                  <th title="Gabungan gred empat subjek: 4A, 3A (near miss) atau lain-lain">Gabungan TOV</th><th>Gabungan PSPM</th>
+                  <th title="Gabungan gred empat subjek: 4A, 3A (near miss) atau gabungan gred itu sendiri">Gabungan TOV</th><th>Gabungan PSPM</th>
                   <th className="num">PNGS</th><th className="num">PNGK</th></tr></thead>
                 <tbody>{students.rows.map((r) => (
                   <tr key={r.matric + r.subject}>

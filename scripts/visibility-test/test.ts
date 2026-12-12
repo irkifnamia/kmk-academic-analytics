@@ -1,6 +1,6 @@
 // Role tests for result visibility. Run with scripts/visibility-test/run.sh (made-up data only).
 import { resultScope, studentScope } from "./lib/students.ts";
-import { loadStudents, parseStudentFilter, comboOptions } from "./lib/unit.ts";
+import { loadStudents, parseStudentFilter, comboOptions, gabText } from "./lib/unit.ts";
 import { q } from "./lib/db.ts";
 import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
@@ -162,6 +162,11 @@ const bin6 = (await adm({ pngk: "6" })).rows.map((r) => r.matric).sort();
 check("filter PNGK 3.75-3.99", bin6, Object.entries(pngk).filter(([, v]) => Number(v) >= 3.75 && Number(v) < 4).map(([m]) => m).sort());
 check("bad filter values ignored", parseStudentFilter({ gp: "x'; drop", gt: "4A", pngk: "99" }).gp + parseStudentFilter({ gt: "4A", pngk: "99,x" }).gt + parseStudentFilter({ pngk: "99" }).pngk, "");
 check("PNGK several bins", await ms({ pngk: "6,7" }), Object.entries(pngk).filter(([, v]) => Number(v) >= 3.75).map(([m]) => m).sort());
+
+// Cells show the combination itself, never a "Lain-lain" label
+check("gabText other combination", [gabText("lain", "2A 2A-"), gabText("lain", null), gabText("3a", "3A 1B+"), gabText("4a", "4A"), gabText(null, null)], ["2A 2A-", "", "3A (near miss)", "4A", ""]);
+const kukSeen = await seenResults("2026/2027", 2, U.KUK);
+check("Kecemerlangan export never says Lain-lain", exportRows(namedList(pupils, parseExcel({}), kukSeen).rows.map((p) => ({ p }))).some((r) => JSON.stringify(r).includes("Lain")), false);
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

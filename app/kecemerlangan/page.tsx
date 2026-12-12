@@ -226,7 +226,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
             <div id="senarai" className="scroll-mt-24" />
             {seen && (
               <ScopeNote className="mb-3">
-                Gred semua subjek dipaparkan bagi pelajar kelas anda. Bagi pelajar lain, hanya subjek unit anda dan kategori gabungan (4A, 3A near miss, lain-lain) dipaparkan.
+                Gred semua subjek dipaparkan bagi pelajar kelas anda. Bagi pelajar lain, hanya subjek unit anda dan kategori 4A atau 3A (near miss) dipaparkan; gabungan gred lain tidak dipaparkan.
                 {named.unnamed > 0 && <> {named.unnamed} pelajar lain dengan gabungan ini tidak dinamakan kerana gabungan penuh mereka mendedahkan gred subjek lain.</>}
               </ScopeNote>
             )}

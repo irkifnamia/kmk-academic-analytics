@@ -208,8 +208,13 @@ export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) =>
  * 4A = all four subjects A; 3A = near miss, exactly three A and one subject below A; lain = any other complete set of four grades.
  * Judged on the PSPM grades, or on the TOV grades (starting point, known before PSPM). Incomplete sets have no category.
  */
-export const GAB = { "4a": "4A", "3a": "3A (near miss)", lain: "Lain-lain" } as const;
+export const GAB = { "4a": "4A", "3a": "3A (near miss)", lain: "" } as const;
 export type Gab = keyof typeof GAB;
+/**
+ * What a gabungan cell shows: "4A", "3A (near miss)", or for every other set of four grades the combination itself
+ * (e.g. "2A 2A-"), never a "lain-lain" label. Empty when the viewer may not see all four subjects of such a student.
+ */
+export const gabText = (g: Gab | null, combo: string | null) => (!g ? "" : g === "lain" ? combo ?? "" : GAB[g]);
 /** A full combination such as "3A 1A- 1B+" (counts, best grade first). */
 const COMBO_RE = /^[1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G)( [1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G))*$/;
 const gabValue = (x: string) => x === "4a" || x === "3a" || (COMBO_RE.test(x) && x !== "4A");

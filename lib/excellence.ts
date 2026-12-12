@@ -128,12 +128,12 @@ export async function seenResults(session: string, term: number, u: User): Promi
 }
 
 export type Shown = Pupil & { full: boolean; gab: Gab };
-/** PSPM category, as on the Unit page: 4A, 3A (near miss) or lain-lain. */
+/** PSPM category, as on the Unit page: 4A, 3A (near miss) or any other set of four (shown as the combination itself). */
 export const gabOf = (p: Pupil): Gab => {
   const a = p.subjects.filter((s) => s.grade === "A").length;
   return p.subjects.length === 4 && a === 4 ? "4a" : p.subjects.length === 4 && a === 3 ? "3a" : "lain";
 };
-export const gabLabel = (p: Shown) => (p.full ? p.combo : GAB[p.gab]);
+export const gabLabel = (p: Shown) => (p.full ? p.combo : GAB[p.gab] || "—");
 
 /**
  * A row as this viewer may see it. Subjects they may not see lose their grade, TOV and lecturer;

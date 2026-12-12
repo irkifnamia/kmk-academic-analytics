@@ -48,7 +48,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
   ].filter(Boolean).join(" · ");
   const back = `/unit?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][])}#pelajar`;
   const head = `Senarai pelajar · Unit ${title(unit)}`;
-  const gab = (g: keyof typeof GAB | null, combo: string | null) => (g ? <>{GAB[g]}{combo && g !== "4a" ? <><br /><span className="text-muted">{combo}</span></> : null}</> : "—");
+  const gab = (g: keyof typeof GAB | null, combo: string | null) => (!g ? "—" : g === "lain" ? combo || "—" : <>{GAB[g]}{combo && g !== "4a" ? <><br /><span className="text-muted">{combo}</span></> : null}</>);
   const mk = (gr: string | null, m: string | null) => (gr ? `${gr}${m === null ? "" : ` (${fmt.n0(m)})`}` : "—");
 
   return (
