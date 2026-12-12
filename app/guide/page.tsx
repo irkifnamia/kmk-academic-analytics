@@ -280,7 +280,7 @@ export default async function GuidePage() {
 
           <Sec id="paparan" title="Siapa nampak apa">
             <dl>
-              <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain.</Term>
+              <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain: tekan ikon mata di halaman Pengguna.</Term>
               <Term t="Ketua Jabatan">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam jabatannya sahaja.</Term>
               <Term t="JK Sijil">Halaman Sijil: sijil dan senarai penerima anugerah XPRO bagi semua unit. Halaman lain ikut peranan asal.</Term>
               <Term t="JK Kecemerlangan">Semua pelajar dan keputusan semua subjek di semua halaman, kerana jawatankuasa ini merancang program untuk seluruh kolej. Profil pensyarah ikut peranan asal.</Term>

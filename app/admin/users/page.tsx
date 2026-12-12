@@ -78,14 +78,16 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
      where ($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or unit ilike '%' || $1 || '%')
      order by array_position(array['admin','management','ketua_jabatan','ketua_unit','lecturer'], role), unit nulls first, name`, [s]);
 
-  const UnitSelect = ({ value }: { value?: string | null }) => (
-    <select name="unit" defaultValue={value ?? ""} className="input py-1">
+  const UnitSelect = ({ value, compact }: { value?: string | null; compact?: boolean }) => (
+    <select name="unit" defaultValue={value ?? ""} aria-label="Unit"
+      className={compact ? "input min-h-8 w-52 shrink-0 py-1 text-xs" : "input py-1"}>
       <option value="">—</option>
       {units.map((u) => <option key={u}>{u}</option>)}
     </select>
   );
-  const RoleSelect = ({ value }: { value?: Role }) => (
-    <select name="role" defaultValue={value ?? "lecturer"} className="input py-1">
+  const RoleSelect = ({ value, compact }: { value?: Role; compact?: boolean }) => (
+    <select name="role" defaultValue={value ?? "lecturer"} aria-label="Peranan"
+      className={compact ? "input min-h-8 w-32 shrink-0 py-1 text-xs" : "input py-1"}>
       {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
     </select>
   );
@@ -96,7 +98,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
         <h1 className="page-title">Pengguna</h1><Orbit />
         <p className="mt-1 text-sm text-muted">
           Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, TP).
-          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri. Tekan <b>Lihat sebagai</b> untuk melihat laman tepat seperti pengguna itu.
+          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri. Tekan ikon mata di lajur Paparan untuk melihat laman tepat seperti pengguna itu.
         </p>
       </div>
       {ok === "add" && <p className="text-sm text-green-700">✓ Akaun dicipta. Kod log masuk: <b>{code}</b>, kata laluan pertama = NO KP.</p>}
@@ -119,25 +121,25 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
 
       <div className="card overflow-x-auto p-0">
         <table className="tbl">
-          <thead><tr><th>Kod</th><th>Nama</th><th>Peranan & unit</th><th>Kata laluan</th><th>JK</th><th>Status</th><th>Paparan</th></tr></thead>
+          <thead><tr><th>Kod</th><th>Nama</th><th>Kata laluan</th><th>Peranan & unit</th><th>JK</th><th>Status</th><th>Paparan</th></tr></thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className={u.active ? "" : "opacity-40"}>
                 <td className="font-mono font-medium">{u.code}</td>
                 <td>{u.name}</td>
                 <td>
-                  <form action={save} className="flex gap-2">
-                    <input type="hidden" name="id" value={u.id} />
-                    <RoleSelect value={u.role} /><UnitSelect value={u.unit} />
-                    <button className="btn-ghost">Simpan</button>
-                  </form>
-                </td>
-                <td>
                   <form action={resetPw} className="flex items-center gap-2">
                     <input type="hidden" name="id" value={u.id} />
                     <span className="text-xs text-slate-400">{u.password_is_initial ? "NO KP" : "ditukar"}</span>
                     <input name="ic" placeholder="NO KP" className="input w-32 py-1 text-xs" />
                     <button className="text-xs underline">Set semula</button>
+                  </form>
+                </td>
+                <td>
+                  <form action={save} className="flex flex-nowrap items-center gap-2">
+                    <input type="hidden" name="id" value={u.id} />
+                    <RoleSelect value={u.role} compact /><UnitSelect value={u.unit} compact />
+                    <button className="btn-ghost min-h-8 py-1 text-xs">Simpan</button>
                   </form>
                 </td>
                 <td>
@@ -166,7 +168,11 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                   {u.active && u.id !== me.id && (
                     <form method="post" action="/viewas">
                       <input type="hidden" name="id" value={u.id} />
-                      <button className="btn-ghost whitespace-nowrap py-1 text-xs" title={`Lihat laman seperti yang dilihat oleh ${u.name}`}>Lihat sebagai</button>
+                      <button className="btn-ghost min-h-8 p-1.5" title={`Lihat sebagai ${u.name}`} aria-label={`Lihat sebagai ${u.name}`}>
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+                        </svg>
+                      </button>
                     </form>
                   )}
                 </td>
