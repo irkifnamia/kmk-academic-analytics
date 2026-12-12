@@ -16,7 +16,8 @@ export const metadata = { title: "Sijil" };
 
 type Search = { session?: string; t?: string; sis?: string | string[]; sub?: string | string[]; jur?: string | string[]; code?: string };
 type Line = { kind: AwardKind; text: string };
-type Cert = { no: string; code: string; name: string; subjects: string[]; lines: Line[] };
+/** sap: the Sapphire sijil (its own certificate); otherwise the Emas / Opal / Amethyst sijil. */
+type Cert = { no: string; code: string; name: string; sap: boolean; subjects: string[]; lines: Line[] };
 
 // Sistem on the certificate, by semester: PSPM I/III gives "SDS Semester 1", "SES Semester 1" (SES 1|2, first year)
 // and "SES Semester 3" (SES 3|4, second year); PSPM II/IV gives Semester 2, 2 and 4. Filters and the recipient list keep SDS / SES 1|2 / SES 3|4.
@@ -26,8 +27,9 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 
 /**
  * The subjects of a lecturer's awards (printed under the name as "Matematik (SM)") and one line per award.
- * A lecturer normally teaches one subject, so each line is "Emas · Melebihi Min BMKPM · SDS Semester 2";
- * Sapphire is per jurusan: "Sapphire · Lima Min Tertinggi Dalam Jurusan · Jurusan Sains Hayat · SES Semester 4".
+ * Each lecturer gets up to two sijil. The first lists Emas, Opal and Amethyst, one line each, e.g.
+ * "Emas · Melebihi Min BMKPM · SDS Semester 2". The Sapphire sijil prints "Sapphire · Lima Min Tertinggi Dalam Jurusan"
+ * once as a heading and then one line per jurusan won, e.g. "Jurusan Sains Hayat · SES Semester 4".
  * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
 /** The reason printed after each award name on the certificate. */
@@ -47,7 +49,7 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], term: number, label: (co
     for (const r of won) {
       if (!r[k]) continue;
       const subj = `${one ? "" : `${label(r.subject)} · `}${sistemOnCert(r.aliran_label, term)}`;
-      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · Jurusan ${title(c.jurusan)} · ${subj}` });
+      if (k === "sapphire") for (const c of r.sap.filter((c) => c.won)) out.push({ kind: k, text: `Jurusan ${title(c.jurusan)} · ${subj}` });
       else out.push({ kind: k, text: `${AWARD_NAME[k]} · ${REASON[k]} · ${subj}` });
     }
   }
@@ -81,10 +83,19 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
   const ses = session.replace(/\D/g, "");
-  const certsAll: Cert[] = people.map((p, i) => ({
-    no: `xpro/${ses}/S${term}/${String(i + 1).padStart(3, "0")}`, code: p.code, name: p.name,
-    ...linesFor(won.filter((r) => r.staff_id === p.id), kinds, term, subjectLabel),
-  }));
+  // Two sijil per lecturer at most: Emas / Opal / Amethyst, then Sapphire. A lecturer with only one kind gets only that one.
+  // Each kind is numbered in its own series (".../001" and ".../S001"), so a number stays the same whatever filter is used.
+  const mainKinds = kinds.filter((k) => k !== "sapphire");
+  const build = (sap: boolean) => {
+    const ks: AwardKind[] = sap ? ["sapphire"] : mainKinds;
+    const who = people.filter((p) => won.some((r) => r.staff_id === p.id && ks.some((k) => r[k])));
+    return new Map(who.map((p, i): [number, Cert] => [p.id, {
+      no: `xpro/${ses}/S${term}/${sap ? "S" : ""}${String(i + 1).padStart(3, "0")}`, code: p.code, name: p.name, sap,
+      ...linesFor(won.filter((r) => r.staff_id === p.id), ks, term, subjectLabel),
+    }]));
+  };
+  const mainCerts = build(false), sapCerts = build(true);
+  const certsAll: Cert[] = people.flatMap((p) => [mainCerts.get(p.id), sapCerts.get(p.id)].filter((c): c is Cert => !!c));
 
   // Scope: every unit (kept so the page can be narrowed later). Filters, as on XPRO: sistem, subjek, jurusan.
   // They choose whose certificates are shown; each certificate still lists all of that lecturer's awards.
@@ -98,8 +109,11 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const matched = byJurusan(scopedAll.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr).filter(hasAward);
   const inScope = new Set(matched.map((r) => r.code));
   const bySub = certsAll.filter((c) => inScope.has(c.code));
+  const lecturers = [...new Map(bySub.map((c) => [c.code, c])).values()];
   const code = bySub.some((c) => c.code === sp.code) ? sp.code! : "";
   const certs = bySub.filter((c) => !code || c.code === code);
+  const nSap = certs.filter((c) => c.sap).length;
+  const nPeople = new Set(certs.map((c) => c.code)).size;
 
   const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
   const examShort = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
@@ -114,7 +128,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
       <style>{`@media print { @page { size: A4 portrait; margin: 0; } html, body { background: #fff !important; } }`}</style>
       <div className="no-print">
         <PageHeader title="Sijil"
-          sub={<>Untuk JK Sijil. Satu sijil bagi setiap pensyarah penerima anugerah XPRO, semua unit. A4 menegak, satu muka surat setiap sijil. {exam}.</>}>
+          sub={<>Untuk JK Sijil. Sehingga dua sijil bagi setiap pensyarah penerima anugerah XPRO (Emas / Opal / Amethyst, dan Sapphire), semua unit. A4 menegak, satu muka surat setiap sijil. {exam}.</>}>
           <Filters>
             {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
             <select name="t" defaultValue={String(term)} className="input">
@@ -133,13 +147,13 @@ export default async function XproCertificates({ searchParams }: { searchParams:
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Senarai penerima</span>
           </Link>
         </div>
-        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil{scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
-        {bySub.length > 1 && (
+        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
+        {lecturers.length > 1 && (
           <details className="rounded-xl border border-line bg-white p-3 text-sm">
             <summary className="cursor-pointer font-medium text-navy-900">Pilih seorang pensyarah {code && `(${code})`}</summary>
             <div className="mt-2 flex flex-wrap gap-1">
               <Link href={link({ code: "" })} className={`rounded-full border px-2.5 py-1 text-xs ${!code ? "border-navy-900 bg-navy-900 text-white" : "border-line"}`}>Semua</Link>
-              {bySub.map((c) => <Link key={c.code} href={link({ code: c.code })} title={c.name} className={`rounded-full border px-2.5 py-1 text-xs ${c.code === code ? "border-navy-900 bg-navy-900 text-white" : "border-line"}`}>{c.code}</Link>)}
+              {lecturers.map((c) => <Link key={c.code} href={link({ code: c.code })} title={c.name} className={`rounded-full border px-2.5 py-1 text-xs ${c.code === code ? "border-navy-900 bg-navy-900 text-white" : "border-line"}`}>{c.code}</Link>)}
             </div>
           </details>
         )}
@@ -147,7 +161,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 
       {!certs.length ? <Empty>Tiada penerima anugerah untuk pilihan ini.</Empty> : (
         <div className="space-y-6 overflow-x-auto pb-2 print:space-y-0 print:overflow-visible print:pb-0">
-          {certs.map((c) => <Certificate key={c.code} c={c} session={session} exam={exam} signer={signer} />)}
+          {certs.map((c) => <Certificate key={c.no} c={c} session={session} exam={exam} signer={signer} />)}
         </div>
       )}
     </>
@@ -155,8 +169,9 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 }
 
 function Certificate({ c, session, exam, signer }: { c: Cert; session: string; exam: string; signer: string }) {
-  // Spacing tightens as the award list grows so the signature stays inside the frame (the most a lecturer has won is 9 lines).
-  const n = c.lines.length;
+  // Spacing tightens as the award list grows so the signature stays inside the frame. Since the split into two sijil
+  // the most lines on one sijil is 4 (Emas / Opal / Amethyst) or 5 (Sapphire), so the full spacing is used; the tiers stay as a safety net.
+  const n = c.lines.length + (c.sap ? 2 : 0); // the Sapphire heading takes about two lines
   const tier = n >= 9 ? 2 : n >= 6 ? 1 : 0;
   const sp = (a: number, b: number, d: number) => `${[a, b, d][tier]}mm`;
   const serif = "'Bricolage Grotesque Variable', sans-serif";
@@ -185,11 +200,23 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: "1mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam.replace(" / ", "/")} Sesi {session}</p>
         <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
-        {/* The list is always 11pt. It may run 5mm wider than the text column on each side, so the longest Sapphire line
-            (about 159mm of text) stays on one line; anything longer continues on a second line under the text, not the medal. */}
-        <ul style={{ marginTop: sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: "11pt", fontWeight: 600, width: "max-content", maxWidth: "172mm" }}>
+        {/* Sapphire sijil: the award and its reason once, as a heading, then one line per jurusan. */}
+        {c.sap && (
+          <div style={{ marginTop: sp(8, 6, 5), display: "flex", alignItems: "center", gap: "2.5mm" }}>
+            <AwardIcon kind="sapphire" className="h-[6.5mm] w-[6.5mm] shrink-0" />
+            <span style={{ fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>Sapphire · {REASON.sapphire}</span>
+          </div>
+        )}
+        {/* The list is always 11pt. It may run 5mm wider than the text column on each side; a longer line
+            (for example a lecturer with more than one subject) continues on a second line under the text, not the marker. */}
+        <ul style={{ marginTop: c.sap ? "4mm" : sp(8, 6, 5), display: "flex", flexDirection: "column", gap: sp(3, 2, 1.2), textAlign: "left", fontSize: "11pt", fontWeight: 600, width: "max-content", maxWidth: "172mm" }}>
           {c.lines.map((l, i) => (
-            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" /><span>{l.text}</span></li>
+            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}>
+              {c.sap
+                ? <span aria-hidden style={{ width: "5mm", textAlign: "center", color: "#c9a227", fontSize: "8pt", flexShrink: 0 }}>◆</span>
+                : <AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />}
+              <span>{l.text}</span>
+            </li>
           ))}
         </ul>
 
