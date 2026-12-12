@@ -17,7 +17,7 @@ function ViewTracker() {
   return null;
 }
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; jkOnly?: boolean; unit?: boolean };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; sijil?: boolean; jkOnly?: boolean; unit?: boolean };
 
 /** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
 function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
@@ -55,6 +55,7 @@ const I = {
   key: "M15 7a4 4 0 1 1-3.5 6L3 21v-3h3v-3h3l2.5-2.5A4 4 0 0 1 15 7z",
   out: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  cert: "M4 4h16v12H4zM8 8h8M8 11h5M15 16v5l2-1.5 2 1.5v-5",
   award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 13.9 7 22l5-3 5 3-1.2-8.1",
   star: "m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   unit: "M3 21h18M5 21V8l7-4 7 4v13M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
@@ -88,6 +89,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
     ...(user.kecemerlangan ? [{ href: "/kecemerlangan", label: "Kecemerlangan", icon: I.star }] : []),
+    ...(user.sijil ? [{ href: "/sijil", label: "Sijil XPRO", short: "Sijil", icon: I.cert }] : []),
     { href: "/guide", label: "Panduan", icon: I.guide },
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)

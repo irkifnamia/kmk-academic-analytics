@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { requireUser, currentSession, canBoard, canSijil, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, jur, sapText, JURUSAN_ORDER, hasAward, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { MultiSelect, PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
@@ -59,6 +59,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   if (!canBoard(user, "xpro"))
     return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK XPRO unit anda di halaman Pengguna.</Restricted>;
+  const sijil = canSijil(user); // sijil and the recipient list: JK Sijil, Admin, Pengurusan only
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
@@ -139,12 +140,15 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
       {rows.length > 0 && (
         <div className="no-print mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Link href={`/xpro/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`} target="_blank" rel="noopener" className={XBTN}>
+          {/* Sijil and the official recipient list belong to JK Sijil (with Admin and Pengurusan) */}
+          {sijil && <>
+          <Link href={`/sijil/senarai?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`} target="_blank" rel="noopener" className={XBTN}>
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg><span>Senarai penerima</span>
           </Link>
-          <Link href={`/xpro/sijil?session=${encodeURIComponent(session)}&t=${term}${sub1 ? `&sub=${sub1}` : ""}`} className={XBTN}>
+          <Link href={`/sijil?session=${encodeURIComponent(session)}&t=${term}${sub1 ? `&sub=${sub1}` : ""}`} className={XBTN}>
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="9" r="6" /><path d="M8.5 14 7 22l5-3 5 3-1.5-8" /></svg><span>Sijil pencapaian</span>
           </Link>
+          </>}
           {(["pencapaian", "perancangan"] as const).map((k) => (
             <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub1 ? `&sub=${sub1}` : ""}${sys1.length === 1 ? `&sys=${sys1[0]}` : ""}`} className={XBTN}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Slip {k}</span>
@@ -252,6 +256,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             <XproCheck rows={check} kinds={kinds} names={AWARD_NAME} colors={{ emas: AWARD_STYLE.emas.edge, opal: AWARD_STYLE.opal.edge, amethyst: AWARD_STYLE.amethyst.edge, sapphire: AWARD_STYLE.sapphire.fill }} />
           </Card>
 
+          {sijil && (
           <Card className="mt-8" title="Senarai penerima" hint={`${recipients.length} anugerah kepada ${people(recipients).size} pensyarah. ${user.role !== "lecturer" ? " Klik nama untuk profil." : ""}`}>
             <div className="-mx-5 hidden overflow-x-auto sm:mx-0 md:block">
               <table className="tbl text-sm">
@@ -291,6 +296,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
               ))}
             </div>
           </Card>
+          )}
         </>
       )}
     </>

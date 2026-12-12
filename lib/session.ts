@@ -77,7 +77,9 @@ export async function uploadUser(): Promise<User | null> {
 export const COMMITTEES = {
   xpro: "JK XPRO (unit)", xpro_ketua: "Ketua JK XPRO",
   kecemerlangan: "JK Kecemerlangan",
+  sijil: "JK Sijil",
 } as const;
+export { canSijil } from "./committees";
 export type Committee = keyof typeof COMMITTEES;
 /** The two committee pages. XPRO: unit members plus a leader. Kecemerlangan: one committee, every member sees everything. */
 export type Board = "xpro" | "kecemerlangan";

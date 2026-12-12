@@ -1,5 +1,6 @@
 // Role tests for result visibility. Run with scripts/visibility-test/run.sh (made-up data only).
 import { resultScope, studentScope } from "./lib/students.ts";
+import { canSijil } from "./lib/committees.ts";
 import { loadStudents, parseStudentFilter, comboOptions, gabText } from "./lib/unit.ts";
 import { q } from "./lib/db.ts";
 import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
@@ -167,6 +168,11 @@ check("PNGK several bins", await ms({ pngk: "6,7" }), Object.entries(pngk).filte
 check("gabText other combination", [gabText("lain", "2A 2A-"), gabText("lain", null), gabText("3a", "3A 1B+"), gabText("4a", "4A"), gabText(null, null)], ["2A 2A-", "", "3A (near miss)", "4A", ""]);
 const kukSeen = await seenResults("2026/2027", 2, U.KUK);
 check("Kecemerlangan export never says Lain-lain", exportRows(namedList(pupils, parseExcel({}), kukSeen).rows.map((p) => ({ p }))).some((r) => JSON.stringify(r).includes("Lain")), false);
+
+// Sijil and senarai penerima: Admin, Pengurusan and JK Sijil only; JK XPRO, Ketua XPRO, KU and KJ no longer
+const JKS = { ...mk(11, "JKS", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["sijil"] };
+const XP = { ...mk(12, "XP", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["xpro", "xpro_ketua"] };
+check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u) => canSijil(u)), [true, true, true, false, false, false, false, false]);
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
