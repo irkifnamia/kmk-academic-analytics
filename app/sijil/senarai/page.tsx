@@ -34,7 +34,7 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
       <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } }`}</style>
       <AutoPrint />
       <div className="no-print mb-4 flex items-center justify-between gap-3">
-        <Link href={back} className="text-sm font-medium text-navy-700 hover:underline">← Sijil XPRO</Link>
+        <Link href={back} className="text-sm font-medium text-navy-700 hover:underline">← Sijil</Link>
         <PrintButton label="Download senarai penerima" />
       </div>
 

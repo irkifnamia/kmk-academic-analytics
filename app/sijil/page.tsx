@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { q } from "@/lib/db";
-import { requireUser, currentSession, canSijil, canBoard } from "@/lib/session";
+import { requireUser, currentSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, jur, AWARD_NAME, SISTEM, type AwardKind, type AwardRow } from "@/lib/awards";
 import { AwardIcon } from "@/components/AwardBadge";
@@ -10,7 +10,7 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/cinzel";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sijil XPRO · JK Sijil" };
+export const metadata = { title: "Sijil" };
 
 type Search = { session?: string; t?: string; sub?: string; code?: string };
 type Line = { kind: AwardKind; text: string };
@@ -35,7 +35,7 @@ function linesFor(rows: AwardRow[], kinds: AwardKind[], unitOf: Map<string, stri
 /** JK Sijil: one printable certificate per lecturer listing all of that lecturer's XPRO awards for the semester, every unit. */
 export default async function XproCertificates({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  if (!canSijil(user)) return <Restricted title="Sijil XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Sijil, pentadbir dan pengurusan. Minta admin melantik anda ke JK Sijil di halaman Pengguna.</Restricted>;
+  if (!canSijil(user)) return <Restricted title="Sijil" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Sijil, pentadbir dan pengurusan. Minta admin melantik anda ke JK Sijil di halaman Pengguna.</Restricted>;
   const units = null as string[] | null; // JK Sijil, Admin and Pengurusan: every unit
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
@@ -78,8 +78,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
     <>
       <style>{`@media print { @page { size: A4 portrait; margin: 0; } html, body { background: #fff !important; } }`}</style>
       <div className="no-print mb-4 space-y-3">
-        {canBoard(user, "xpro") && <Link href={`/xpro?session=${encodeURIComponent(session)}&t=${term}`} className="text-sm font-medium text-navy-700 hover:underline">← XPRO</Link>}
-        <h1 className="text-2xl font-bold text-navy-900">Sijil XPRO</h1>
+        <h1 className="text-2xl font-bold text-navy-900">Sijil</h1>
         <p className="text-sm text-muted">Untuk JK Sijil. Satu sijil bagi setiap pensyarah, menyenaraikan semua anugerah XPRO yang diterima. A4 menegak, satu muka surat setiap sijil. Senarai penerima rasmi juga boleh dimuat turun di sini.</p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1">

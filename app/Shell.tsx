@@ -89,7 +89,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
     ...(user.kecemerlangan ? [{ href: "/kecemerlangan", label: "Kecemerlangan", icon: I.star }] : []),
-    ...(user.sijil ? [{ href: "/sijil", label: "Sijil XPRO", short: "Sijil", icon: I.cert }] : []),
+    ...(user.sijil ? [{ href: "/sijil", label: "Sijil", icon: I.cert }] : []),
     { href: "/guide", label: "Panduan", icon: I.guide },
   ];
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)

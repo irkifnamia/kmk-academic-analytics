@@ -15,7 +15,7 @@ export function pageName(path: string): string {
     [/^\/students\/list$/, "Senarai pelajar"], [/^\/students\/[^/]+$/, "Profil pelajar"], [/^\/students$/, "Pelajar"],
     [/^\/diagnostic$/, "Diagnostik"], [/^\/trends$/, "Trend"],
     [/^\/xpro\/slip$/, "XPRO: slip"], [/^\/xpro$/, "XPRO"],
-    [/^\/sijil\/senarai$/, "Sijil: senarai penerima"], [/^\/sijil$/, "Sijil XPRO"],
+    [/^\/sijil\/senarai$/, "Sijil: senarai penerima"], [/^\/sijil$/, "Sijil"],
     [/^\/kecemerlangan\/cetak$/, "Kecemerlangan: cetak"], [/^\/kecemerlangan$/, "Kecemerlangan"],
     [/^\/guide$/, "Panduan"], [/^\/password$/, "Tukar kata laluan"],
     [/^\/admin\/data$/, "Data"], [/^\/admin\/users$/, "Pengguna"], [/^\/admin\/penggunaan$/, "Penggunaan"],
