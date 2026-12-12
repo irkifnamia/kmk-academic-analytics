@@ -228,6 +228,7 @@ export default async function GuidePage() {
               <Term t="Min markah">Purata markah peratus pelajar.</Term>
               <Term t="Lulus">Markah 50 ke atas (gred C ke atas).</Term>
               <Term t="D1 → D2 → PSPM">Halaman Diagnostik, Trend dan profil pelajar meletakkan D1, D2 dan PSPM bersebelahan untuk melihat perjalanan pelajar dalam satu semester.</Term>
+              <Term t="Penapis Trend">Halaman Trend boleh ditapis ikut sesi, unit, subjek, sistem dan jurusan (pilih semua, beberapa atau kosongkan). Semua carta dan jadual di halaman itu mengikut penapis. NG subjek, capai sasaran dan diagnostik hanya mengira subjek yang dipilih. PNGS ialah purata seorang pelajar, jadi penapis unit dan subjek memilih pelajar yang mengambil subjek itu dalam semester tersebut. Pilihan subjek mengikut unit yang dipilih. Angka Trend ialah jumlah seluruh KMK tanpa nama, sama seperti halaman PSPM, jadi semua peranan melihat angka yang sama; senarai pelajar yang dibuka dari jadual subjek tetap mengikut akses masing-masing.</Term>
             </dl>
             <Eg>Markah 72% → B+ (NG {ng("B+")}). Diagnostik tidak dinilai dengan sasaran atau lonjakan; kedua-duanya hanya diukur dari TOV ke PSPM.</Eg>
           </Sec>

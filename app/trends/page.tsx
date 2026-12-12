@@ -2,72 +2,51 @@ import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
-import { PageHeader, Card, Filters, fmt } from "@/components/ui";
+import { PageHeader, Card, Filters, MultiSelect, Empty, fmt } from "@/components/ui";
 import { TrendLines, CompareBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
 import { isDemo, SESSION_ORDER } from "@/lib/sessionName";
+import { loadTrend, trendChoices } from "@/lib/trend";
+import { pick, picks } from "@/lib/multi";
+import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Trend" };
 
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const BANDS = ["< 3.00", "3.00–3.49", "3.50–3.74", "3.75–3.99", "4.00"];
-const bandSql = (col: string) => `case when ${col} < 3 then 0 when ${col} < 3.5 then 1 when ${col} < 3.75 then 2 when ${col} < 4 then 3 else 4 end`;
+const title = (x: string) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ session?: string }> }) {
+export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ session?: string; sis?: string; jur?: string; u?: string; sub?: string }> }) {
   await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const sessions = (await q<{ code: string }>(`select code from academic_session order by ${SESSION_ORDER}`)).map((r) => r.code);
+  const [sessions, choices] = await Promise.all([
+    q<{ code: string }>(`select code from academic_session order by ${SESSION_ORDER}`).then((r) => r.map((x) => x.code)),
+    trendChoices(session),
+  ]);
   // Session-to-session lines compare real sessions with each other, and demo sessions with each other, never one with the other.
   const trend = sessions.filter((s) => isDemo(s) === isDemo(session)).reverse(); // oldest first
 
-  const seriesP = q<{ session: string; term: number; pngs: string; pct4: string; ng: string | null; pct_etr: string | null }>(
-    `select st.session, st.term, avg(st.pngs) pngs, 100.0 * avg((st.pngs >= 4)::int) pct4,
-            (select avg(ng) from v_result v where v.session = st.session and v.term = st.term) ng,
-            (select 100.0 * avg((ng >= etr_ng)::int) filter (where etr_ng is not null) from v_result v where v.session = st.session and v.term = st.term) pct_etr
-     from student_term st where st.session = any($1) group by st.session, st.term order by st.session, st.term`, [trend]);
-  const byProgP = q<{ session: string; term: number; label: string; pngs: string }>(
-    `select st.session, st.term, a.label, avg(st.pngs) pngs from student_term st
-     join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric join aliran a on a.code = e.aliran
-     where st.session = any($1) group by 1, 2, 3 order by 1, 2`, [trend]);
-
-  const subjP = q<{ subject: string; aliran_label: string; ng1: string | null; ng2: string | null; etr1: string | null; etr2: string | null }>(
-    `select subject, aliran_label,
-            avg(ng) filter (where term = 1) ng1, avg(ng) filter (where term = 2) ng2,
-            100.0 * avg((ng >= etr_ng)::int) filter (where term = 1 and etr_ng is not null) etr1,
-            100.0 * avg((ng >= etr_ng)::int) filter (where term = 2 and etr_ng is not null) etr2
-     from v_result where session = $1 group by subject, aliran_label order by aliran_label, subject`, [session]);
-
-  const acrossP = q<{ subject: string; aliran_label: string; session: string; ng: string }>(
-    `select subject, aliran_label, session, avg(ng) ng from v_result
-     where session = any($1) and (term = 2 or not exists (select 1 from result r where r.session = v_result.session and r.exam = 'PSPM2'))
-     group by subject, aliran_label, session`, [trend]);
-
-  const moveP = q<{ b1: number; b2: number; n: number }>(
-    `select ${bandSql("a.pngs")} b1, ${bandSql("b.pngs")} b2, count(*)::int n
-     from student_term a join student_term b on b.session = a.session and b.matric = a.matric and b.term = 2
-     where a.session = $1 and a.term = 1 group by 1, 2`, [session]);
-  // Diagnostic journey within the session: D1 → D2 → PSPM for each semester, by programme (min NG) and overall (% lulus)
-  const journeyP = q<{ term: number; step: string; label: string | null; ng: string | null; pass: string | null }>(
-    `select term, 'D' || test step, aliran_label label, avg(ng) ng, 100.0 * avg(is_pass::int) pass
-     from v_diag where session = $1 group by grouping sets ((term, test, aliran_label), (term, test))
-     union all
-     select term, 'P' step, aliran_label label, avg(ng) ng, 100.0 * avg((ng >= 2)::int) pass
-     from v_result where session = $1 group by grouping sets ((term, aliran_label), (term))`, [session]);
-  const [series, byProg, subj, across, move, journey] = await Promise.all([seriesP, byProgP, subjP, acrossP, moveP, journeyP]);
+  const units = [...new Set(choices.map((c) => c.unit))].sort();
+  const u = pick(sp.u, units);
+  const subjects = choices.filter((c) => !u || picks(u).includes(c.unit)).map((c) => c.subject);
+  const f = { sis: pick(sp.sis, SISTEM_ORDER), jur: pick(sp.jur, JURUSAN_ORDER), u, sub: pick(sp.sub, subjects) };
+  const { series, byProg, subj, across, move, journey } = await loadTrend(session, trend, f);
+  const progs = Object.keys(SHORT).filter((l) => !f.sis || picks(f.sis).includes(l));
+  const filtered = !!(f.sis || f.jur || f.u || f.sub);
   const steps = [1, 2].flatMap((t) => [["D1", "D1"], ["D2", "D2"], ["P", "PSPM"]].map(([k, l]) => ({ t, k, label: `${l} ${t === 1 ? "I" : "II"}` })))
     .filter((x) => journey.some((j) => j.term === x.t && j.step === x.k));
   const jv = (t: number, k: string, label: string | null, f: "ng" | "pass") => {
     const r = journey.find((j) => j.term === t && j.step === k && j.label === label);
     return r && r[f] !== null ? Number(r[f]) : null;
   };
-  const jRows = steps.map((x) => ({ label: x.label, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, jv(x.t, x.k, l, "ng")])), pass: jv(x.t, x.k, null, "pass"), all: jv(x.t, x.k, null, "ng") }));
+  const jRows = steps.map((x) => ({ label: x.label, ...Object.fromEntries(progs.map((l) => [l, jv(x.t, x.k, l, "ng")])), pass: jv(x.t, x.k, null, "pass"), all: jv(x.t, x.k, null, "ng") }));
   const hasDiag = journey.some((j) => j.step !== "P");
   const pt = (s: { session: string; term: number }) => `${trend.length > 1 ? s.session.slice(2, 4) + "/" + s.session.slice(7) + " " : ""}${s.term === 1 ? "Sem I/III" : "Sem II/IV"}`;
   const points = [...new Set(series.map(pt))];
   const progRows = points.map((p) => ({
-    label: p, ...Object.fromEntries(Object.keys(SHORT).map((l) => [l, (() => { const r = byProg.find((b) => pt(b) === p && b.label === l); return r ? Number(r.pngs) : null; })()])),
+    label: p, ...Object.fromEntries(progs.map((l) => [l, (() => { const r = byProg.find((b) => pt(b) === p && b.label === l); return r ? Number(r.pngs) : null; })()])),
   }));
   const acrossKeys = [...new Set(across.map((a) => `${a.aliran_label}|${a.subject}`))].sort();
   const mv = (i: number, j: number) => move.find((m) => m.b1 === i && m.b2 === j)?.n ?? 0;
@@ -81,13 +60,17 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Trend" sub={`Perubahan dari Sem I ke Sem II, dan dari sesi ke sesi.${trend.length < 2 ? " Perbandingan antara sesi muncul selepas data sesi seterusnya dimuat naik." : ""}`}>
-        {sessions.length > 1 && (
-          <Filters>
-            <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
-          </Filters>
-        )}
+        <Filters>
+          {sessions.length > 1 && <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>}
+          <MultiSelect name="u" value={f.u} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
+          <MultiSelect name="sub" value={f.sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
+          <MultiSelect name="sis" value={f.sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={f.jur} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
+        </Filters>
       </PageHeader>
 
+      {!series.length && !subj.length ? <Empty>Tiada keputusan untuk pilihan ini.</Empty> : (<>
+      {filtered && <p className="hint mb-4">PNGS ialah purata pelajar: penapis unit dan subjek memilih pelajar yang mengambil subjek itu. NG, capai sasaran dan diagnostik hanya mengira subjek yang dipilih.</p>}
       <div className="grid gap-6 md:grid-cols-2">
         <Card title="Min PNGS dan NG subjek">
           <TrendLines rows={sRows} domain={[3.4, 4]} series={[{ key: "pngs", label: "Min PNGS", color: "#3b47b0" }, { key: "ng", label: "Min NG subjek", color: "#c99000" }]} />
@@ -96,11 +79,11 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <TrendLines rows={sRows} pct domain={[0, 100]} series={[{ key: "etr", label: "Capai sasaran", color: "#3b47b0" }, { key: "pct4", label: "PNGS 4.00", color: "#e0242b" }]} />
         </Card>
         <Card title="PNGS mengikut program">
-          <TrendLines rows={progRows} domain={[3.4, 4]} series={Object.keys(SHORT).map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
+          <TrendLines rows={progRows} domain={[3.4, 4]} series={progs.map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
         </Card>
         {hasDiag && (
           <Card title="Perjalanan: Diagnostik ke PSPM" hint="Min NG mengikut program: D1 → D2 → PSPM bagi setiap semester.">
-            <TrendLines rows={jRows} domain={[2.5, 4]} series={Object.keys(SHORT).map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
+            <TrendLines rows={jRows} domain={[2.5, 4]} series={progs.map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
           </Card>
         )}
         {hasDiag && (
@@ -168,6 +151,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           </div>
         </Card>
       )}
+      </>)}
     </>
   );
 }

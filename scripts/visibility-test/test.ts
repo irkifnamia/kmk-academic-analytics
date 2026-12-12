@@ -6,6 +6,7 @@ import { q } from "./lib/db.ts";
 import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
 import { execFileSync } from "node:child_process";
+import { loadTrend, trendChoices } from "./lib/trend.ts";
 import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
@@ -178,6 +179,35 @@ check("Kecemerlangan export never says Lain-lain", exportRows(namedList(pupils, 
 const JKS = { ...mk(11, "JKS", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["sijil"] };
 const XP = { ...mk(12, "XP", "lecturer", "MATEMATIK", "MATEMATIK"), committees: ["xpro", "xpro_ketua"] };
 check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u) => canSijil(u)), [true, true, true, false, false, false, false, false]);
+
+// Trend filters: every chart follows sistem, jurusan, unit and subjek (college-wide figures, the same for every role)
+{
+  const none = { sis: "", jur: "", u: "", sub: "" };
+  const T = (f: Partial<typeof none>) => loadTrend(S, [S], { ...none, ...f });
+  const all = await T({});
+  check("trend: no filter, 6 students each semester", all.series.map((r) => `${r.term}:${r.n}`), ["1:6", "2:6"]);
+  check("trend: no filter, every subject listed", all.subj.map((r) => r.subject).sort(), ["DM", "SB", "SK", "SM", "SP"]);
+  const sm = await T({ sub: "SM" });
+  check("trend: subjek SM keeps only SM students for PNGS", sm.series.map((r) => r.n), [3, 3]);
+  check("trend: subjek SM min NG is SM only (A, A, B)", Number(sm.series[0].ng).toFixed(2), "3.67");
+  check("trend: subjek SM table has only SM", sm.subj.map((r) => r.subject), ["SM"]);
+  check("trend: subjek SM movement counts 3 students", sm.move.reduce((a, m) => a + m.n, 0), 3);
+  check("trend: subjek SM diagnostik has only the SM mark", sm.journey.filter((j) => j.step === "D1" && j.label === null).length, 1);
+  check("trend: subjek SP has no diagnostik", (await T({ sub: "SP" })).journey.filter((j) => j.step !== "P").length, 0);
+  const mat = await T({ u: "MATEMATIK" });
+  check("trend: unit Matematik keeps SM and DM", mat.subj.map((r) => r.subject).sort(), ["DM", "SM"]);
+  check("trend: unit Matematik keeps all 6 students for PNGS", mat.series.map((r) => r.n), [6, 6]);
+  check("trend: several subjects at once", (await T({ sub: "SM,DM" })).subj.map((r) => r.subject).sort(), ["DM", "SM"]);
+  check("trend: unit and subjek together", (await T({ u: "MATEMATIK", sub: "SK" })).subj.length, 0);
+  check("trend: matching sistem keeps everyone", (await T({ sis: "SDS-1|2" })).series.map((r) => r.n), [6, 6]);
+  const ses = await T({ sis: "SES-3|4" });
+  check("trend: other sistem shows nothing", [ses.series.length, ses.subj.length, ses.move.length, ses.journey.length, ses.byProg.length], [0, 0, 0, 0, 0]);
+  check("trend: matching jurusan keeps everyone", (await T({ jur: "SAINS FIZIKAL" })).series.map((r) => r.n), [6, 6]);
+  check("trend: other jurusan shows nothing", (await T({ jur: "SAINS HAYAT,PERAKAUNAN" })).series.length, 0);
+  check("trend: across sessions follows subjek", [...new Set((await T({ sub: "SK" })).across.map((r) => r.subject))], ["SK"]);
+  check("trend: unit and subjek choices from the session", (await trendChoices(S)).map((c) => c.subject), ["DM", "SB", "SK", "SM", "SP"]);
+  check("trend: a session with no data gives no choices", (await trendChoices("2025/2026")).length, 0);
+}
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty
 const sess = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by code`);

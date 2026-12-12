@@ -6,7 +6,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"; mkdir -p "$work/lib"
-for f in students unit excellence awards multi committees sessionName; do
+for f in students unit excellence awards multi committees sessionName trend; do
   grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards|multi)"#from "./\1.ts"#' > "$work/lib/$f.ts"
 done
 cp "$here/stubs/db.ts" "$here/stubs/session.ts" "$work/lib/"
