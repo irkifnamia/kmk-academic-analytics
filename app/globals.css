@@ -184,3 +184,8 @@ html.print-sim main:has(.cert) { width: 210mm !important; max-width: none !impor
   .cert { margin: 0 !important; }
   .cert:last-child { break-after: auto !important; }
 }
+
+/* Desktop sidebar: thin scrollbar when the menu is taller than the screen */
+.side-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.side-scroll::-webkit-scrollbar { width: 6px; }
+.side-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .25); border-radius: 3px; }

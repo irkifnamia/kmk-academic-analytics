@@ -99,7 +99,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
 
   const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (
     <Link href={href} aria-current={active(href) ? "page" : undefined}
-      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+      className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition [@media(max-height:820px)]:py-1.5 ${
         active(href) ? "glass-pill text-white" : "text-navy-100/80 hover:bg-white/[.07] hover:text-white"}`}>
       {active(href) && <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r bg-kgold" />}
       <Icon d={icon} />{label}
@@ -110,7 +110,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     <div className="min-h-screen lg:pl-64">
       {!user.viewedBy && <Suspense fallback={null}><ViewTracker /></Suspense>}
       {/* Desktop sidebar */}
-      <aside className="glass-side fixed inset-y-0 left-0 z-30 hidden w-64 flex-col px-4 py-5 lg:flex">
+      <aside className="glass-side side-scroll fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto overscroll-contain px-4 py-5 lg:flex">
         <Link href="/" className="flex items-center gap-3 px-2">
           <span className="rounded-full bg-white p-1"><Image src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={40} height={40} priority /></span>
           <span className="leading-tight">
@@ -118,14 +118,16 @@ export default function Shell({ user, children }: { user: U | null; children: Re
             <span className="block text-xs text-navy-100/70">Kolej Matrikulasi Kedah</span>
           </span>
         </Link>
-        <nav className="mt-8 space-y-1">{main.map((m) => <NavLink key={m.href} {...m} />)}</nav>
+        <nav className="mt-8 space-y-1 [@media(max-height:820px)]:mt-4">{main.map((m) => <NavLink key={m.href} {...m} />)}</nav>
         {admin.length > 0 && (
           <>
-            <p className="mt-6 px-3 text-xs font-medium text-navy-100/50">{isAdmin ? "Pentadbiran" : "Data"}</p>
+            <p className="mt-6 px-3 text-xs font-medium text-navy-100/50 [@media(max-height:820px)]:mt-4">{isAdmin ? "Pentadbiran" : "Data"}</p>
             <nav className="mt-2 space-y-1">{admin.map((m) => <NavLink key={m.href} {...m} />)}</nav>
           </>
         )}
-        <div className="mt-auto rounded-xl bg-white/5 p-3">
+        {/* On short screens the sidebar scrolls, so the account box and Log keluar stay reachable */}
+        <div className="h-4 shrink-0" />
+        <div className="mt-auto shrink-0 rounded-xl bg-white/5 p-3">
           <p className="truncate text-sm font-semibold text-white">{user.name}</p>
           <p className="text-xs text-navy-100/70">{user.code} · {user.roleLabel}</p>
           <ModeSwitch user={user} dark />
@@ -192,7 +194,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
       {more && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-label="Menu lain">
           <button className="absolute inset-0 bg-navy-950/40" onClick={() => setMore(false)} aria-label="Tutup menu" />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
             <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
             <div className="px-2"><ModeSwitch user={user} /></div>
