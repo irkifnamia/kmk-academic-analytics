@@ -158,9 +158,9 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         </p>
         <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266" }}>{exam}, Sesi {session}</p>
 
-        <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", alignItems: "center", gap: many ? "2mm" : "3mm", textAlign: "center", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
+        <ul style={{ marginTop: many ? "6mm" : "8mm", display: "flex", flexDirection: "column", gap: many ? "2mm" : "3mm", textAlign: "left", fontSize: many ? "10pt" : "11pt", fontWeight: 600 }}>
           {c.lines.map((l, i) => (
-            <li key={i} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
+            <li key={i} style={{ display: "flex", alignItems: "center", gap: "2.5mm" }}><AwardIcon kind={l.kind} className="h-[5mm] w-[5mm] shrink-0" />{l.text}</li>
           ))}
         </ul>
 
