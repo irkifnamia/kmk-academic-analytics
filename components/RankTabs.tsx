@@ -4,14 +4,17 @@ import { useEffect, useState } from "react";
 
 export type RankPanel = { id: string; label: string; hint?: React.ReactNode; content: React.ReactNode };
 
-/** Six ranking tables behind tabs. On screen one table shows at a time; the PDF prints them all. */
-export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 6; nonce?: string }) {
+/**
+ * Panels behind tabs. On screen one shows at a time; the PDF prints them all.
+ * Inactive panels are collapsed (not display:none) so charts inside keep their width and draw correctly when shown.
+ */
+export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 3 | 6; nonce?: string }) {
   const [active, setActive] = useState(initial);
   // A link that picks a tab (e.g. a combination → Semua pelajar) changes `initial`; follow it
   useEffect(() => setActive(initial), [initial, nonce]);
   return (
     <>
-      <div role="tablist" aria-label="Pilih jadual kedudukan" className={`no-print mb-4 grid gap-1.5 ${cols === 2 ? "grid-cols-2 sm:max-w-md" : "grid-cols-3 lg:grid-cols-6"}`}>
+      <div role="tablist" aria-label="Pilih jadual kedudukan" className={`no-print mb-4 grid gap-1.5 ${cols === 2 ? "grid-cols-2 sm:max-w-md" : cols === 3 ? "grid-cols-3 sm:max-w-lg" : "grid-cols-3 lg:grid-cols-6"}`}>
         {panels.map((p) => {
           const on = p.id === active;
           return (
@@ -27,7 +30,8 @@ export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", c
       </div>
       {panels.map((p) => (
         <div key={p.id} role="tabpanel" id={`panel-${p.id}`} aria-labelledby={`tab-${p.id}`}
-          className={`${p.id === active ? "" : "hidden"} print:mt-6 print:block`}>
+          aria-hidden={p.id !== active || undefined}
+          className={`${p.id === active ? "" : "invisible h-0 overflow-hidden"} print:visible print:mt-6 print:block print:h-auto print:overflow-visible`}>
           <h3 className="hidden text-base font-semibold text-navy-900 print:block">{printPrefix ? `${printPrefix} ${p.label.toLowerCase()}` : p.label}</h3>
           {p.hint && <p className="hint mb-3">{p.hint}</p>}
           {p.content}

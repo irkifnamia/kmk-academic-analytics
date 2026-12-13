@@ -193,6 +193,7 @@ export default async function GuidePage() {
             <Formula>vs min KMK = min NG kelas − min NG KMK<br />vs min BMKPM = min NG kelas − min BMKPM</Formula>
             <dl>
               <Term t="Prestasi lonjakan">Lonjakan min kelas (atau semua kelas pensyarah) dibandingkan dengan lonjakan min KMK bagi subjek dan program yang sama.</Term>
+              <Term t="Tab Unit / Subjek / Pensyarah">Di halaman Pensyarah, kedua-dua carta ini boleh dilihat mengikut unit, subjek atau pensyarah dengan menekan tab di atasnya. Tab Unit hanya ada jika lebih daripada satu unit dalam paparan (Ketua Jabatan, Admin, Pengurusan). Bagi unit dan subjek, bandingan KMK hampir sifar kerana semua pelajar subjek itu diambil kira; bandingan BMKPM lebih bermakna. Senarai panjang boleh ditatal dalam kad; PDF mencetak ketiga-tiga paparan.</Term>
             </dl>
             <Eg>Min NG kelas 3.20, min KMK 3.05, min BMKPM 3.10 → +0.15 berbanding KMK, +0.10 berbanding BMKPM.</Eg>
             <dl className="mt-2">
