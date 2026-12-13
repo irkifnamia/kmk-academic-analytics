@@ -1,3 +1,4 @@
+import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
 import { requireUser, currentSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
@@ -142,7 +143,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
           <JumpNav items={[
             { id: "podium", label: "Podium" }, { id: "trend", label: "Pergerakan NG" }, { id: "carta", label: "TOV vs PSPM" },
-            { id: "pensyarah", label: "Kedudukan pensyarah" }, { id: "kelas", label: "Kedudukan kelas" }, { id: "pelajar", label: "Senarai pelajar" },
+            { id: "kedudukan", label: "Kedudukan" }, { id: "pelajar", label: "Senarai pelajar" },
           ]} />
 
           <div id="podium" className="grid scroll-mt-16 gap-6 lg:grid-cols-3">
@@ -169,39 +170,17 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             </Card>
           )}
 
-          <Card id="pensyarah" title="Kedudukan pensyarah · PSPM" className="mt-6" hint={`Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`}>
-            {!lp.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
-              <LecTable rows={lp} me={user.id} cols={[
-                { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
-                { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
-                { h: "Kekal A", v: (r) => <KekalCell kekal={r.kekal} tova={r.tova} /> },
-                { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
-                { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
-              ]} />
-            )}
-          </Card>
-
-          <Card title="Kedudukan pensyarah · TOV" className="mt-6" hint={`Disusun ikut min NG TOV pelajar dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.${lecNote}`}>
-            <LecTable rows={lt} me={user.id} cols={[
+          <Card id="kedudukan" title="Kedudukan kelas dan pensyarah" className="mt-6">
+            <RankTabs initial={hasP ? "kelas-pspm" : "kelas-tov"} panels={[
+              { id: "kelas-tov", label: "Kelas (TOV)", hint: "Disusun ikut min NG TOV dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.", content: (<>
+            <RankTable rows={tov} href={classHref} cols={[
               { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
               { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
               { h: "B- ke bawah", s: "≤ B-", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
-              ...(lt.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof lt)[number]) => r.no_tov || "—", cls: (r: (typeof lt)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+              ...(tov.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof tov)[number]) => r.no_tov || "—", cls: (r: (typeof tov)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
             ]} />
-          </Card>
-
-          <Card title="Kedudukan pensyarah · Diagnostik" className="mt-6" hint={`Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.${lecNote}`}>
-            {!ld.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
-              <LecTable rows={ld} me={user.id} cols={[
-                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
-                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
-                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
-                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
-              ]} />
-            )}
-          </Card>
-
-          <Card id="kelas" title="Kedudukan kelas · PSPM" className="mt-6" hint="Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.">
+              </>) },
+              { id: "kelas-pspm", label: "Kelas (PSPM)", hint: "Disusun ikut min NG dalam setiap subjek. Tekan kelas untuk senarai pelajarnya.", content: (<>
             {!pspm.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
               <RankTable rows={pspm} href={classHref} cols={[
                 { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
@@ -211,18 +190,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                 { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
               ]} />
             )}
-          </Card>
-
-          <Card title="Kedudukan kelas · TOV" className="mt-6" hint="Disusun ikut min NG TOV dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.">
-            <RankTable rows={tov} href={classHref} cols={[
-              { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
-              { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
-              { h: "B- ke bawah", s: "≤ B-", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
-              ...(tov.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof tov)[number]) => r.no_tov || "—", cls: (r: (typeof tov)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
-            ]} />
-          </Card>
-
-          <Card title="Kedudukan kelas · Diagnostik" className="mt-6" hint="Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.">
+              </>) },
+              { id: "kelas-diag", label: "Kelas (Diagnostik)", hint: "Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.", content: (<>
             {!diag.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
               <RankTable rows={diag} href={classHref} cols={[
                 { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
@@ -231,6 +200,37 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                   cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
               ]} />
             )}
+              </>) },
+              { id: "pensyarah-tov", label: "Pensyarah (TOV)", hint: `Disusun ikut min NG TOV pelajar dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.${lecNote}`, content: (<>
+            <LecTable rows={lt} me={user.id} cols={[
+              { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+              { h: "A dan A-", v: (r) => r.pct_am === null ? "—" : `${fmt.n0(r.pct_am)}%` },
+              { h: "B- ke bawah", s: "≤ B-", v: (r) => r.pct_low === null ? "—" : `${fmt.n0(r.pct_low)}%` },
+              ...(lt.some((r) => r.no_tov) ? [{ h: "Tiada TOV", s: "Tiada", v: (r: (typeof lt)[number]) => r.no_tov || "—", cls: (r: (typeof lt)[number]) => (r.no_tov ? "neg" : "text-muted") }] : []),
+            ]} />
+              </>) },
+              { id: "pensyarah-pspm", label: "Pensyarah (PSPM)", hint: `Disusun ikut min NG dalam setiap subjek, semua kelas pensyarah digabung.${lecNote}`, content: (<>
+            {!lp.length ? <p className="text-sm text-muted">Belum ada keputusan PSPM {sem}.</p> : (
+              <LecTable rows={lp} me={user.id} cols={[
+                { h: "Min NG", v: (r) => <b>{fmt.n2(r.ng)}</b> },
+                { h: "Lonjakan", v: (r) => fmt.sign(r.score), cls: (r) => fmt.tone(r.score) },
+                { h: "Kekal A", v: (r) => <KekalCell kekal={r.kekal} tova={r.tova} /> },
+                { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
+                { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
+              ]} />
+            )}
+              </>) },
+              { id: "pensyarah-diag", label: "Pensyarah (Diagnostik)", hint: `Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.${lecNote}`, content: (<>
+            {!ld.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
+              <LecTable rows={ld} me={user.id} cols={[
+                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
+                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
+                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
+                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
+              ]} />
+            )}
+              </>) },
+            ]} />
           </Card>
         </>
       )}
