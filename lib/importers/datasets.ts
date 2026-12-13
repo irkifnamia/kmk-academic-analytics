@@ -181,7 +181,7 @@ type StaffRow = { code: string | null; name: string; unit: string | null; role: 
 const pensyarah: Dataset = {
   key: "pensyarah", perSession: false,
   title: "Pensyarah & pengurusan",
-  help: "Akaun log masuk. Kata laluan pertama = NO KP. Muat naik semula tidak menukar kata laluan yang sedia ada.",
+  help: "Akaun log masuk. Kata laluan pertama = NO KP. Akaun dipadankan ikut KOD LOG MASUK, kemudian nama. Muat naik semula tidak menukar kata laluan yang telah ditukar oleh pengguna; akaun yang masih menggunakan kata laluan pertama mendapat kata laluan baharu daripada NO KP dalam fail.",
   template: {
     sheet: "PENSYARAH",
     columns: ["KOD LOG MASUK", "NAMA", "UNIT", "PERANAN", "NO KP"],
@@ -217,12 +217,14 @@ const pensyarah: Dataset = {
   },
   async commit(c, data) {
     const rows = data as StaffRow[];
-    const existing = new Map((await c.query<{ name: string; code: string; password_hash: string | null }>(
-      `select name, code, password_hash from staff`)).rows.map((r) => [r.name, r]));
-    const taken = new Set([...existing.values()].map((r) => r.code));
-    let created = 0, updated = 0;
+    type Ex = { id: number; name: string; code: string; password_hash: string | null; password_is_initial: boolean };
+    const all = (await c.query<Ex>(`select id, name, code, password_hash, password_is_initial from staff`)).rows;
+    const byName = new Map(all.map((r) => [r.name, r])), byCode = new Map(all.map((r) => [r.code, r]));
+    const taken = new Set(all.map((r) => r.code));
+    let created = 0, updated = 0, reset = 0;
     for (const r of rows) {
-      const ex = existing.get(r.name);
+      // An existing account is found by its login code first (so a corrected spelling of the name updates it), then by name
+      const ex = (r.code ? byCode.get(r.code) : undefined) ?? byName.get(r.name);
       let code = r.code ?? ex?.code ?? null;
       if (!code) {
         const base = initials(r.name);
@@ -231,17 +233,20 @@ const pensyarah: Dataset = {
       }
       taken.add(code);
       if (ex) {
-        await c.query(`update staff set code = $2, unit = $3, role = $4, active = true,
-                         password_hash = coalesce(password_hash, $5) where name = $1`,
-          [r.name, code, r.unit, r.role, ex.password_hash ? null : await hashPassword(r.ic)]);
-        updated++;
+        // A password the person has changed is kept. One still on its first password (or none) is set from this NO KP.
+        const fresh = !ex.password_hash || ex.password_is_initial;
+        await c.query(`update staff set code = $2, name = $3, unit = $4, role = $5, active = true,
+                         password_hash = coalesce($6, password_hash), password_is_initial = password_is_initial or $6 is not null
+                       where id = $1`,
+          [ex.id, code, r.name, r.unit, r.role, fresh ? await hashPassword(r.ic) : null]);
+        updated++; if (fresh) reset++;
       } else {
         await c.query(`insert into staff(code, name, unit, role, password_hash) values ($1,$2,$3,$4,$5)`,
           [code, r.name, r.unit, r.role, await hashPassword(r.ic)]);
         created++;
       }
     }
-    return { Baharu: created, Dikemas_kini: updated };
+    return { Baharu: created, Dikemas_kini: updated, "Kata laluan pertama ditetapkan semula": reset };
   },
 };
 
