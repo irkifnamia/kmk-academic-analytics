@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
-import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
 import { pick, picks, anyOf, named } from "@/lib/multi";
 import { BenchmarkBars, LonjakanKekal } from "@/components/charts";
@@ -11,7 +10,7 @@ import RankTabs from "@/components/RankTabs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pensyarah" };
-type Search = { session?: string; t?: string; unit?: string | string[] };
+type Search = { session?: string; t?: string; unit?: string | string[]; sub?: string | string[] };
 
 type Bench = { kmk_ng: string | null; bmkpm: string | null; ng_b: string | null; lj_kmk: string | null };
 
@@ -28,9 +27,18 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
     `select distinct st.unit code from staff st where st.unit is not null and ${scope.sql.replaceAll("$4", "$1")} order by 1`,
     scope.params)).map((r) => r.code);
   const unit = pick(sp.unit, units);
+  // Subjects taught by the lecturers in view (within the chosen units)
+  const subjects = (await q<{ subject: string }>(
+    `select distinct l.subject from v_lecturer l join staff st on st.id = l.staff_id
+     where l.session = $1 and ($2::int = 0 or l.term = $2::int) and ${anyOf("st.unit", "$3")} and ${scope.sql} order by 1`,
+    [session, term, unit, ...scope.params])).map((r) => r.subject);
+  const sub = pick(sp.sub, subjects);
+  // Lecturer results for this page, narrowed to the chosen subjects; the subject choice is the last parameter
+  const SUB = `$${4 + scope.params.length}`;
+  const LR = `lr as (select * from v_lecturer where session = $1 and ($2::int = 0 or term = $2::int) and ${anyOf("subject", SUB)})`;
 
   const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string; tova: number; kekal: number } & Bench>(
-    `with ${LECTURER_RESULTS_CTE}
+    `with ${LR}
      select st.unit, count(distinct st.id)::int lecturers, count(*)::int n, avg(lr.ng) ng,
             count(*) filter (where lr.tov_grade = 'A')::int tova, count(*) filter (where lr.tov_grade = 'A' and lr.grade = 'A')::int kekal,
             100.0 * avg((lr.ng >= lr.etr_ng)::int) filter (where lr.etr_ng is not null) pct_etr, avg(lr.score) score, avg(lr.beza) beza, avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk
@@ -39,13 +47,13 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by st.unit order by st.unit`, [session, term, unit, ...scope.params]);
+     group by st.unit order by st.unit`, [session, term, unit, ...scope.params, sub]);
 
   const rowsP = q<{
     code: string; name: string; unit: string; role: Role; subjects: string; classes: number; n: number;
     ng: string; pct_a: string; pct_etr: string; score: string; beza: string; bands: Record<string, number> | null; tova: number; kekal: number;
   } & Bench>(
-    `with ${LECTURER_RESULTS_CTE}
+    `with ${LR}
      select st.code, st.name, st.unit, st.role, string_agg(distinct lr.subject, ', ') subjects,
             count(distinct lr.class)::int classes, count(*)::int n, avg(lr.ng) ng,
             count(*) filter (where lr.tov_grade = 'A')::int tova, count(*) filter (where lr.tov_grade = 'A' and lr.grade = 'A')::int kekal,
@@ -58,10 +66,10 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params]);
+     group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params, sub]);
 
   const subRowsP = q<{ subject: string; unit: string | null; lecturers: number; n: number; ng: string; score: string } & Bench>(
-    `with ${LECTURER_RESULTS_CTE}
+    `with ${LR}
      select lr.subject, min(st.unit) unit, count(distinct st.id)::int lecturers, count(*)::int n, avg(lr.ng) ng, avg(lr.score) score,
             avg(km.ng) kmk_ng, avg(bm.ng_bmkpm) bmkpm, avg(lr.ng) filter (where bm.ng_bmkpm is not null) ng_b, avg(lr.subject_mean) lj_kmk
      from lr join staff st on st.id = lr.staff_id
@@ -69,13 +77,13 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by lr.subject order by min(st.unit), lr.subject`, [session, term, unit, ...scope.params]);
+     group by lr.subject order by min(st.unit), lr.subject`, [session, term, unit, ...scope.params, sub]);
 
   const kmkP = q<{ pct_kekal: string | null }>(
-    `select 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal from v_result where session = $1 and term = $2`, [session, term]);
+    `select 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal from v_result where session = $1 and term = $2 and ${anyOf("subject", "$3")}`, [session, term, sub]);
   const [unitRows, subRows, rows, [kmk]] = await Promise.all([unitRowsP, subRowsP, rowsP, kmkP]);
   const tovaAll = rows.reduce((a, r) => a + r.tova, 0), kekalAll = rows.reduce((a, r) => a + r.kekal, 0);
-  const qs = (p: Partial<Search>) => new URLSearchParams({ session, t: String(term), unit, ...p } as Record<string, string>).toString();
+  const qs = (p: Partial<Search>) => new URLSearchParams(Object.entries({ session, t: String(term), unit, sub, ...p } as Record<string, string>).filter(([, v]) => v)).toString();
 
   const up = rows.filter((r) => fmt.dir(r.beza) === "pos").length, down = rows.filter((r) => fmt.dir(r.beza) === "neg").length;
 
@@ -91,6 +99,9 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
           </select>
           {units.length > 1 && (
             <MultiSelect name="unit" value={unit} all="Semua unit" label="Unit" options={units.map((u) => ({ value: u, label: u }))} />
+          )}
+          {subjects.length > 1 && (
+            <MultiSelect name="sub" value={sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
           )}
         </Filters>
       </PageHeader>
