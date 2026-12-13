@@ -8,19 +8,19 @@ export type RankPanel = { id: string; label: string; hint?: React.ReactNode; con
  * Panels behind tabs. On screen one shows at a time; the PDF prints them all.
  * Inactive panels are collapsed (not display:none) so charts inside keep their width and draw correctly when shown.
  */
-export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 3 | 6; nonce?: string }) {
+export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 3 | 6 | "wrap"; nonce?: string }) {
   const [active, setActive] = useState(initial);
   // A link that picks a tab (e.g. a combination → Semua pelajar) changes `initial`; follow it
   useEffect(() => setActive(initial), [initial, nonce]);
   return (
     <>
-      <div role="tablist" aria-label="Pilih jadual kedudukan" className={`no-print mb-4 grid gap-1.5 ${cols === 2 ? "grid-cols-2 sm:max-w-md" : cols === 3 ? "grid-cols-3 sm:max-w-lg" : "grid-cols-3 lg:grid-cols-6"}`}>
+      <div role="tablist" aria-label="Pilih jadual kedudukan" className={`no-print mb-4 grid gap-1.5 ${cols === "wrap" ? "grid-cols-2 sm:flex sm:flex-wrap" : cols === 2 ? "grid-cols-2 sm:max-w-md" : cols === 3 ? "grid-cols-3 sm:max-w-lg" : "grid-cols-3 lg:grid-cols-6"}`}>
         {panels.map((p) => {
           const on = p.id === active;
           return (
             <button key={p.id} type="button" role="tab" id={`tab-${p.id}`} aria-selected={on} aria-controls={`panel-${p.id}`}
               onClick={() => setActive(p.id)}
-              className={`rounded-lg px-2 py-2 text-center text-xs font-semibold leading-tight transition-colors sm:text-sm ${on
+              className={`rounded-lg px-3 py-2 text-center text-xs font-semibold leading-tight transition-colors sm:text-sm ${on
                 ? "bg-navy-900 text-white shadow-sm"
                 : "bg-white text-navy-800 ring-1 ring-line hover:bg-navy-50"}`}>
               {p.label}

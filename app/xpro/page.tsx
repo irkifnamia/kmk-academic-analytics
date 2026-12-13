@@ -1,3 +1,4 @@
+import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
@@ -206,12 +207,17 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
           <h2 className="section-title mt-8 inline-flex items-center gap-2"><AwardIcon kind="sapphire" className="h-5 w-5" />Sapphire: 5 min NG tertinggi setiap jurusan</h2>
           <p className="hint mb-3">Dinilai berasingan bagi setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) dalam setiap subjek dan sistem. Bar ialah min NG pensyarah bagi pelajar jurusan itu (bilangan pelajar dalam kurungan). Nombor dalam bulatan ialah kedudukan; kedudukan sama bermakna seri.</p>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sapGroups.map((g) => {
+          {(() => {
+            // One tab per program × jurusan (SDS · Hayat, SES · Perakaunan …); each holds that pair's subject × sistem cards
+            const prog = (a: string) => a.split("-")[0];
+            const tabs = [...new Set(sapGroups.map((g) => `${prog(g.aliran_label)}|${g.jurusan}`))]
+              .map((k) => { const [pg, j] = k.split("|"); return { pg, j, k }; })
+              .sort((x, y) => x.pg.localeCompare(y.pg) || JURUSAN_ORDER.indexOf(x.j) - JURUSAN_ORDER.indexOf(y.j));
+            const card = (g: (typeof sapGroups)[number]) => {
               const top = g.rows.filter((x) => x.won);
               const min = Math.min(...top.map((x) => x.ng)) - 0.05;
               return (
-                <Card key={g.key} title={`${g.subject} · ${SISTEM[g.aliran_label]} · ${jur(g.jurusan)}`}
+                <Card key={g.key} title={`${g.subject} · ${SISTEM[g.aliran_label]}`}
                   hint={`${g.rows.length} pensyarah mengajar pelajar ${jur(g.jurusan)}`}>
                   <ol className="space-y-2">
                     {top.map((x) => (
@@ -233,8 +239,16 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                   </ol>
                 </Card>
               );
-            })}
-          </div>
+            };
+            return (
+              <RankTabs cols="wrap" printPrefix="Sapphire" initial={tabs[0]?.k ?? ""}
+                panels={tabs.map((t) => {
+                  const gs = sapGroups.filter((g) => prog(g.aliran_label) === t.pg && g.jurusan === t.j);
+                  return { id: t.k.replace(/[^A-Za-z0-9]/g, "-"), label: `${t.pg} · ${jur(t.j)} (${gs.length})`,
+                    content: <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{gs.map(card)}</div> };
+                })} />
+            );
+          })()}
 
           <Card className="mt-8" title="Semakan: semua pensyarah"
             hint={`Angka yang menentukan setiap anugerah, untuk disemak bersama rakan unit. ${rows.length} baris (pensyarah × subjek × sistem). Tekan tajuk lajur untuk susun; tekan baris untuk kelas yang membentuk angka itu.`}
