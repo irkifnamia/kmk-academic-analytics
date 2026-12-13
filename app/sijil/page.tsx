@@ -76,7 +76,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const [everyone, subjectRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
-    q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'PGRH' limit 1`),
+    q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'TPGRH' limit 1`),
   ]);
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
   // "Matematik (SM)": unit name, then the subject code.
@@ -150,7 +150,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Senarai penerima</span>
           </Link>
         </div>
-        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
+        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Timbalan Pengarah (kod TPGRH) belum ada dalam Pengguna.</span>}</p>
         {lecturers.length > 1 && (
           <details open={chosen.length > 0 || undefined} className="rounded-xl border border-line bg-white p-3 text-sm">
             <summary className="cursor-pointer font-medium text-navy-900">Pilih pensyarah {chosen.length > 0 && `(${chosen.length > 3 ? `${chosen.length} dipilih` : chosen.join(", ")})`}</summary>
@@ -198,7 +198,7 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <p style={{ marginTop: sp(5, 4, 3), fontSize: "12pt", color: "#3c4383" }}>pensyarah bagi subjek</p>
         {/* Subject, PSPM and session on one line, e.g. "Matematik (SM) · PSPM II/IV · Sesi 2026/2027"; the longest subject in the data
             ("Pengurusan Perniagaan (AP)") fits at 13pt.
-            The space saved goes to the Pengarah's signature. */}
+            The space saved goes to the Timbalan Pengarah's signature. */}
         <p style={{ marginTop: "1.5mm", fontSize: "13pt", fontWeight: 700, color: "#1b2266", maxWidth: "162mm" }}>{c.subjects.join(" dan ")} · {exam.replace("Semester ", "").replace(" / ", "/")} · Sesi {session}</p>
         <p style={{ marginTop: "1.5mm", fontSize: "12pt", color: "#3c4383" }}>telah menerima anugerah berikut</p>
 
@@ -219,7 +219,7 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
           <div style={{ height: sp(22, 16, 14) }} />
           <div style={{ borderTop: "0.3mm solid #1b2266" }} />
           <p style={{ marginTop: "2mm", fontSize: "11pt", fontWeight: 700, color: "#1b2266" }}>{signer || "\u00a0"}</p>
-          <p>Pengarah</p>
+          <p>Timbalan Pengarah</p>
           <p>Kolej Matrikulasi Kedah</p>
         </div>
       </div>
