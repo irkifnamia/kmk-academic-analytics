@@ -168,7 +168,7 @@ const ROLE: Record<string, string> = {
   ADMIN: "admin", PENGARAH: "management", "TIMBALAN PENGARAH": "management", TP: "management",
   PENGURUSAN: "management", "KETUA JABATAN": "ketua_jabatan", KJ: "ketua_jabatan",
   "KETUA UNIT": "ketua_unit", KU: "ketua_unit", PENSYARAH: "lecturer",
-  "AKSES PELAJAR": "akses_pelajar", HEP: "akses_pelajar", PEPERIKSAAN: "akses_pelajar", KJPP: "akses_pelajar",
+  "AKSES PELAJAR": "akses_pelajar", HEP: "akses_pelajar", PEPERIKSAAN: "akses_pelajar", KJPP: "akses_pelajar", KAUNSELING: "akses_pelajar",
 };
 // Pengurusan posts recorded with the account (sijil are signed by the Timbalan Pengarah)
 const JAWATAN: Record<string, string> = { PENGARAH: "Pengarah", "TIMBALAN PENGARAH": "Timbalan Pengarah", TP: "Timbalan Pengarah" };
@@ -193,7 +193,7 @@ const pensyarah: Dataset = {
     example: [["AFJ", "AIMAN FIKRI BIN JAMALUDIN", "MATEMATIK", "Admin", "830208010559"],
       ["", "NAMA PENGARAH", "", "Pengarah", "700101020001"]],
     notes: ["KOD LOG MASUK boleh dikosongkan: sistem jana 3 huruf awal nama (nombor ditambah jika sama).",
-      "PERANAN: Admin, Pengarah, Timbalan Pengarah, Ketua Jabatan, Ketua Unit, Pensyarah, Akses Pelajar (data pelajar sahaja; cth. HEP, Peperiksaan).",
+      "PERANAN: Admin, Pengarah, Timbalan Pengarah, Ketua Jabatan, Ketua Unit, Pensyarah, Akses Pelajar (data pelajar sahaja; cth. HEP, Peperiksaan, KJPP, Kaunseling).",
       "NO KP kosong: kata laluan pertama ialah 1234.",
       "UNIT wajib bagi Ketua Jabatan, Ketua Unit dan Pensyarah. Baris dengan unit tidak dikenali (cth. subjek W) diabaikan."],
   },

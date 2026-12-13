@@ -8,6 +8,7 @@ import DiagCard from "./DiagCard";
 import { REFRESH_SQL } from "@/lib/lecturers";
 
 import { Orbit } from "@/components/ui";
+import RankTabs, { type RankPanel } from "@/components/RankTabs";
 import { isDemo, isRealSession, SESSION_ORDER } from "@/lib/sessionName";
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,13 @@ async function copyTeaching(formData: FormData) {
   revalidatePath("/admin/data");
 }
 
-export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string }> }) {
+// Short tab names; the card inside keeps the full title
+const TAB: Record<string, string> = {
+  pelajar: "Pelajar", spm: "Keputusan SPM", pensyarah: "Pensyarah", mengajar: "Pensyarah × kelas",
+  pspm1: "PSPM Sem I & III", pspm2: "PSPM Sem II & IV", bmkpm: "Min BMKPM", rujukan: "Rujukan",
+};
+
+export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string; t?: string }> }) {
   const user = await requireUser(["admin", "ketua_unit", "lecturer"]);
   const sp = await searchParams;
   const sessions = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by ${SESSION_ORDER}`);
@@ -133,40 +140,48 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
         </p>
       )}
 
-      <div className="card overflow-x-auto p-0">
-        <table className="tbl">
-          <thead><tr><th>Dataset</th><th>Status ({session})</th><th>Kandungan</th><th>Muat naik terakhir</th></tr></thead>
-          <tbody>
-            {DATASETS.map((d) => {
-              const l = lastBy.get(d.key);
-              return (
-                <tr key={d.key}>
-                  <td className="font-medium">{d.title}{!d.perSession && <span className="ml-1 text-xs text-slate-400">(semua sesi)</span>}</td>
-                  <td>{done[d.key] ? <span className="text-green-700">✓ Ada</span> : <span className="text-amber-600">Belum</span>}</td>
-                  <td className="text-slate-600">{count[d.key]}</td>
-                  <td className="text-xs text-muted">
-                    {l ? `${new Date(l.at).toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur" })} · ${l.by_user} · ${l.file_name}` : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <DiagCard session={session} scope={diagScope} status={diagStatus} />
-        {DATASETS.map((d) => (
-          <DatasetCard key={d.key} dataset={d.key} title={d.title} help={d.help} session={session}
-            perSession={d.perSession} hasTemplate={!!d.template}>
-            {d.key === "mengajar" && c.mengajar1 > 0 && (
-              <form action={copyTeaching} className="mt-2">
-                <input type="hidden" name="code" value={session} />
-                <button className="text-xs text-navy-700 underline">Salin senarai Sem 1 ke Sem 2 (jika pensyarah sama)</button>
-              </form>
-            )}
-          </DatasetCard>
-        ))}
+      <div>
+      <RankTabs label="Pilih bahagian data" cols="wrap" printPrefix="" initial={DATASETS.some((d) => d.key === sp.t) || sp.t === "diagnostik" ? sp.t! : "status"}
+        panels={[
+          { id: "status", label: "Status dataset", content: (
+            <div className="card overflow-x-auto p-0">
+              <table className="tbl">
+                <thead><tr><th>Dataset</th><th>Status ({session})</th><th>Kandungan</th><th>Muat naik terakhir</th></tr></thead>
+                <tbody>
+                  {DATASETS.map((d) => {
+                    const l = lastBy.get(d.key);
+                    return (
+                      <tr key={d.key}>
+                        <td className="font-medium">{d.title}{!d.perSession && <span className="ml-1 text-xs text-slate-400">(semua sesi)</span>}</td>
+                        <td>{done[d.key] ? <span className="text-green-700">✓ Ada</span> : <span className="text-amber-600">Belum</span>}</td>
+                        <td className="text-slate-600">{count[d.key]}</td>
+                        <td className="text-xs text-muted">
+                          {l ? `${new Date(l.at).toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur" })} · ${l.by_user} · ${l.file_name}` : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>) },
+          ...DATASETS.flatMap((d): RankPanel[] => {
+            const card: RankPanel = { id: d.key, label: `${TAB[d.key] ?? d.title}${done[d.key] ? " ✓" : ""}`, content: (
+              <div className="max-w-2xl">
+                <DatasetCard dataset={d.key} title={d.title} help={d.help} session={session}
+                  perSession={d.perSession} hasTemplate={!!d.template}>
+                  {d.key === "mengajar" && c.mengajar1 > 0 && (
+                    <form action={copyTeaching} className="mt-2">
+                      <input type="hidden" name="code" value={session} />
+                      <button className="text-xs text-navy-700 underline">Salin senarai Sem 1 ke Sem 2 (jika pensyarah sama)</button>
+                    </form>
+                  )}
+                </DatasetCard>
+              </div>) };
+            // Diagnostik sits after PSPM Sem II & IV, next to the other marks
+            return d.key === "pspm2" ? [card, { id: "diagnostik", label: `Diagnostik${Object.keys(diagStatus).length ? " ✓" : ""}`, content: (
+              <div className="max-w-2xl"><DiagCard session={session} scope={diagScope} status={diagStatus} /></div>) }] : [card];
+          }),
+        ]} />
       </div>
     </div>
   );

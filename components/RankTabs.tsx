@@ -8,13 +8,13 @@ export type RankPanel = { id: string; label: string; hint?: React.ReactNode; con
  * Panels behind tabs. On screen one shows at a time; the PDF prints them all.
  * Inactive panels are collapsed (not display:none) so charts inside keep their width and draw correctly when shown.
  */
-export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 3 | 6 | "wrap"; nonce?: string }) {
+export default function RankTabs({ panels, initial, printPrefix = "Kedudukan", cols = 6, nonce, label = "Pilih jadual kedudukan" }: { panels: RankPanel[]; initial: string; printPrefix?: string; cols?: 2 | 3 | 6 | "wrap"; nonce?: string; label?: string }) {
   const [active, setActive] = useState(initial);
   // A link that picks a tab (e.g. a combination → Semua pelajar) changes `initial`; follow it
   useEffect(() => setActive(initial), [initial, nonce]);
   return (
     <>
-      <div role="tablist" aria-label="Pilih jadual kedudukan" className={`no-print mb-4 grid gap-1.5 ${cols === "wrap" ? "grid-cols-2 sm:flex sm:flex-wrap" : cols === 2 ? "grid-cols-2 sm:max-w-md" : cols === 3 ? "grid-cols-3 sm:max-w-lg" : "grid-cols-3 lg:grid-cols-6"}`}>
+      <div role="tablist" aria-label={label} className={`no-print mb-4 grid gap-1.5 ${cols === "wrap" ? "grid-cols-2 sm:flex sm:flex-wrap" : cols === 2 ? "grid-cols-2 sm:max-w-md" : cols === 3 ? "grid-cols-3 sm:max-w-lg" : "grid-cols-3 lg:grid-cols-6"}`}>
         {panels.map((p) => {
           const on = p.id === active;
           return (
