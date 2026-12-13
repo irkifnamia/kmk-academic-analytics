@@ -17,7 +17,7 @@ function ViewTracker() {
   return null;
 }
 
-type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; sijil?: boolean; jkOnly?: boolean; unit?: boolean };
+type U = { code: string; name: string; roleLabel: string; role: string; initialPw: boolean; viewedBy?: string; modes?: { role: string; label: string }[]; xpro?: boolean; kecemerlangan?: boolean; sijil?: boolean; jkOnly?: boolean; unit?: boolean; noStaff?: boolean };
 
 /** Ketua Jabatan / Ketua Unit: switch between their own role and the narrower roles they also hold. */
 function ModeSwitch({ user, dark }: { user: U; dark?: boolean }) {
@@ -83,7 +83,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/tov", label: "TOV", icon: I.tov },
     { href: "/exam", label: "PSPM", icon: I.exam },
     ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),
-    ...(user.jkOnly ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
+    ...(user.jkOnly || user.noStaff ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
     { href: "/students", label: "Pelajar", icon: I.students },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },

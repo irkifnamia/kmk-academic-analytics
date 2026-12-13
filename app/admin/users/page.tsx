@@ -9,14 +9,26 @@ import { initials } from "@/lib/importers/datasets";
 import { Orbit } from "@/components/ui";
 export const dynamic = "force-dynamic";
 const ROLES = Object.keys(ROLE_LABEL) as Role[];
+// Pengurusan posts: chosen in the same Peranan list ("management|Timbalan Pengarah"). One holder per post at a time.
+const POSTS = ["Pengarah", "Timbalan Pengarah"] as const;
+function parseRole(v: string): { role: Role; jawatan: string | null } | null {
+  const [r, j] = v.split("|");
+  if (!ROLES.includes(r as Role)) return null;
+  return { role: r as Role, jawatan: r === "management" && (POSTS as readonly string[]).includes(j ?? "") ? j : null };
+}
+const freePost = async (jawatan: string | null, id: number | null) => {
+  if (jawatan) await q(`update staff set jawatan = null where jawatan = $1 and id is distinct from $2`, [jawatan, id]);
+};
 
 async function save(formData: FormData) {
   "use server";
   await requireUser(["admin"]);
-  const role = String(formData.get("role")) as Role;
-  if (!ROLES.includes(role)) return;
-  await q(`update staff set role = $2, unit = $3 where id = $1`,
-    [Number(formData.get("id")), role, String(formData.get("unit") || "") || null]);
+  const pr = parseRole(String(formData.get("role")));
+  if (!pr) return;
+  const id = Number(formData.get("id"));
+  await freePost(pr.jawatan, id);
+  await q(`update staff set role = $2, unit = $3, jawatan = $4 where id = $1`,
+    [id, pr.role, String(formData.get("unit") || "") || null, pr.jawatan]);
   dataChanged();
   revalidatePath("/admin/users");
 }
@@ -54,17 +66,19 @@ async function add(formData: FormData) {
   "use server";
   await requireUser(["admin"]);
   const name = String(formData.get("name") ?? "").trim().toUpperCase();
-  const role = String(formData.get("role")) as Role;
+  const pr = parseRole(String(formData.get("role")));
   const unit = String(formData.get("unit") || "") || null;
   const ic = normaliseIc(String(formData.get("ic") ?? ""));
-  if (!name || !ROLES.includes(role) || ic.length < 6) redirect("/admin/users?e=add");
+  if (!name || !pr || ic.length < 6) redirect("/admin/users?e=add");
+  const { role, jawatan } = pr;
+  await freePost(jawatan, null);
   const taken = new Set((await q<{ code: string }>(`select code from staff`)).map((r) => r.code));
   const base = String(formData.get("code") || "").trim().toUpperCase() || initials(name);
   let code = base;
   for (let n = 2; taken.has(code); n++) code = `${base}${n}`;
-  await q(`insert into staff(code, name, role, unit, password_hash) values ($1,$2,$3,$4,$5)
-           on conflict (name) do update set role = excluded.role, unit = excluded.unit, active = true`,
-    [code, name, role, unit, await hashPassword(ic)]);
+  await q(`insert into staff(code, name, role, unit, jawatan, password_hash) values ($1,$2,$3,$4,$5,$6)
+           on conflict (name) do update set role = excluded.role, unit = excluded.unit, jawatan = excluded.jawatan, active = true`,
+    [code, name, role, unit, jawatan, await hashPassword(ic)]);
   dataChanged();
   redirect(`/admin/users?ok=add&code=${code}`);
 }
@@ -73,8 +87,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const me = await requireUser(["admin"]);
   const { s = "", e, ok, code } = await searchParams;
   const units = (await q<{ code: string }>(`select code from unit order by code`)).map((u) => u.code);
-  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean; committees: string[] }>(
-    `select id, code, name, role, unit, active, password_is_initial, committees from staff
+  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean; committees: string[]; jawatan: string | null }>(
+    `select id, code, name, role, unit, active, password_is_initial, committees, jawatan from staff
      where ($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or unit ilike '%' || $1 || '%')
      order by array_position(array['admin','management','ketua_jabatan','ketua_unit','lecturer'], role), unit nulls first, name`, [s]);
 
@@ -85,10 +99,12 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       {units.map((u) => <option key={u}>{u}</option>)}
     </select>
   );
-  const RoleSelect = ({ value, compact }: { value?: Role; compact?: boolean }) => (
-    <select name="role" defaultValue={value ?? "lecturer"} aria-label="Peranan"
-      className={compact ? "input min-h-8 w-32 shrink-0 px-2 py-1 text-xs" : "input py-1"}>
-      {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+  const RoleSelect = ({ value, jawatan, compact }: { value?: Role; jawatan?: string | null; compact?: boolean }) => (
+    <select name="role" defaultValue={value === "management" && jawatan ? `management|${jawatan}` : value ?? "lecturer"} aria-label="Peranan"
+      className={compact ? "input min-h-8 w-36 shrink-0 px-2 py-1 text-xs" : "input py-1"}>
+      {ROLES.flatMap((r) => r === "management"
+        ? [<option key={r} value={r}>{ROLE_LABEL[r]}</option>, ...POSTS.map((p) => <option key={p} value={`management|${p}`}>{p}</option>)]
+        : [<option key={r} value={r}>{ROLE_LABEL[r]}</option>])}
     </select>
   );
 
@@ -97,8 +113,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       <div>
         <h1 className="page-title">Pengguna</h1><Orbit />
         <p className="mt-1 text-sm text-muted">
-          Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, TP).
-          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri. Tekan ikon mata di lajur Paparan untuk melihat laman tepat seperti pengguna itu.
+          Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, Timbalan Pengarah). Pilih Pengarah atau Timbalan Pengarah dalam Peranan; setiap jawatan dipegang seorang sahaja, dan sijil ditandatangani oleh Timbalan Pengarah.
+          Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri; Akses Pelajar melihat semua data dan profil pelajar sahaja, tanpa data pensyarah. Tekan ikon mata di lajur Paparan untuk melihat laman tepat seperti pengguna itu.
         </p>
       </div>
       {ok === "add" && <p className="text-sm text-green-700">✓ Akaun dicipta. Kod log masuk: <b>{code}</b>, kata laluan pertama = NO KP.</p>}
@@ -140,7 +156,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <td>
                   <form action={save} className="flex flex-nowrap items-center gap-2">
                     <input type="hidden" name="id" value={u.id} />
-                    <RoleSelect value={u.role} compact /><UnitSelect value={u.unit} compact />
+                    <RoleSelect value={u.role} jawatan={u.jawatan} compact /><UnitSelect value={u.unit} compact />
                     <button className="btn-ghost min-h-8 px-2 py-1 text-xs">Simpan</button>
                   </form>
                 </td>

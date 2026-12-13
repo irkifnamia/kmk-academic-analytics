@@ -168,7 +168,12 @@ const ROLE: Record<string, string> = {
   ADMIN: "admin", PENGARAH: "management", "TIMBALAN PENGARAH": "management", TP: "management",
   PENGURUSAN: "management", "KETUA JABATAN": "ketua_jabatan", KJ: "ketua_jabatan",
   "KETUA UNIT": "ketua_unit", KU: "ketua_unit", PENSYARAH: "lecturer",
+  "AKSES PELAJAR": "akses_pelajar", HEP: "akses_pelajar", PEPERIKSAAN: "akses_pelajar", KJPP: "akses_pelajar",
 };
+// Pengurusan posts recorded with the account (sijil are signed by the Timbalan Pengarah)
+const JAWATAN: Record<string, string> = { PENGARAH: "Pengarah", "TIMBALAN PENGARAH": "Timbalan Pengarah", TP: "Timbalan Pengarah" };
+// First password when NO KP is left empty
+const DEFAULT_PW = "1234";
 const STOP = new Set(["BIN", "BINTI", "BT", "BTE", "A/L", "A/P", "DR.", "DR", "HAJI", "HJ", "HAJAH", "HJH", "TS.", "IR.", "PROF."]);
 export function initials(name: string) {
   const words = name.replace(/\./g, ". ").split(/[\s@]+/).filter((w) => w && !STOP.has(w.toUpperCase()) && /^[A-Z]/i.test(w));
@@ -177,7 +182,7 @@ export function initials(name: string) {
   while (s.length < 3) s += last[s.length] ?? "X";
   return s.toUpperCase();
 }
-type StaffRow = { code: string | null; name: string; unit: string | null; role: string; ic: string };
+type StaffRow = { code: string | null; name: string; unit: string | null; role: string; ic: string; jawatan: string | null };
 const pensyarah: Dataset = {
   key: "pensyarah", perSession: false,
   title: "Pensyarah & pengurusan",
@@ -188,7 +193,8 @@ const pensyarah: Dataset = {
     example: [["AFJ", "AIMAN FIKRI BIN JAMALUDIN", "MATEMATIK", "Admin", "830208010559"],
       ["", "NAMA PENGARAH", "", "Pengarah", "700101020001"]],
     notes: ["KOD LOG MASUK boleh dikosongkan: sistem jana 3 huruf awal nama (nombor ditambah jika sama).",
-      "PERANAN: Admin, Pengarah, Timbalan Pengarah, Ketua Jabatan, Ketua Unit, Pensyarah.",
+      "PERANAN: Admin, Pengarah, Timbalan Pengarah, Ketua Jabatan, Ketua Unit, Pensyarah, Akses Pelajar (data pelajar sahaja; cth. HEP, Peperiksaan).",
+      "NO KP kosong: kata laluan pertama ialah 1234.",
       "UNIT wajib bagi Ketua Jabatan, Ketua Unit dan Pensyarah. Baris dengan unit tidak dikenali (cth. subjek W) diabaikan."],
   },
   async parse(book) {
@@ -198,7 +204,7 @@ const pensyarah: Dataset = {
     }, ["name", "ic"], /PENSYARAH/i);
     if (!t) return { summary: {}, warnings: ["Lajur NAMA dan NO KP tidak dijumpai."], data: [] };
     const units = await knownSet(`select code from unit`);
-    const rows: StaffRow[] = [], warnings: string[] = [];
+    const rows: StaffRow[] = [], warnings: string[] = [], noIc: string[] = [];
     let skipped = 0;
     for (const r of t.rows) {
       const name = up(r.name);
@@ -206,11 +212,14 @@ const pensyarah: Dataset = {
       const role = ROLE[up(r.role)] ?? "lecturer";
       const unit = up(r.unit) || null;
       const ic = normaliseIc(r.ic ?? "");
-      if (role !== "admin" && role !== "management" && (!unit || !units.has(unit))) { skipped++; continue; }
-      if (ic.length < 6) { warnings.push(`${name}: NO KP tidak sah, diabaikan.`); continue; }
-      rows.push({ code: up(r.code) || null, name, unit: unit && units.has(unit) ? unit : null, role, ic });
+      if (!["admin", "management", "akses_pelajar"].includes(role) && (!unit || !units.has(unit))) { skipped++; continue; }
+      if (!ic) noIc.push(name);
+      else if (ic.length < 6 && ic !== DEFAULT_PW) { warnings.push(`${name}: NO KP tidak sah, diabaikan.`); continue; }
+      rows.push({ code: up(r.code) || null, name, unit: unit && units.has(unit) && role !== "akses_pelajar" ? unit : null, role,
+        ic: ic || DEFAULT_PW, jawatan: role === "management" ? JAWATAN[up(r.role)] ?? null : null });
     }
     if (skipped) warnings.push(`${skipped} baris diabaikan (unit tiada dalam analisis, cth. subjek W / DE / HQ).`);
+    if (noIc.length) warnings.push(`Tiada NO KP, kata laluan pertama ${DEFAULT_PW}: ${noIc.join(", ")}.`);
     const by: Record<string, number> = {};
     for (const s of rows) by[s.role] = (by[s.role] ?? 0) + 1;
     return { summary: { Akaun: rows.length, ...by }, warnings, data: rows };
@@ -235,14 +244,16 @@ const pensyarah: Dataset = {
       if (ex) {
         // A password the person has changed is kept. One still on its first password (or none) is set from this NO KP.
         const fresh = !ex.password_hash || ex.password_is_initial;
-        await c.query(`update staff set code = $2, name = $3, unit = $4, role = $5, active = true,
+        if (r.jawatan) await c.query(`update staff set jawatan = null where jawatan = $1 and id <> $2`, [r.jawatan, ex.id]);
+        await c.query(`update staff set code = $2, name = $3, unit = $4, role = $5, jawatan = $7, active = true,
                          password_hash = coalesce($6, password_hash), password_is_initial = password_is_initial or $6 is not null
                        where id = $1`,
-          [ex.id, code, r.name, r.unit, r.role, fresh ? await hashPassword(r.ic) : null]);
+          [ex.id, code, r.name, r.unit, r.role, fresh ? await hashPassword(r.ic) : null, r.jawatan]);
         updated++; if (fresh) reset++;
       } else {
-        await c.query(`insert into staff(code, name, unit, role, password_hash) values ($1,$2,$3,$4,$5)`,
-          [code, r.name, r.unit, r.role, await hashPassword(r.ic)]);
+        if (r.jawatan) await c.query(`update staff set jawatan = null where jawatan = $1`, [r.jawatan]);
+        await c.query(`insert into staff(code, name, unit, role, jawatan, password_hash) values ($1,$2,$3,$4,$5,$6)`,
+          [code, r.name, r.unit, r.role, r.jawatan, await hashPassword(r.ic)]);
         created++;
       }
     }

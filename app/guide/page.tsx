@@ -59,7 +59,7 @@ export default async function GuidePage() {
   const user = await requireUser();
   const role = user.homeRole ?? user.role;
   const videos = role === "admin" ? [VIDEOS.pensyarah, VIDEOS.pengurusan]
-    : role === "management" || role === "ketua_jabatan" ? [VIDEOS.pengurusan] : [VIDEOS.pensyarah];
+    : role === "management" || role === "ketua_jabatan" || role === "akses_pelajar" ? [VIDEOS.pengurusan] : [VIDEOS.pensyarah];
   const [grades, bands, diag, tov] = await Promise.all([
     q<{ grade: string; ng: string; is_pass: boolean }>(`select grade, ng, is_pass from grade_scale order by point desc`),
     q<{ min_score: string; code: string; label: string }>(`select min_score, code, label from achievement_band order by min_score desc`),
@@ -286,8 +286,10 @@ export default async function GuidePage() {
             <dl>
               <Term t="Admin, Pengurusan">Semua data. Admin juga boleh &ldquo;Lihat sebagai&rdquo; pengguna lain: tekan ikon mata di halaman Pengguna.</Term>
               <Term t="Ketua Jabatan">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam jabatannya sahaja.</Term>
+              <Term t="Pengarah dan Timbalan Pengarah">Akaun Pengurusan dengan jawatan. Admin memilih Pengarah atau Timbalan Pengarah dalam Peranan di halaman Pengguna; setiap jawatan dipegang seorang sahaja. Apabila jawatan bertukar, pilih jawatan itu bagi orang baharu dan sijil akan ditandatangani atas namanya.</Term>
+              <Term t="Akses Pelajar">Untuk HEP, Peperiksaan dan KJPP: melihat semua keputusan, data dan profil pelajar (Ringkasan, TOV, PSPM, Pelajar, Diagnostik, Trend). Tiada akses kepada data, profil, keputusan atau kedudukan pensyarah, dan nama pensyarah tidak dipaparkan dalam profil pelajar.</Term>
               <Term t="JK Sijil">Halaman Sijil: sijil dan senarai penerima anugerah XPRO bagi semua unit. Halaman lain ikut peranan asal.</Term>
-              <Term t="Penapis Sijil">Sistem, subjek dan jurusan memilih anugerah yang dicetak: setiap sijil hanya menyenaraikan anugerah pensyarah dalam pilihan itu, dan pensyarah tanpa anugerah dalam pilihan itu tidak mendapat sijil. Jurusan hanya berkaitan Sapphire, jadi memilih jurusan memaparkan sijil Sapphire sahaja. Tanpa penapis, setiap sijil menyenaraikan semua anugerah pensyarah itu. Sijil ditandatangani oleh Timbalan Pengarah; namanya diambil daripada pengguna berkod TPGRH di halaman Pengguna. Senarai penerima mengikut penapis yang sama.</Term>
+              <Term t="Penapis Sijil">Sistem, subjek dan jurusan memilih anugerah yang dicetak: setiap sijil hanya menyenaraikan anugerah pensyarah dalam pilihan itu, dan pensyarah tanpa anugerah dalam pilihan itu tidak mendapat sijil. Jurusan hanya berkaitan Sapphire, jadi memilih jurusan memaparkan sijil Sapphire sahaja. Tanpa penapis, setiap sijil menyenaraikan semua anugerah pensyarah itu. Sijil ditandatangani oleh Timbalan Pengarah; namanya diambil daripada pengguna berjawatan Timbalan Pengarah di halaman Pengguna. Senarai penerima mengikut penapis yang sama.</Term>
               <Term t="Pilih pensyarah (Sijil)">Cari pensyarah dengan kod atau nama penuh, klik satu atau beberapa kod, kemudian tekan Papar. Hanya sijil pensyarah yang dipilih dipaparkan dan dimuat turun. Letak tetikus pada kod untuk melihat nama penuh. Tekan Semua atau Kosongkan untuk kembali ke semua pensyarah.</Term>
               <Term t="JK Kecemerlangan">Semua pelajar dan keputusan semua subjek di semua halaman, kerana jawatankuasa ini merancang program untuk seluruh kolej. Profil pensyarah ikut peranan asal.</Term>
               <Term t="Ketua Unit">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam unitnya sahaja.</Term>

@@ -76,7 +76,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const [everyone, subjectRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
-    q<{ name: string }>(`select name from staff where active and role = 'management' and code = 'TPGRH' limit 1`),
+    q<{ name: string }>(`select name from staff where active and jawatan = 'Timbalan Pengarah' order by id limit 1`),
   ]);
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
   // "Matematik (SM)": unit name, then the subject code.
@@ -150,7 +150,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Senarai penerima</span>
           </Link>
         </div>
-        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Timbalan Pengarah (kod TPGRH) belum ada dalam Pengguna.</span>}</p>
+        <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Belum ada pengguna berjawatan Timbalan Pengarah (tetapkan di halaman Pengguna).</span>}</p>
         {lecturers.length > 1 && (
           <details open={chosen.length > 0 || undefined} className="rounded-xl border border-line bg-white p-3 text-sm">
             <summary className="cursor-pointer font-medium text-navy-900">Pilih pensyarah {chosen.length > 0 && `(${chosen.length > 3 ? `${chosen.length} dipilih` : chosen.join(", ")})`}</summary>

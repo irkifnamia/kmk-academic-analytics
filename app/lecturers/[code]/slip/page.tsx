@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { q } from "@/lib/db";
-import { requireUser, staffScope, currentSession } from "@/lib/session";
+import { requireUser, staffScope, currentSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { PrintButton } from "@/components/charts";
 import { Empty, Restricted } from "@/components/ui";
@@ -20,6 +20,7 @@ export default async function LecturerSlip({
   params, searchParams,
 }: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; kind?: string; sys?: string }> }) {
   const user = await requireUser();
+  if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";

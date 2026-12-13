@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, currentSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS, GAB, ST_LABEL, gabValueLabel } from "@/lib/unit";
@@ -17,6 +18,7 @@ const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 /** Printable (save as PDF) student list of the Unit page, with the same filters. */
 export default async function UnitPrint({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await requireUser();
+  if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const sp = await searchParams;
   const units = await unitChoices(user);
   if (!units.length) return <Restricted title="Halaman unit" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;

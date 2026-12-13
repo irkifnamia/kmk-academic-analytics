@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, currentSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS, unrestricted } from "@/lib/students";
@@ -51,6 +52,7 @@ const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 
 export default async function UnitPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
+  if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const sp = await searchParams;
   const units = await unitChoices(user);
   if (!units.length)

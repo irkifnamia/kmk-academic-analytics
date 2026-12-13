@@ -66,7 +66,7 @@ create table if not exists staff (
   name                text not null unique,
   unit                text references unit(code),
   role                text not null default 'lecturer'
-                      check (role in ('admin','management','ketua_jabatan','ketua_unit','lecturer')),
+                      check (role in ('admin','management','ketua_jabatan','ketua_unit','lecturer','akses_pelajar')),
   password_hash       text,
   password_is_initial boolean not null default true,
   active              boolean not null default true
@@ -273,6 +273,11 @@ create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_
 
 -- Committee membership (JK XPRO, JK Kecemerlangan): gives a lecturer access to the committee's page.
 alter table staff add column if not exists committees text[] not null default '{}';
+-- Post held by a Pengurusan account: 'Pengarah' or 'Timbalan Pengarah' (sijil are signed by the Timbalan Pengarah)
+alter table staff add column if not exists jawatan text;
+-- Akses Pelajar: student results and profiles only (HEP, Peperiksaan, KJPP), no lecturer data
+alter table staff drop constraint if exists staff_role_check;
+alter table staff add constraint staff_role_check check (role in ('admin','management','ketua_jabatan','ketua_unit','lecturer','akses_pelajar'));
 
 -- ───────────── Usage log (admin "Penggunaan" page; rows older than 12 months are removed) ─────────────
 create table if not exists access_log (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, currentSession, seesStaff } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { studentScope, resultScope, unrestricted } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
@@ -118,6 +118,8 @@ export default async function StudentProfile({
   const hiddenP = q<{ n: number }>(
     `select count(distinct v.subject)::int n from v_roster v where v.session = $1 and v.matric = $2 and not ${rs.sql}`, [session, s.matric, ...rs.params]);
   const [terms, subjects, diag, [{ n: hidden }]] = await Promise.all([termsP, subjectsP, diagP, hiddenP]);
+  // Akses Pelajar sees no lecturer data: drop the names of the student's lecturers
+  if (!seesStaff(user)) for (const r of subjects) { r.l1 = null; r.l2 = null; }
   const diagSubjects = [...new Set(diag.filter((d) => d.test < 3).map((d) => d.subject))].sort();
   const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);

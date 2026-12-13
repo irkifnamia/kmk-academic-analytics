@@ -5,12 +5,13 @@ import type { User } from "./session";
  * Visibility of individual student results (grades, marks), enforced in SQL wherever results are served.
  *   1. A lecturer sees the results of the subjects they teach (that session) for every student.
  *   2. A lecturer sees every subject only for their own students: students in a class they teach that session.
- * Admin, Pengurusan, Ketua Jabatan, Ketua Unit and JK Kecemerlangan members: unrestricted (every student, every subject).
+ * Admin, Pengurusan, Ketua Jabatan, Ketua Unit, Akses Pelajar and JK Kecemerlangan members: unrestricted (every student, every subject).
  * Lecturers themselves are scoped separately (staffScope in lib/session.ts: KU own unit, KJ own jabatan).
  * Each helper takes one SQL parameter: the viewer's staff id (null when unrestricted), so parameter numbering stays fixed.
  */
 export const unrestricted = (u: User) =>
-  u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan" || u.role === "ketua_unit" || !!u.committees?.includes("kecemerlangan");
+  u.role === "admin" || u.role === "management" || u.role === "ketua_jabatan" || u.role === "ketua_unit" || u.role === "akses_pelajar"
+  || !!u.committees?.includes("kecemerlangan");
 
 type Cols = { session: string; matric: string; subject: string };
 

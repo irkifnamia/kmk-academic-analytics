@@ -2,8 +2,8 @@ import { lecturerAwards, awardsFor, hasAward, jur, AWARD_NAME, SISTEM } from "@/
 import { AwardBadge } from "@/components/AwardBadge";
 import Link from "next/link";
 import { GRADES } from "@/components/palette";
-import { notFound } from "next/navigation";
-import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
+import { notFound, redirect } from "next/navigation";
+import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
 import { resultScope } from "@/lib/students";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
@@ -55,6 +55,7 @@ export default async function LecturerDetail({
   params, searchParams,
 }: { params: Promise<{ code: string }>; searchParams: Promise<{ session?: string; t?: string; sys?: string }> }) {
   const user = await requireUser();
+  if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";

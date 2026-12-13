@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role } from "@/lib/session";
+import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
@@ -16,6 +16,7 @@ type Bench = { kmk_ng: string | null; bmkpm: string | null; ng_b: string | null;
 
 export default async function LecturersPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
+  if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   if (user.role === "lecturer") redirect(`/lecturers/${user.code}`);
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";

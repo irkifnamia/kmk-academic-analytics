@@ -6,10 +6,13 @@ import { USER_COOKIE, VIEW_COOKIE, readUserCookie, readViewAs, pwVersionOf } fro
 import { q } from "./db";
 import { SESSION_ORDER } from "./sessionName";
 
-export type Role = "admin" | "management" | "ketua_jabatan" | "ketua_unit" | "lecturer";
+/** akses_pelajar: student results and profiles only (e.g. HEP, Peperiksaan), never lecturer data. */
+export type Role = "admin" | "management" | "ketua_jabatan" | "ketua_unit" | "lecturer" | "akses_pelajar";
 export type User = {
   id: number; code: string; name: string; role: Role; unit: string | null;
   jabatan: string | null; password_is_initial: boolean;
+  /** Post of a Pengurusan account: "Pengarah" or "Timbalan Pengarah". */
+  jawatan?: string | null;
   /** Committees this person sits on, e.g. "xpro", "kecemerlangan". */
   committees: string[];
   /** Set when an admin is previewing the site as this user. */
@@ -36,15 +39,19 @@ function applyMode(u: User, mode: string | undefined): User {
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin", management: "Pengurusan", ketua_jabatan: "Ketua Jabatan",
-  ketua_unit: "Ketua Unit", lecturer: "Pensyarah",
+  ketua_unit: "Ketua Unit", lecturer: "Pensyarah", akses_pelajar: "Akses Pelajar",
 };
+/** The label shown for a person: their post (Pengarah, Timbalan Pengarah) if they hold one, else their role. */
+export const roleLabelOf = (u: { role: Role; jawatan?: string | null }) => (u.role === "management" && u.jawatan) || ROLE_LABEL[u.role];
+/** May see lecturers at all (lists, profiles, rankings, awards). Akses Pelajar may not. */
+export const seesStaff = (u: { role: Role }) => u.role !== "akses_pelajar";
 
 /** The person actually signed in (ignores "view as"). Use for password changes and data uploads. */
 export const realUser = cache(async function realUser(): Promise<User | null> {
   const c = await readUserCookie((await cookies()).get(USER_COOKIE)?.value);
   if (!c) return null;
   const rows = await q<User & { password_hash: string | null }>(
-    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, s.password_is_initial, s.committees, s.password_hash
+    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, s.password_is_initial, s.committees, s.jawatan, s.password_hash
      from staff s left join unit u on u.code = s.unit where s.id = $1 and s.active`, [c.id]);
   const u = rows[0];
   if (!u || (await pwVersionOf(u.password_hash)) !== c.pwVersion) return null;
@@ -64,7 +71,7 @@ const baseUser = cache(async function baseUser(): Promise<User | null> {
   const target = await readViewAs((await cookies()).get(VIEW_COOKIE)?.value, real.id);
   if (!target || target === real.id) return real;
   const [t] = await q<User>(
-    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, false as password_is_initial, s.committees
+    `select s.id, s.code, s.name, s.role, s.unit, u.jabatan, false as password_is_initial, s.committees, s.jawatan
      from staff s left join unit u on u.code = s.unit where s.id = $1 and s.active`, [target]);
   return t ? { ...t, viewedBy: { id: real.id, code: real.code } } : real;
 });
@@ -128,6 +135,8 @@ export function staffScope(u: User, alias = "st", firstParam = 1): { sql: string
       return { sql: `${alias}.unit in (select code from unit where jabatan = $${firstParam})`, params: [u.jabatan] };
     case "ketua_unit":
       return { sql: `${alias}.unit = $${firstParam}`, params: [u.unit] };
+    case "akses_pelajar":
+      return { sql: `$${firstParam}::int is null`, params: [0] };   // no lecturers at all (one parameter, numbering stays fixed)
     default:
       return { sql: `${alias}.id = $${firstParam}`, params: [u.id] };
   }
