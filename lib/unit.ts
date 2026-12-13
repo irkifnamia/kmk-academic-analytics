@@ -208,18 +208,18 @@ export const GRADE_GROUPS: Record<string, { label: string; test: (ng: string) =>
  * 4A = all four subjects A; 3A = near miss, exactly three A and one subject below A; lain = any other complete set of four grades.
  * Judged on the PSPM grades, or on the TOV grades (starting point, known before PSPM). Incomplete sets have no category.
  */
-export const GAB = { "4a": "4A", "3a": "3A (near miss)", lain: "" } as const;
+export const GAB = { "4a": "4A", "3a": "3A", lain: "" } as const;
 export type Gab = keyof typeof GAB;
 /**
  * What a gabungan cell shows: "4A", "3A (near miss)", or for every other set of four grades the combination itself
  * (e.g. "2A 2A-"), never a "lain-lain" label. Empty when the viewer may not see all four subjects of such a student.
  */
-export const gabText = (g: Gab | null, combo: string | null) => (!g ? "" : g === "lain" ? combo ?? "" : GAB[g]);
+export const gabText = (g: Gab | null, combo: string | null) => (!g ? "" : g === "4a" ? "4A" : combo ?? GAB[g]);
 /** A full combination such as "3A 1A- 1B+" (counts, best grade first). */
 const COMBO_RE = /^[1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G)( [1-4](A|A-|B\+|B|B-|C\+|C|C-|D\+|D|E|F|G))*$/;
 const gabValue = (x: string) => x === "4a" || x === "3a" || (COMBO_RE.test(x) && x !== "4A");
 /** Label of one combination filter value. */
-export const gabValueLabel = (x: string) => (x === "4a" ? "4A" : x === "3a" ? "3A (near miss)" : x);
+export const gabValueLabel = (x: string) => (x === "4a" ? "4A" : x === "3a" ? "Semua 3A" : x);
 /** "3A 1A-" → "A A A A-": the grade list the SQL builds, best first. */
 const expand = (combo: string) => combo.split(" ").flatMap((part) => Array(Number(part[0])).fill(part.slice(1))).join(" ");
 
@@ -236,7 +236,7 @@ export async function comboOptions(session: string, term: number) {
        where a9.session = $1 and a9.term = $2 group by a9.matric having count(a9.${col}) = count(*) and count(*) = 4) x
      group by grades`, [session, term]);
   const opts = (rows: { grades: string; pts: number[] }[]) => [
-    { value: "4a", label: "4A" }, { value: "3a", label: "3A (near miss)" },
+    { value: "4a", label: "4A" }, { value: "3a", label: "Semua 3A" },
     ...rows.filter((r) => r.grades !== "A A A A")
       .sort((a, b) => { for (let i = 0; i < 4; i++) if (a.pts[i] !== b.pts[i]) return b.pts[i] - a.pts[i]; return 0; })
       .map((r) => ({ value: comboText(r.grades), label: comboText(r.grades) })),
