@@ -361,21 +361,23 @@ function PhoneRanks<T extends { subject: string; rank: number }>({ rows, cols, i
         const it = item(r, i);
         const first = i === 0 || rows[i - 1].subject !== r.subject;
         const body = (
-          <div className="flex items-start gap-3">
-            <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${r.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{r.rank}</span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold text-navy-900">{it.title}</p>
-              <p className="truncate text-xs text-muted">{it.meta}</p>
-              <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))` }}>
-                {cols.map((c) => (
-                  <div key={c.h} className="rounded-lg bg-paper px-1 py-1.5 text-center">
-                    <p className="truncate text-[10px] leading-tight text-muted">{c.s ?? c.h}</p>
-                    <p className={`mt-0.5 text-sm font-semibold tabular-nums text-navy-900 ${c.cls?.(r) ?? ""}`}>{c.v(r)}</p>
-                  </div>
-                ))}
+          <>
+            <div className="flex items-center gap-3">
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${r.rank === 1 ? "bg-kgold text-navy-950" : "bg-navy-50 text-navy-800"}`}>{r.rank}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-navy-900">{it.title}</p>
+                <p className="truncate text-xs text-muted">{it.meta}</p>
               </div>
             </div>
-          </div>
+            <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols.length <= 4 ? cols.length : 3}, minmax(0, 1fr))` }}>
+              {cols.map((c) => (
+                <div key={c.h} className="rounded-lg bg-paper px-1.5 py-1.5 text-center">
+                  <p className="text-[10px] leading-tight text-muted">{c.s ?? c.h}</p>
+                  <div className={`mt-0.5 whitespace-nowrap text-sm font-semibold tabular-nums ${c.cls?.(r) || "text-navy-900"}`}>{c.v(r)}</div>
+                </div>
+              ))}
+            </div>
+          </>
         );
         return (
           <div key={it.key}>
