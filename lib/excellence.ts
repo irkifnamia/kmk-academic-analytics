@@ -7,9 +7,12 @@ import { GAB, type Gab } from "./unit";
 import type { User } from "./session";
 
 /** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */
-export type Subj = { subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string; hidden?: boolean };
+export type Subj = {
+  subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string; hidden?: boolean;
+  etr: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null;
+};
 export type Pupil = {
-  matric: string; name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
+  matric: string; name: string; class: string; aliran_label: string; programme: string; jurusan: string | null; pngs: string | null; pngk: string | null;
   subjects: Subj[]; combo: string; key: number[]; tovCombo: string | null; tovKey: number[] | null;
 };
 export type Basis = "tov" | "pspm";
@@ -28,15 +31,19 @@ export const cmpKey = (a: number[], b: number[]) => { for (let i = 0; i < Math.m
 
 export async function loadPupils(session: string, term: number): Promise<Pupil[]> {
   const rows = await q<{
-    matric: string; student_name: string; class: string; aliran_label: string; jurusan: string | null; pngs: string | null;
+    matric: string; student_name: string; class: string; aliran_label: string; programme: string; jurusan: string | null; pngs: string | null; pngk: string | null;
     subject: string; unit: string | null; grade: string | null; point: number | null; tov_grade: string | null; tov_point: number | null; codes: string | null; names: string | null;
+    etr_grade: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null;
   }>(
     `with lec as (
        select l.matric, l.subject, string_agg(distinct st.code, ' / ') codes, string_agg(distinct st.name, ' / ') names
        from v_lecturer l join staff st on st.id = l.staff_id where l.session = $1 and l.term = $2 group by 1, 2)
-     select r.matric, r.student_name, r.class, r.aliran_label, r.jurusan, t.pngs, r.subject, r.unit, r.grade, r.point,
-            r.tov_grade, gs.point tov_point, lec.codes, lec.names
+     select r.matric, r.student_name, r.class, r.aliran_label, r.programme, r.jurusan, t.pngs, t.pngk, r.subject, r.unit, r.grade, r.point,
+            r.tov_grade, gs.point tov_point, lec.codes, lec.names, r.etr_grade, r.score, r.band,
+            d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark
      from v_result r
+     left join v_diag d1 on d1.session = r.session and d1.term = r.term and d1.test = 1 and d1.matric = r.matric and d1.subject = r.subject
+     left join v_diag d2 on d2.session = r.session and d2.term = r.term and d2.test = 2 and d2.matric = r.matric and d2.subject = r.subject
      left join lec on lec.matric = r.matric and lec.subject = r.subject
      left join grade_scale gs on gs.grade = r.tov_grade
      left join student_term t on t.session = r.session and t.term = r.term and t.matric = r.matric
@@ -46,8 +53,9 @@ export async function loadPupils(session: string, term: number): Promise<Pupil[]
   const by = new Map<string, Pupil>();
   for (const r of rows) {
     let p = by.get(r.matric);
-    if (!p) by.set(r.matric, p = { matric: r.matric, name: r.student_name, class: r.class, aliran_label: r.aliran_label, jurusan: r.jurusan, pngs: r.pngs, subjects: [], combo: "", key: [], tovCombo: null, tovKey: null });
-    p.subjects.push({ subject: r.subject, unit: r.unit, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "" });
+    if (!p) by.set(r.matric, p = { matric: r.matric, name: r.student_name, class: r.class, aliran_label: r.aliran_label, programme: r.programme, jurusan: r.jurusan, pngs: r.pngs, pngk: r.pngk, subjects: [], combo: "", key: [], tovCombo: null, tovKey: null });
+    p.subjects.push({ subject: r.subject, unit: r.unit, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "",
+      etr: r.etr_grade, score: r.score, band: r.band, d1: r.d1, d1mark: r.d1mark, d2: r.d2, d2mark: r.d2mark });
   }
   const out = [...by.values()].filter((p) => p.subjects.every((s) => s.grade));
   for (const p of out) {
@@ -69,13 +77,13 @@ export function nearMiss(p: Pupil, basis: Basis): Subj | null {
   return notA.length === 1 ? notA[0] : null;
 }
 
-export type Filter = { sis: string; combo: string; cls: string; basis: Basis; nmsub: string; jab: string; unit: string; jur: string };
+export type Filter = { sis: string; prog: string; combo: string; cls: string; basis: Basis; nmsub: string; jab: string; unit: string; jur: string };
 
 /** sis, jab, unit, jur and cls may each hold several choices, comma-separated (empty = all). combo and nmsub are one row picked from a list. */
 export function parseFilter(sp: Record<string, string | string[] | undefined>): Filter {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   return {
-    sis: pick(sp.sis, SISTEM_ORDER),
+    sis: pick(sp.sis, SISTEM_ORDER), prog: pick(sp.prog, ["SDS", "SES"]),
     combo: one(sp.combo), cls: picks(sp.cls).join(","),
     basis: one(sp.basis) === "pspm" ? "pspm" : "tov",
     nmsub: one(sp.nmsub),
@@ -90,7 +98,7 @@ const has = (list: string, v: string | null | undefined) => !list || picks(list)
  */
 export function applyFilter(all: Pupil[], f: Filter, units: string[] | null = null) {
   const inUnit = (s: Subj) => !units || units.includes(s.unit ?? "");
-  const base = all.filter((p) => has(f.sis, p.aliran_label) && has(f.jur, p.jurusan) && has(f.cls, p.class) && p.subjects.some(inUnit));
+  const base = all.filter((p) => has(f.sis, p.aliran_label) && has(f.prog, p.programme) && has(f.jur, p.jurusan) && has(f.cls, p.class) && p.subjects.some(inUnit));
   const list = base.filter((p) => !f.combo || p.combo === f.combo);
   const near = base.map((p) => ({ p, miss: nearMiss(p, f.basis) })).filter((x): x is { p: Pupil; miss: Subj } => !!x.miss && inUnit(x.miss));
   const nearShown = near.filter((x) => !f.nmsub || x.miss.subject === f.nmsub);
@@ -142,7 +150,8 @@ export const gabLabel = (p: Shown) => (p.full ? p.combo : GAB[p.gab] || "—");
 export function shown(p: Pupil, seen: Set<string> | null): Shown {
   if (!seen) return { ...p, full: true, gab: gabOf(p) };
   const subjects = p.subjects.map((s) => seen.has(`${p.matric}|${s.subject}`) ? s
-    : { ...s, grade: null, point: null, tov: null, tovPoint: null, lecCodes: "", lecNames: "", hidden: true });
+    : { ...s, grade: null, point: null, tov: null, tovPoint: null, lecCodes: "", lecNames: "", hidden: true,
+        etr: null, score: null, band: null, d1: null, d1mark: null, d2: null, d2mark: null });
   const full = subjects.every((s) => !s.hidden);
   return { ...p, subjects, full, gab: gabOf(p), combo: full ? p.combo : "", tovCombo: full ? p.tovCombo : null };
 }
@@ -170,7 +179,7 @@ export function exportRows(items: { p: Shown; miss?: Subj }[], basis?: Basis) {
   return items.map(({ p, miss }, i) => {
     const row: Record<string, string | number> = {
       "Bil": i + 1, "No. Matrik": p.matric, "Nama": p.name, "Kelas": p.class, "Sistem": sistemName(p.aliran_label),
-      "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "Gabungan PSPM": gabLabel(p), "Gabungan TOV": p.tovCombo ?? "",
+      "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "PNGK": p.pngk ?? "", "Gabungan PSPM": gabLabel(p), "Gabungan TOV": p.tovCombo ?? "",
     };
     if (miss) {
       row["Subjek bukan A"] = miss.subject;
@@ -179,7 +188,10 @@ export function exportRows(items: { p: Shown; miss?: Subj }[], basis?: Basis) {
       row["Pensyarah subjek itu"] = miss.lecNames;
     }
     p.subjects.forEach((s, j) => {
-      row[`Subjek ${j + 1}`] = s.subject; row[`Gred ${j + 1}`] = s.hidden ? "tidak dipaparkan" : s.grade ?? ""; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Pensyarah ${j + 1}`] = s.lecNames;
+      row[`Subjek ${j + 1}`] = s.subject; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Sasaran ${j + 1}`] = s.etr ?? "";
+      row[`D1 ${j + 1}`] = s.d1mark ?? ""; row[`D2 ${j + 1}`] = s.d2mark ?? "";
+      row[`Gred ${j + 1}`] = s.hidden ? "tidak dipaparkan" : s.grade ?? ""; row[`Lonjakan ${j + 1}`] = s.score ?? ""; row[`Band ${j + 1}`] = s.band ?? "";
+      row[`Pensyarah ${j + 1}`] = s.lecNames;
     });
     return row;
   });
