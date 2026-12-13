@@ -24,7 +24,9 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
   const sub = pickIf(sp.sub, (x) => all.some((r) => r.subject === x));
   const kinds = awardsFor(term);
   const jr = pick(sp.jur, JURUSAN_ORDER);
-  const rows = byJurusan(all.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr).filter(hasAward);
+  const rows = byJurusan(all.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr)
+    .map((r) => (jr ? { ...r, emas: false, opal: false, amethyst: false } : r)) // a jurusan choice leaves Sapphire only, as on the sijil
+    .filter(hasAward);
   const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
   const scope = [sub ? `Subjek ${named(sub)}` : units ? `Unit ${units.join(", ")}` : "Semua subjek", sis ? named(sis, (x) => SISTEM[x]) : "Semua sistem", jr ? `Jurusan ${named(jr, jur)}` : ""].filter(Boolean).join(" · ");
   const back = `/sijil?${new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr }).filter(([, v]) => v)))}`;

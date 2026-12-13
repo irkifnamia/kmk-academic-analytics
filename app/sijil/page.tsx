@@ -80,13 +80,24 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
   // "Matematik (SM)": unit name, then the subject code.
   const subjectLabel = (code: string) => (unitOf.get(code) ? `${title(unitOf.get(code)!)} (${code})` : code);
-  const won = everyone.filter(hasAward);
+  // Filters (sistem, subjek, jurusan) choose which awards are printed: a certificate lists only that lecturer's
+  // awards inside the filter, and a lecturer with none inside it gets no certificate. With no filter, every award.
+  // Jurusan applies to Sapphire only (Emas, Opal and Amethyst have no jurusan), so choosing one leaves Sapphire certificates.
+  const scopedAll = everyone.filter((r) => !units || units.includes(unitOf.get(r.subject) ?? ""));
+  const subjects = [...new Set(scopedAll.map((r) => r.subject))].sort();
+  const sistems = SISTEM_ORDER.filter((s) => scopedAll.some((r) => r.aliran_label === s));
+  const jurs = JURUSAN_ORDER.filter((j) => scopedAll.some((r) => r.sap.some((c) => c.jurusan === j)));
+  const sis = pick(sp.sis, sistems);
+  const sub = pick(sp.sub, subjects);
+  const jr = pick(sp.jur, jurs);
+  const won = byJurusan(scopedAll.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr)
+    .map((r) => (jr ? { ...r, emas: false, opal: false, amethyst: false } : r))
+    .filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
   // Demo and real sessions of the same years get different numbers: "20262027" and "20262027D".
   const ses = session.replace(/\D/g, "") + (isDemo(session) ? "D" : "");
   // Two sijil per lecturer at most: Emas / Opal / Amethyst, then Sapphire. A lecturer with only one kind gets only that one.
-  // Each kind is numbered in its own series (".../001" and ".../S001"), so a number stays the same whatever filter is used.
   const mainKinds = kinds.filter((k) => k !== "sapphire");
   const build = (sap: boolean) => {
     const ks: AwardKind[] = sap ? ["sapphire"] : mainKinds;
@@ -97,20 +108,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
     }]));
   };
   const mainCerts = build(false), sapCerts = build(true);
-  const certsAll: Cert[] = people.flatMap((p) => [mainCerts.get(p.id), sapCerts.get(p.id)].filter((c): c is Cert => !!c));
-
-  // Scope: every unit (kept so the page can be narrowed later). Filters, as on XPRO: sistem, subjek, jurusan.
-  // They choose whose certificates are shown; each certificate still lists all of that lecturer's awards.
-  const scopedAll = everyone.filter((r) => !units || units.includes(unitOf.get(r.subject) ?? ""));
-  const subjects = [...new Set(scopedAll.map((r) => r.subject))].sort();
-  const sistems = SISTEM_ORDER.filter((s) => scopedAll.some((r) => r.aliran_label === s));
-  const jurs = JURUSAN_ORDER.filter((j) => scopedAll.some((r) => r.sap.some((c) => c.jurusan === j)));
-  const sis = pick(sp.sis, sistems);
-  const sub = pick(sp.sub, subjects);
-  const jr = pick(sp.jur, jurs);
-  const matched = byJurusan(scopedAll.filter((r) => (!sis || picks(sis).includes(r.aliran_label)) && (!sub || picks(sub).includes(r.subject))), jr).filter(hasAward);
-  const inScope = new Set(matched.map((r) => r.code));
-  const bySub = certsAll.filter((c) => inScope.has(c.code));
+  const bySub: Cert[] = people.flatMap((p) => [mainCerts.get(p.id), sapCerts.get(p.id)].filter((c): c is Cert => !!c));
   const lecturers = [...new Map(bySub.map((c) => [c.code, c])).values()];
   const code = bySub.some((c) => c.code === sp.code) ? sp.code! : "";
   const certs = bySub.filter((c) => !code || c.code === code);
