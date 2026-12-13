@@ -104,6 +104,7 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
 type BenchSeries = { key: string; name: string; color: string };
 const BENCH_DEFAULT: BenchSeries[] = [{ key: "kmk", name: "vs min KMK", color: "#3b47b0" }, { key: "bmkpm", name: "vs min BMKPM", color: "#c99000" }];
 
+const ROW_H = 46;
 export function BenchmarkBars({ rows, labelWidth = 132, series = BENCH_DEFAULT }: {
   rows: ({ label: string; strong?: boolean; detail?: string[] } & Record<string, unknown>)[]; labelWidth?: number; series?: BenchSeries[];
 }) {
@@ -125,8 +126,15 @@ export function BenchmarkBars({ rows, labelWidth = 132, series = BENCH_DEFAULT }
       <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {SER.map((s) => <span key={s.key} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</span>)}
       </div>
-      <ResponsiveContainer width="100%" height={rows.length * 46 + 12}>
-        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 2, bottom: 2 }} barCategoryGap={10} barGap={2}>
+      <div className="relative">
+      {/* Row bands behind the chart: a faint strip on every other row and a hairline between rows, label to bars */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        {rows.map((r, i) => (
+          <div key={i} className={`border-line/60 ${i % 2 === 0 ? "bg-[#f4f5fa]" : ""} ${i > 0 ? "border-t" : ""} rounded-sm`} style={{ height: ROW_H }} />
+        ))}
+      </div>
+      <ResponsiveContainer width="100%" height={rows.length * ROW_H}>
+        <BarChart data={data} layout="vertical" margin={{ left: 0, right: 8, top: 0, bottom: 0 }} barCategoryGap={10} barGap={2}>
           <XAxis type="number" domain={domain} hide />
           <YAxis type="category" dataKey="label" width={labelWidth} axisLine={false} tickLine={false} interval={0}
             tick={(p: { x?: number | string; y?: number | string; payload?: { value?: unknown } }) => {
@@ -152,6 +160,7 @@ export function BenchmarkBars({ rows, labelWidth = 132, series = BENCH_DEFAULT }
           ))}
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }
