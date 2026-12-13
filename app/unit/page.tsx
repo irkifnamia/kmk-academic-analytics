@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Fragment } from "react";
 import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
 import { requireUser, currentSession, seesStaff } from "@/lib/session";
@@ -88,10 +89,11 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
   const pspm = rankWithin(d.pspmClasses, (r) => (r.ng === null ? null : Number(r.ng)));
   const tov = rankWithin(d.tovClasses, (r) => (r.ng === null ? null : Number(r.ng)));
-  const diag = rankWithin(d.diagClasses, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
   const lp = rankWithin(d.lecPspm, (r) => (r.ng === null ? null : Number(r.ng)));
   const lt = rankWithin(d.lecTov, (r) => (r.ng === null ? null : Number(r.ng)));
-  const ld = rankWithin(d.lecDiag, (r) => (r.d2 ?? r.d1) === null ? null : Number(r.d2 ?? r.d1));
+  // Diagnostik 3 shows only once its marks exist
+  const hasD3 = d.d3.n > 0;
+  const diags = hasD3 ? [d.d1, d.d2, d.d3] : [d.d1, d.d2];
   // Same P1, P2 … numbering as the PSPM lecturer table
   let hid = 0;
   const pName = new Map(lp.map((r) => [r.subject + r.id, r.visible ? `${r.code} · ${r.name}` : `P${++hid}`]));
@@ -128,8 +130,8 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Stat label="Pelajar" value={roster.students} sub={`${sem}`} />
             <Stat label="Min NG Diagnostik" value={<span className="whitespace-nowrap text-[0.8em]">
-                {d.d1.n && d.d1.ng !== null ? fmt.n2(d.d1.ng) : "—"}<span className="mx-1.5 font-normal text-muted">→</span>{d.d2.n && d.d2.ng !== null ? fmt.n2(d.d2.ng) : "—"}</span>}
-              sub={d.d1.n && d.d1.ng !== null && d.d2.n && d.d2.ng !== null ? `D1 → D2 (${fmt.sign(Number(d.d2.ng) - Number(d.d1.ng))})` : "D1 → D2"} />
+                {diags.map((x, i) => <Fragment key={i}>{i > 0 && <span className="mx-1.5 font-normal text-muted">→</span>}{x.n && x.ng !== null ? fmt.n2(x.ng) : "—"}</Fragment>)}</span>}
+              sub={diags.map((_, i) => `D${i + 1}`).join(" → ")} />
             <Stat label="Min NG TOV" value={fmt.n2(roster.tov_ng)} sub={roster.no_tov ? `${roster.no_tov} tiada TOV` : "titik mula semester"} />
             <Stat label="Min NG PSPM" value={<Big v={fmt.n2(kpi.ng)} />} tone={vsBm !== null && vsBm < 0 ? "neg" : undefined}
               sub={vsBm !== null ? `${fmt.sign(vsBm)} berbanding BMKPM` : "min nasional belum ada"} />
@@ -169,7 +171,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
           )}
 
           <Card id="kedudukan" title="Kedudukan kelas dan pensyarah" className="mt-6">
-            <RankTabs initial={hasP ? "kelas-pspm" : "kelas-tov"} panels={[
+            <RankTabs cols="wrap" initial={hasP ? "kelas-pspm" : "kelas-tov"} panels={[
               { id: "kelas-tov", label: "Kelas (TOV)", hint: "Disusun ikut min NG TOV dalam setiap subjek. Peratus dikira daripada pelajar yang ada TOV.", content: (<>
             <RankTable rows={tov} href={classHref} cols={[
               { h: "Min NG TOV", v: (r) => <b>{fmt.n2(r.ng)}</b> },
@@ -186,16 +188,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                 { h: "Kekal A", v: (r) => <KekalCell kekal={r.kekal} tova={r.tova} /> },
                 { h: "A dan A-", v: (r) => `${fmt.n0(r.pct_am)}%` },
                 { h: "B- ke bawah", s: "≤ B-", v: (r) => `${fmt.n0(r.pct_low)}%` },
-              ]} />
-            )}
-              </>) },
-              { id: "kelas-diag", label: "Kelas (Diagnostik)", hint: "Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.", content: (<>
-            {!diag.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
-              <RankTable rows={diag} href={classHref} cols={[
-                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
-                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
-                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
-                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
               ]} />
             )}
               </>) },
@@ -218,16 +210,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               ]} />
             )}
               </>) },
-              { id: "pensyarah-diag", label: "Pensyarah (Diagnostik)", hint: `Min markah (%). Disusun ikut min markah Diagnostik 2 (atau Diagnostik 1 jika D2 belum ada) dalam setiap subjek.${lecNote}`, content: (<>
-            {!ld.length ? <p className="text-sm text-muted">Belum ada markah diagnostik {sem}.</p> : (
-              <LecTable rows={ld} me={user.id} cols={[
-                { h: "Min markah D1", s: "D1 %", v: (r) => r.d1 === null ? "—" : fmt.n1(r.d1) },
-                { h: "Min markah D2", s: "D2 %", v: (r) => r.d2 === null ? "—" : <b>{fmt.n1(r.d2)}</b> },
-                { h: "D1 → D2", v: (r) => r.d1 === null || r.d2 === null ? "—" : signed1(Number(r.d2) - Number(r.d1)),
-                  cls: (r) => r.d1 === null || r.d2 === null ? "" : fmt.tone(Number(r.d2) - Number(r.d1), 0.5) },
-              ]} />
-            )}
-              </>) },
             ]} />
           </Card>
         </>
@@ -240,7 +222,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
             <a href={dl("csv")} className="btn-ghost !min-h-9 !px-3 text-xs">CSV</a>
             <a href={`/unit/cetak?${clean({ ...page, ...f })}`} className="btn-ghost !min-h-9 !px-3 text-xs">PDF</a>
           </div>}>
-          <StudentForm page={page} f={f} classes={classList} combos={combos} />
+          <StudentForm page={page} f={f} classes={classList} combos={combos} hasD3={hasD3} />
           {!unrestricted(user) && (
             <p className="mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-xs text-navy-900">
               Anda melihat keputusan subjek yang anda ajar bagi semua pelajar, dan subjek lain unit ini bagi pelajar kelas anda sahaja.
@@ -260,6 +242,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                     <span className="inline-flex items-center gap-1">Sasaran <GradeChip g={r.etr_grade} /></span>
                     <span className="inline-flex items-center gap-1">D1 <GradeChip g={r.d1} mark={r.d1mark} /></span>
                     <span className="inline-flex items-center gap-1">D2 <GradeChip g={r.d2} mark={r.d2mark} /></span>
+                    {hasD3 && <span className="inline-flex items-center gap-1">D3 <GradeChip g={r.d3} mark={r.d3mark} /></span>}
                     <span className="inline-flex items-center gap-1">PSPM <GradeChip g={r.pspm} /></span>
                     {r.pspm && <span className={`font-semibold tabular-nums ${fmt.tone(r.score)}`}>{fmt.sign(r.score)}{r.band ? ` · ${r.band}` : ""}</span>}
                   </div>
@@ -278,7 +261,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
               <table className="tbl text-xs">
                 <thead className="sticky top-0 z-10 bg-white"><tr>
                   <th>No. matrik</th><th>Nama</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
-                  <th>D1</th><th>D2</th><th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th>
+                  <th>D1</th><th>D2</th>{hasD3 && <th>D3</th>}<th>PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th>
                   <th title="Gabungan gred empat subjek: 4A, 3A (kuning) atau gabungan gred itu sendiri">Gabungan TOV</th><th>Gabungan PSPM</th>
                   <th className="num">PNGS</th><th className="num">PNGK</th></tr></thead>
                 <tbody>{students.rows.map((r) => (
@@ -291,6 +274,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
                     <td><GradeChip g={r.etr_grade} /></td>
                     <td className="whitespace-nowrap"><GradeChip g={r.d1} mark={r.d1mark} /></td>
                     <td className="whitespace-nowrap"><GradeChip g={r.d2} mark={r.d2mark} /></td>
+                    {hasD3 && <td className="whitespace-nowrap"><GradeChip g={r.d3} mark={r.d3mark} /></td>}
                     <td><GradeChip g={r.pspm} /></td>
                     <td className={`num ${fmt.tone(r.score)}`}>{r.pspm ? fmt.sign(r.score) : "—"}</td>
                     <td className="text-center">{r.band ?? "—"}</td>
@@ -309,7 +293,6 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   );
 }
 
-const signed1 = (v: number) => { const r = Math.round(v * 10) / 10; return r === 0 ? "±0.0" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`; };
 
 
 type Base = { subject: string; aliran_label: string; jurusan: string; class: string; n: number; rank: number };
@@ -399,8 +382,8 @@ function GradeSelect({ name, value, label, none }: { name: string; value: string
   return <MultiSelect name={name} value={value} all={`${label}: semua`} label={label} options={options} auto={false} />;
 }
 
-function MarkRange({ n, f }: { n: 1 | 2; f: StudentFilter }) {
-  const lo = n === 1 ? f.d1min : f.d2min, hi = n === 1 ? f.d1max : f.d2max;
+function MarkRange({ n, f }: { n: 1 | 2 | 3; f: StudentFilter }) {
+  const lo = f[`d${n}min`], hi = f[`d${n}max`];
   return (
     <label className="col-span-2 flex items-center gap-1.5 text-sm text-muted sm:col-span-1">
       <span className="w-16 shrink-0 sm:w-auto">Markah D{n}</span>
@@ -411,7 +394,7 @@ function MarkRange({ n, f }: { n: 1 | 2; f: StudentFilter }) {
   );
 }
 
-function StudentForm({ page, f, classes, combos }: { page: Record<string, string>; f: StudentFilter; classes: string[]; combos: { tov: Opt[]; pspm: Opt[] } }) {
+function StudentForm({ page, f, classes, combos, hasD3 }: { page: Record<string, string>; f: StudentFilter; classes: string[]; combos: { tov: Opt[]; pspm: Opt[] }; hasD3: boolean }) {
   const bins = (k: string) => PNGS_BINS.map((b, i) => ({ value: String(i), label: `${k} ${b.label}` }));
   const keep = Object.entries(page).filter(([, v]) => v);
   return (
@@ -428,6 +411,7 @@ function StudentForm({ page, f, classes, combos }: { page: Record<string, string
       <MultiSelect name="pngk" value={f.pngk} all="PNGK: semua" label="PNGK" options={bins("PNGK")} auto={false} />
       <MarkRange n={1} f={f} />
       <MarkRange n={2} f={f} />
+      {hasD3 && <MarkRange n={3} f={f} />}
       <button className="btn !min-h-10">Tapis</button>
       {hasStudentFilter(f) && <a href={`/unit?${new URLSearchParams(keep as [string, string][])}#pelajar`} className="btn-ghost">Kosongkan</a>}
     </form>
@@ -473,11 +457,13 @@ function Podium({ title, scope, places, fmtv, hasP }: {
   );
 }
 
-const STAGES = [["tov", "TOV"], ["d1", "D1"], ["d2", "D2"], ["pspm", "PSPM"]] as const;
+const ALL_STAGES = [["tov", "TOV"], ["d1", "D1"], ["d2", "D2"], ["d3", "D3"], ["pspm", "PSPM"]] as const;
 const LINE_COLORS = ["#6e79cc", "#c99000", "#e0242b", "#2a9d8f", "#8e5bb5"];
 
-/** Min NG through the semester: TOV → D1 → D2 → PSPM, one line per subject × sistem plus the whole selection. */
+/** Min NG through the semester: TOV → D1 → D2 (→ D3) → PSPM, one line per subject × sistem plus the whole selection. */
 function Journey({ rows }: { rows: JourneyRow[] }) {
+  // D3 joins the line only when its marks exist
+  const STAGES = ALL_STAGES.filter(([st]) => st !== "d3" || rows.some((r) => r.stage === "d3"));
   const groups = [...new Set(rows.filter((r) => r.subject).map((r) => `${r.subject} ${SISTEM[r.aliran_label!] ?? r.aliran_label}`))]
     .sort((a, b) => a.localeCompare(b));
   const key = (r: JourneyRow) => (r.subject ? `${r.subject} ${SISTEM[r.aliran_label!] ?? r.aliran_label}` : "Semua");
@@ -489,7 +475,7 @@ function Journey({ rows }: { rows: JourneyRow[] }) {
   const data = STAGES.map(([st, label]) => ({ label, ...Object.fromEntries(keys.map((k) => [k, val(k, st)])) }));
   const series = keys.map((k, i) => ({ key: k, label: k === "Semua" ? "Semua (unit)" : k, color: i === 0 ? "#1b2266" : LINE_COLORS[i - 1] }));
   return (
-    <Card id="trend" title="Pergerakan min NG: TOV → D1 → D2 → PSPM" className="mt-6"
+    <Card id="trend" title={`Pergerakan min NG: ${STAGES.map(([, l]) => l).join(" → ")}`} className="mt-6"
       hint="Min NG pelajar sepanjang semester.">
       <TrendLines rows={data} series={series} />
       <details className="mt-2 text-sm">

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (!user || !canUploadDiag(user)) return NextResponse.json({ error: "Tiada akses." }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const session = sp.get("session") || (await currentSession()) || "";
-  const term = sp.get("term") === "2" ? 2 : 1, test = sp.get("test") === "2" ? 2 : 1;
+  const term = sp.get("term") === "2" ? 2 : 1, test = [2, 3].includes(Number(sp.get("test"))) ? Number(sp.get("test")) : 1;
 
   const rows = await q<{ matric: string; name: string; class: string; subject: string; mark: string | null }>(
     `select e.matric, s.name, e.class, tc.subject, d.mark

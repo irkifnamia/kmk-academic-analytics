@@ -46,8 +46,11 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
     f.gp ? `Gabungan PSPM ${named(f.gp, gabValueLabel)}` : null,
     f.d1min || f.d1max ? `D1 ${f.d1min || "0"}–${f.d1max || "100"}%` : null,
     f.d2min || f.d2max ? `D2 ${f.d2min || "0"}–${f.d2max || "100"}%` : null,
+    f.d3min || f.d3max ? `D3 ${f.d3min || "0"}–${f.d3max || "100"}%` : null,
     `${rows.length} baris`,
   ].filter(Boolean).join(" · ");
+  // Diagnostik 3 column only when some row has a D3 mark
+  const hasD3 = rows.some((r) => r.d3mark !== null);
   const back = `/unit?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][])}#pelajar`;
   const head = `Senarai pelajar · Unit ${title(unit)}`;
   const gab = (g: keyof typeof GAB | null, combo: string | null) => (!g ? "—" : g === "lain" ? combo || "—" : (g === "4a" ? GAB[g] : combo || GAB[g]));
@@ -67,7 +70,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
       <table className="slip w-full">
         <thead><tr>
           <th>Bil</th><th>Nama / No. matrik</th><th>Kelas</th><th>Subjek</th><th>Jurusan</th><th>TOV</th><th>Sasaran</th>
-          <th>D1 (%)</th><th>D2 (%)</th><th>PSPM</th><th>Lonjakan</th><th>Band</th><th>Gab. TOV</th><th>Gab. PSPM</th><th>PNGS</th><th>PNGK</th>
+          <th>D1 (%)</th><th>D2 (%)</th>{hasD3 && <th>D3 (%)</th>}<th>PSPM</th><th>Lonjakan</th><th>Band</th><th>Gab. TOV</th><th>Gab. PSPM</th><th>PNGS</th><th>PNGK</th>
         </tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={r.matric + r.subject} className="break-inside-avoid">
@@ -77,7 +80,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
             <td className="whitespace-nowrap text-center">{r.subject} {SISTEM[r.aliran_label]}</td>
             <td className="text-center">{jur(r.jurusan)}</td>
             <td className="text-center">{r.tov_grade ?? "Tiada"}</td><td className="text-center">{r.etr_grade ?? "—"}</td>
-            <td className="whitespace-nowrap text-center">{mk(r.d1, r.d1mark)}</td><td className="whitespace-nowrap text-center">{mk(r.d2, r.d2mark)}</td>
+            <td className="whitespace-nowrap text-center">{mk(r.d1, r.d1mark)}</td><td className="whitespace-nowrap text-center">{mk(r.d2, r.d2mark)}</td>{hasD3 && <td className="whitespace-nowrap text-center">{mk(r.d3, r.d3mark)}</td>}
             <td className="text-center font-bold">{r.pspm ?? "—"}</td>
             <td className="text-center">{r.pspm ? fmt.sign(r.score) : "—"}</td><td className="text-center">{r.band ?? "—"}</td>
             <td className="whitespace-nowrap text-center">{gab(r.gab_tov, r.combo_tov)}</td>

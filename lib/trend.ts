@@ -57,7 +57,7 @@ export async function loadTrend(session: string, trend: string[], f: TrendFilter
     `select ${BAND("st.pngs")} b1, ${BAND("b.pngs")} b2, count(*)::int n
      from student_term st ${ST("st", "e", "a")} join student_term b on b.session = st.session and b.matric = st.matric and b.term = 2
      where st.session = $1 and st.term = 1 and ${studentWhere("st", "a")} group by 1, 2`, one);
-  // Diagnostic journey within the session: D1 → D2 → PSPM for each semester, by programme (min NG) and overall (% lulus)
+  // Diagnostic journey within the session: D1 → D2 (→ D3) → PSPM for each semester, by programme (min NG) and overall (% lulus)
   const journeyP = q<{ term: number; step: string; label: string | null; ng: string | null; pass: string | null }>(
     `select d.term, 'D' || d.test step, d.aliran_label label, avg(d.ng) ng, 100.0 * avg(d.is_pass::int) pass
      from v_diag d join aliran a on a.code = d.aliran where d.session = $1 and ${resultWhere("d", "a.jurusan")}

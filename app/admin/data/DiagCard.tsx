@@ -31,7 +31,7 @@ export default function DiagCard({ session, scope, status }: {
     }
   }
   const pick = (v: string, set: (x: string) => void, opts: [string, string][]) => (
-    <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm">
+    <div className="grid rounded-xl border border-line bg-white p-1 text-sm" style={{ gridTemplateColumns: `repeat(${opts.length}, minmax(0, 1fr))` }}>
       {opts.map(([k, l]) => (
         <button key={k} type="button" onClick={() => { set(k); setRes(null); }}
           className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium ${v === k ? "bg-navy-900 text-white" : "text-muted"}`}>{l}</button>
@@ -44,12 +44,12 @@ export default function DiagCard({ session, scope, status }: {
       <div>
         <h2 className="font-semibold text-navy-900">Diagnostik</h2>
         <p className="mt-1 text-xs text-muted">
-          Markah (%) Diagnostik 1 dan 2 bagi setiap semester. {scope} Muat naik semula menggantikan markah pelajar yang ada dalam fail sahaja.
+          Markah (%) Diagnostik 1, 2 dan 3 bagi setiap semester. {scope} Muat naik semula menggantikan markah pelajar yang ada dalam fail sahaja.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {pick(term, setTerm, [["1", "Sem I / III"], ["2", "Sem II / IV"]])}
-        {pick(test, setTest, [["1", "Diagnostik 1"], ["2", "Diagnostik 2"]])}
+        {pick(test, setTest, [["1", "Diagnostik 1"], ["2", "Diagnostik 2"], ["3", "Diagnostik 3"]])}
       </div>
       <p className="text-xs text-muted">
         Sesi <b>{session}</b> · markah tersimpan untuk pilihan ini: <b>{status[`${term}-${test}`] ?? 0}</b>

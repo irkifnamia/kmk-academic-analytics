@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const commit = String(form.get("mode")) === "commit";
   if (!(file instanceof File)) return NextResponse.json({ error: "Tiada fail." }, { status: 400 });
   if (isDemo(session)) return NextResponse.json({ error: "Sesi demo hanya untuk rujukan, jadi data tidak dimuat naik ke sesi ini. Cipta sesi sebenar (contoh 2026/2027) dengan + Sesi baharu dan muat naik ke sesi itu." }, { status: 400 });
-  if (!isRealSession(session) || ![1, 2].includes(term) || ![1, 2].includes(test))
+  if (!isRealSession(session) || ![1, 2].includes(term) || ![1, 2, 3].includes(test))
     return NextResponse.json({ error: "Pilih sesi, semester dan diagnostik." }, { status: 400 });
 
   try {

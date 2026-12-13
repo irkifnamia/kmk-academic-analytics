@@ -265,12 +265,14 @@ function Mark({ g, mark }: { g: string | null; mark: string | null }) {
 
 /** Semua pelajar: four rows per student (one per subject) with TOV, sasaran, diagnostik, PSPM, lonjakan and band, as on the Unit page. */
 function AllTable({ rows }: { rows: Shown[] }) {
+  // D3 column only once Diagnostik 3 marks exist
+  const hasD3 = rows.some((p) => p.subjects.some((s) => s.d3mark !== null));
   return (
     <div className="-mx-5 max-h-[44rem] overflow-auto sm:mx-0">
       <table className="tbl text-sm">
         <thead className="sticky top-0 z-10 bg-white"><tr>
           <th className="num">#</th><th className="text-left">No. matrik</th><th className="text-left">Nama</th><th className="text-left">Kelas</th><th className="text-left">Jurusan</th>
-          <th className="text-left">Subjek</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th><th className="text-left">D1</th><th className="text-left">D2</th>
+          <th className="text-left">Subjek</th><th className="text-center">TOV</th><th className="text-center">Sasaran</th><th className="text-left">D1</th><th className="text-left">D2</th>{hasD3 && <th className="text-left">D3</th>}
           <th className="text-center">PSPM</th><th className="num">Lonjakan</th><th className="text-center">Band</th>
           <th className="text-left">Gabungan TOV</th><th className="text-left">Gabungan PSPM</th><th className="num">PNGS</th><th className="num">PNGK</th>
         </tr></thead>
@@ -289,11 +291,12 @@ function AllTable({ rows }: { rows: Shown[] }) {
                 </>}
                 <td className="whitespace-nowrap text-left"><b className="text-navy-900">{s.subject}</b>
                   {s.lecCodes && <p className="max-w-32 truncate text-[11px] text-muted" title={s.lecNames}>{s.lecCodes}</p>}</td>
-                {s.hidden ? <td colSpan={7} className="text-left text-[11px] text-muted">tidak dipaparkan (bukan subjek anda dan bukan pelajar kelas anda)</td> : <>
+                {s.hidden ? <td colSpan={hasD3 ? 8 : 7} className="text-left text-[11px] text-muted">tidak dipaparkan (bukan subjek anda dan bukan pelajar kelas anda)</td> : <>
                   <td className="text-center"><Chip g={s.tov} /></td>
                   <td className="text-center"><Chip g={s.etr} /></td>
                   <td className="text-left"><Mark g={s.d1} mark={s.d1mark} /></td>
                   <td className="text-left"><Mark g={s.d2} mark={s.d2mark} /></td>
+                  {hasD3 && <td className="text-left"><Mark g={s.d3} mark={s.d3mark} /></td>}
                   <td className="text-center"><Chip g={s.grade} /></td>
                   <td className={`num ${s.score === null ? "text-muted" : fmt.tone(s.score)}`}>{s.score === null ? "—" : fmt.sign(s.score)}</td>
                   <td className="text-center">{s.band ?? "—"}</td>

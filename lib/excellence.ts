@@ -9,7 +9,7 @@ import type { User } from "./session";
 /** JK Kecemerlangan: every student's four subjects in one PSPM, with grade combinations and near misses. */
 export type Subj = {
   subject: string; unit: string | null; grade: string | null; point: number | null; tov: string | null; tovPoint: number | null; lecCodes: string; lecNames: string; hidden?: boolean;
-  etr: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null;
+  etr: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; d3: string | null; d3mark: string | null;
 };
 export type Pupil = {
   matric: string; name: string; class: string; aliran_label: string; programme: string; jurusan: string | null; pngs: string | null; pngk: string | null;
@@ -33,17 +33,18 @@ export async function loadPupils(session: string, term: number): Promise<Pupil[]
   const rows = await q<{
     matric: string; student_name: string; class: string; aliran_label: string; programme: string; jurusan: string | null; pngs: string | null; pngk: string | null;
     subject: string; unit: string | null; grade: string | null; point: number | null; tov_grade: string | null; tov_point: number | null; codes: string | null; names: string | null;
-    etr_grade: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null;
+    etr_grade: string | null; score: string | null; band: string | null; d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; d3: string | null; d3mark: string | null;
   }>(
     `with lec as (
        select l.matric, l.subject, string_agg(distinct st.code, ' / ') codes, string_agg(distinct st.name, ' / ') names
        from v_lecturer l join staff st on st.id = l.staff_id where l.session = $1 and l.term = $2 group by 1, 2)
      select r.matric, r.student_name, r.class, r.aliran_label, r.programme, r.jurusan, t.pngs, t.pngk, r.subject, r.unit, r.grade, r.point,
             r.tov_grade, gs.point tov_point, lec.codes, lec.names, r.etr_grade, r.score, r.band,
-            d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark
+            d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, d3.grade d3, d3.mark d3mark
      from v_result r
      left join v_diag d1 on d1.session = r.session and d1.term = r.term and d1.test = 1 and d1.matric = r.matric and d1.subject = r.subject
      left join v_diag d2 on d2.session = r.session and d2.term = r.term and d2.test = 2 and d2.matric = r.matric and d2.subject = r.subject
+     left join v_diag d3 on d3.session = r.session and d3.term = r.term and d3.test = 3 and d3.matric = r.matric and d3.subject = r.subject
      left join lec on lec.matric = r.matric and lec.subject = r.subject
      left join grade_scale gs on gs.grade = r.tov_grade
      left join student_term t on t.session = r.session and t.term = r.term and t.matric = r.matric
@@ -55,7 +56,7 @@ export async function loadPupils(session: string, term: number): Promise<Pupil[]
     let p = by.get(r.matric);
     if (!p) by.set(r.matric, p = { matric: r.matric, name: r.student_name, class: r.class, aliran_label: r.aliran_label, programme: r.programme, jurusan: r.jurusan, pngs: r.pngs, pngk: r.pngk, subjects: [], combo: "", key: [], tovCombo: null, tovKey: null });
     p.subjects.push({ subject: r.subject, unit: r.unit, grade: r.grade, point: r.point, tov: r.tov_grade, tovPoint: r.tov_point, lecCodes: r.codes ?? "", lecNames: r.names ?? "",
-      etr: r.etr_grade, score: r.score, band: r.band, d1: r.d1, d1mark: r.d1mark, d2: r.d2, d2mark: r.d2mark });
+      etr: r.etr_grade, score: r.score, band: r.band, d1: r.d1, d1mark: r.d1mark, d2: r.d2, d2mark: r.d2mark, d3: r.d3, d3mark: r.d3mark });
   }
   const out = [...by.values()].filter((p) => p.subjects.every((s) => s.grade));
   for (const p of out) {
@@ -151,7 +152,7 @@ export function shown(p: Pupil, seen: Set<string> | null): Shown {
   if (!seen) return { ...p, full: true, gab: gabOf(p) };
   const subjects = p.subjects.map((s) => seen.has(`${p.matric}|${s.subject}`) ? s
     : { ...s, grade: null, point: null, tov: null, tovPoint: null, lecCodes: "", lecNames: "", hidden: true,
-        etr: null, score: null, band: null, d1: null, d1mark: null, d2: null, d2mark: null });
+        etr: null, score: null, band: null, d1: null, d1mark: null, d2: null, d2mark: null, d3: null, d3mark: null });
   const full = subjects.every((s) => !s.hidden);
   return { ...p, subjects, full, gab: gabOf(p), combo: full ? p.combo : "", tovCombo: full ? p.tovCombo : null };
 }
@@ -189,7 +190,7 @@ export function exportRows(items: { p: Shown; miss?: Subj }[], basis?: Basis) {
     }
     p.subjects.forEach((s, j) => {
       row[`Subjek ${j + 1}`] = s.subject; row[`TOV ${j + 1}`] = s.tov ?? ""; row[`Sasaran ${j + 1}`] = s.etr ?? "";
-      row[`D1 ${j + 1}`] = s.d1mark ?? ""; row[`D2 ${j + 1}`] = s.d2mark ?? "";
+      row[`D1 ${j + 1}`] = s.d1mark ?? ""; row[`D2 ${j + 1}`] = s.d2mark ?? ""; row[`D3 ${j + 1}`] = s.d3mark ?? "";
       row[`Gred ${j + 1}`] = s.hidden ? "tidak dipaparkan" : s.grade ?? ""; row[`Lonjakan ${j + 1}`] = s.score ?? ""; row[`Band ${j + 1}`] = s.band ?? "";
       row[`Pensyarah ${j + 1}`] = s.lecNames;
     });

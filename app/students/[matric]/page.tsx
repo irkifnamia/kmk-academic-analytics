@@ -113,14 +113,16 @@ export default async function StudentProfile({
   const diagP = q<{ subject: string; term: number; test: number; mark: string | null; grade: string | null }>(
     `select subject, term, test, mark, grade from v_diag v where session = $1 and matric = $2 and ${rs.sql}
      union all
-     select subject, term, 3, null, grade from v_result v where session = $1 and matric = $2 and ${rs.sql}`, [session, s.matric, ...rs.params]);
+     select subject, term, 9, null, grade from v_result v where session = $1 and matric = $2 and ${rs.sql}`, [session, s.matric, ...rs.params]);
   // How many of the student's subjects are hidden from this user (shown as a note, never the subjects themselves)
   const hiddenP = q<{ n: number }>(
     `select count(distinct v.subject)::int n from v_roster v where v.session = $1 and v.matric = $2 and not ${rs.sql}`, [session, s.matric, ...rs.params]);
   const [terms, subjects, diag, [{ n: hidden }]] = await Promise.all([termsP, subjectsP, diagP, hiddenP]);
   // Akses Pelajar sees no lecturer data: drop the names of the student's lecturers
   if (!seesStaff(user)) for (const r of subjects) { r.l1 = null; r.l2 = null; }
-  const diagSubjects = [...new Set(diag.filter((d) => d.test < 3).map((d) => d.subject))].sort();
+  const diagSubjects = [...new Set(diag.filter((d) => d.test < 9).map((d) => d.subject))].sort();
+  // Columns per semester: D1, D2, D3 (only when a D3 mark exists), then PSPM (stored as test 9 above)
+  const DCOLS: [string, number][] = [["D1", 1], ["D2", 2], ...(diag.some((d) => d.test === 3) ? [["D3", 3] as [string, number]] : []), ["PSPM", 9]];
   const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);
   const lastTerm = last?.term ?? 1;
@@ -254,18 +256,18 @@ export default async function StudentProfile({
       </Card>
 
       {diagSubjects.length > 0 && (
-        <Card className="mt-6 print:break-inside-auto" title="Diagnostik" hint="Markah (%) dan gred Diagnostik 1 dan 2, dengan gred PSPM semester yang sama.">
+        <Card className="mt-6 print:break-inside-auto" title="Diagnostik" hint="Markah (%) dan gred Diagnostik 1, 2 dan 3, dengan gred PSPM semester yang sama.">
           <div className="hidden overflow-x-auto md:block print:block">
             <table className="tbl text-sm">
               <thead>
-                <tr><th rowSpan={2}>Subjek</th>{[1, 2].map((t) => <th key={t} colSpan={3} className="text-center">{semName(t)}</th>)}</tr>
-                <tr>{[1, 2].flatMap((t) => [["D1", 1], ["D2", 2], ["PSPM", 3]].map(([l, k]) => <th key={`${t}${k}`} className="text-center text-xs">{l}</th>))}</tr>
+                <tr><th rowSpan={2}>Subjek</th>{[1, 2].map((t) => <th key={t} colSpan={DCOLS.length} className="text-center">{semName(t)}</th>)}</tr>
+                <tr>{[1, 2].flatMap((t) => DCOLS.map(([l, k]) => <th key={`${t}${k}`} className="text-center text-xs">{l}</th>))}</tr>
               </thead>
               <tbody>
                 {diagSubjects.map((sub) => (
                   <tr key={sub}>
                     <td className="font-semibold text-navy-900">{sub}</td>
-                    {[1, 2].flatMap((t) => [1, 2, 3].map((k) => {
+                    {[1, 2].flatMap((t) => DCOLS.map(([, k]) => {
                       const c = dcell(sub, t, k);
                       return <td key={`${t}${k}`} className="whitespace-nowrap text-center">{!c ? <span className="text-muted">—</span> : <>{c.mark !== null && <span className="mr-1 tabular-nums">{Number(c.mark).toFixed(0)}%</span>}<GradePill g={c.grade} /></>}</td>;
                     }))}
@@ -278,10 +280,10 @@ export default async function StudentProfile({
             {diagSubjects.map((sub) => (
               <div key={sub} className="px-5 py-3">
                 <p className="font-semibold text-navy-900">{sub}</p>
-                {[1, 2].filter((t) => [1, 2, 3].some((k) => dcell(sub, t, k))).map((t) => (
-                  <div key={t} className="mt-1.5 grid grid-cols-[4.5rem_1fr_1fr_1fr] items-center gap-2 text-xs">
+                {[1, 2].filter((t) => DCOLS.some(([, k]) => dcell(sub, t, k))).map((t) => (
+                  <div key={t} className="mt-1.5 grid items-center gap-2 text-xs" style={{ gridTemplateColumns: `4.5rem repeat(${DCOLS.length}, minmax(0, 1fr))` }}>
                     <span className="text-muted">{semName(t)}</span>
-                    {[["D1", 1], ["D2", 2], ["PSPM", 3]].map(([l, k]) => {
+                    {DCOLS.map(([l, k]) => {
                       const c = dcell(sub, t, Number(k));
                       return <span key={l} className="text-center"><span className="block text-[10px] text-muted">{l}</span>{!c ? "—" : <>{c.mark !== null && <span className="mr-1 tabular-nums">{Number(c.mark).toFixed(0)}%</span>}<GradePill g={c.grade} /></>}</span>;
                     })}

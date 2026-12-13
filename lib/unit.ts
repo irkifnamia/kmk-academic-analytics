@@ -22,8 +22,8 @@ export async function unitSubjects(unit: string) {
   return (await q<{ code: string }>(`select code from subject where unit = $1 and counted order by code`, [unit])).map((r) => r.code);
 }
 
-export type Exam = "pspm" | "d1" | "d2";
-export const EXAM_LABEL: Record<Exam, string> = { pspm: "PSPM", d1: "Diagnostik 1", d2: "Diagnostik 2" };
+export type Exam = "pspm" | "d1" | "d2" | "d3";
+export const EXAM_LABEL: Record<Exam, string> = { pspm: "PSPM", d1: "Diagnostik 1", d2: "Diagnostik 2", d3: "Diagnostik 3" };
 
 export const DIAG = `(select d.*, a.jurusan from v_diag d join aliran a on a.code = d.aliran)`;
 
@@ -37,7 +37,7 @@ export function source(exam: Exam) {
            from ${DIAG} d
            left join (select code, min_score lo, lead(min_score) over (order by min_score) hi from achievement_band) b
              on d.ng - d.tov_ng >= b.lo and (b.hi is null or d.ng - d.tov_ng < b.hi)
-           where d.test = ${exam === "d1" ? 1 : 2})`;
+           where d.test = ${exam.slice(1)})`;
 }
 
 /** Every student × subject of the semester (from PSPM or diagnostic rows) with its TOV, so TOV analysis works before PSPM. */
@@ -69,15 +69,13 @@ const MEASURES = `count(*)::int n, count(distinct v.matric)::int students, avg(v
 type ClassKey = { subject: string; aliran_label: string; jurusan: string; class: string; n: number };
 export type PspmClass = ClassKey & Kekal & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
 export type TovClass = ClassKey & { ng: string | null; pct_am: string | null; pct_low: string | null; no_tov: number };
-export type DiagClass = ClassKey & { d1: string | null; d2: string | null; n1: number; n2: number };
 /** Mean NG by jurusan × sistem, with subtotals: jurusan or aliran_label null = all. */
 export type Cell = { jurusan: string | null; aliran_label: string | null; ng: string | null; n: number };
 
-export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "pspm"; ng: string | null; n: number };
+export type JourneyRow = { subject: string | null; aliran_label: string | null; stage: "tov" | "d1" | "d2" | "d3" | "pspm"; ng: string | null; n: number };
 type LecKey = { id: number; code: string; name: string; visible: boolean; subject: string; classes: number; n: number };
 export type LecPspm = LecKey & Kekal & { ng: string | null; score: string | null; pct_am: string | null; pct_low: string | null };
 export type LecTov = LecKey & { ng: string | null; pct_am: string | null; pct_low: string | null; no_tov: number };
-export type LecDiag = LecKey & { d1: string | null; d2: string | null };
 const TEACH = `join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
   join staff st on st.id = tc.staff_id and st.active`;
 export type PodiumRow = { id: number; code: string; name: string; n: number; ng: string | null; score: string | null; kekal: string | null };
@@ -99,8 +97,8 @@ export async function loadUnit(s: Scope, user: User) {
   const a = args(s);
   const sc = staffScope(user, "st", 7);
   const kpiOf = (e: Exam) => q<Measures>(`select ${MEASURES} from ${source(e)} v ${BM} where ${WHERE}`, a).then((r) => r[0]);
-  const [kpi, d1, d2, [kmk], [roster], journey, podium, lecPspm, lecTov, lecDiag, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells] = await Promise.all([
-    kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"),
+  const [kpi, d1, d2, d3, [kmk], [roster], journey, podium, lecPspm, lecTov, matrix, pspmClasses, tovClasses, tovCells, pspmCells] = await Promise.all([
+    kpiOf("pspm"), kpiOf("d1"), kpiOf("d2"), kpiOf("d3"),
     // KMK reference: every unit, PSPM of the same semester
     q<{ score: string | null; pct_etr: string | null; pct_kekal: string | null }>(
       `select avg(v.score) score, 100.0 * avg((v.ng >= v.etr_ng)::int) filter (where v.etr_ng is not null) pct_etr,
@@ -141,10 +139,6 @@ export async function loadUnit(s: Scope, user: User) {
               100.0 * avg((v.tov_ng <= ${LOW})::int) filter (where v.tov_ng is not null) pct_low,
               count(*) filter (where v.tov_ng is null)::int no_tov
        from ${ROSTER} v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
-    q<LecDiag>(
-      `select st.id, st.code, st.name, ${sc.sql} visible, v.subject, count(distinct v.class)::int classes, count(distinct v.matric)::int n,
-              avg(v.mark) filter (where v.test = 1) d1, avg(v.mark) filter (where v.test = 2) d2
-       from ${DIAG} v ${TEACH} where ${WHERE} group by st.id, v.subject`, [...a, ...sc.params]),
     q<{ tov: string; grade: string; n: number }>(
       `select coalesce(v.tov_grade, '—') tov, v.grade, count(*)::int n from v_result v where ${WHERE} group by 1, 2`, a),
     q<PspmClass>(
@@ -157,17 +151,12 @@ export async function loadUnit(s: Scope, user: User) {
               100.0 * avg((v.tov_ng <= ${LOW})::int) filter (where v.tov_ng is not null) pct_low,
               count(*) filter (where v.tov_ng is null)::int no_tov
        from ${ROSTER} v where ${WHERE} ${CLASS_BY}`, a),
-    q<DiagClass>(
-      `select v.subject, v.aliran_label, min(v.jurusan) jurusan, v.class, count(distinct v.matric)::int n,
-              avg(v.mark) filter (where v.test = 1) d1, avg(v.mark) filter (where v.test = 2) d2,
-              count(*) filter (where v.test = 1)::int n1, count(*) filter (where v.test = 2)::int n2
-       from ${DIAG} v where ${WHERE} ${CLASS_BY}`, a),
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.tov_ng) ng, count(v.tov_ng)::int n from ${ROSTER} v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
     q<Cell>(`select v.jurusan, v.aliran_label, avg(v.ng) ng, count(*)::int n from v_result v where ${WHERE}
              group by grouping sets ((v.jurusan, v.aliran_label), (v.jurusan), (v.aliran_label), ())`, a),
   ]);
-  return { kpi, d1, d2, kmk, roster, journey, podium, lecPspm, lecTov, lecDiag, matrix, pspmClasses, tovClasses, diagClasses, tovCells, pspmCells };
+  return { kpi, d1, d2, d3, kmk, roster, journey, podium, lecPspm, lecTov, matrix, pspmClasses, tovClasses, tovCells, pspmCells };
 }
 
 /** Rank rows within each subject by a value, highest first; ties (to 2 d.p.) share a rank. */
@@ -192,7 +181,7 @@ export type StudentFilter = {
   kelas: string; tov: string; pspm: string; st: string; band: string; pngs: string; pngk: string;
   /** Grade combination on TOV (gt) and on PSPM (gp): "4a", "3a" and/or full combinations such as "2A 1A- 1B+". */
   gt: string; gp: string;
-  d1min: string; d1max: string; d2min: string; d2max: string;
+  d1min: string; d1max: string; d2min: string; d2max: string; d3min: string; d3max: string;
 };
 export const ST_LABEL: Record<string, string> = { capai: "Capai sasaran", belum: "Tidak capai sasaran", tiada: "Tiada TOV", kekal: "Kekal A (TOV A → PSPM A)" };
 /** Grade filter values beyond single grades. */
@@ -258,7 +247,7 @@ export function parseStudentFilter(sp: Record<string, string | string[] | undefi
     st: pick(sp.st, ["capai", "belum", "tiada", "kekal"]), band: pickIf(sp.band, short),
     pngs: pick(sp.pngs, bins), pngk: pick(sp.pngk, bins),
     gt: pickIf(old?.[1] === "tov" ? old[2] : sp.gt, gabValue), gp: pickIf(old?.[1] === "pspm" ? old[2] : sp.gp, gabValue),
-    d1min: num(sp.d1min), d1max: num(sp.d1max), d2min: num(sp.d2min), d2max: num(sp.d2max),
+    d1min: num(sp.d1min), d1max: num(sp.d1max), d2min: num(sp.d2min), d2max: num(sp.d2max), d3min: num(sp.d3min), d3max: num(sp.d3max),
   };
 }
 export const hasStudentFilter = (f: StudentFilter) => Object.values(f).some(Boolean);
@@ -266,7 +255,7 @@ export const hasStudentFilter = (f: StudentFilter) => Object.values(f).some(Bool
 export type StudentRow = {
   matric: string; student_name: string; class: string; aliran_label: string; jurusan: string; subject: string;
   tov_grade: string | null; etr_grade: string | null; ng: string | null; score: string | null; band: string | null;
-  d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; pspm: string | null; pngs: string | null;
+  d1: string | null; d1mark: string | null; d2: string | null; d2mark: string | null; d3: string | null; d3mark: string | null; pspm: string | null; pngs: string | null;
   pngk: string | null;
   /** Grade combination category from PSPM and from TOV (null = incomplete). */
   gab_pspm: Gab | null; gab_tov: Gab | null;
@@ -303,6 +292,8 @@ export async function loadStudents(s: Scope, f: StudentFilter, user: User, limit
   if (f.d1max) add("d1.mark <= ?", Number(f.d1max));
   if (f.d2min) add("d2.mark >= ?", Number(f.d2min));
   if (f.d2max) add("d2.mark <= ?", Number(f.d2max));
+  if (f.d3min) add("d3.mark >= ?", Number(f.d3min));
+  if (f.d3max) add("d3.mark <= ?", Number(f.d3max));
   const bins = (v: string, col: string) => anyCond(picks(v).map((i) => `(${col} >= ${P(PNGS_BINS[Number(i)].lo)} and ${col} < ${P(PNGS_BINS[Number(i)].hi)})`));
   bins(f.pngs, "st.pngs");
   bins(f.pngk, "st.pngk");
@@ -316,6 +307,7 @@ export async function loadStudents(s: Scope, f: StudentFilter, user: User, limit
   const from = `from ${ROSTER} v
     left join v_diag d1 on d1.session = v.session and d1.term = v.term and d1.test = 1 and d1.matric = v.matric and d1.subject = v.subject
     left join v_diag d2 on d2.session = v.session and d2.term = v.term and d2.test = 2 and d2.matric = v.matric and d2.subject = v.subject
+    left join v_diag d3 on d3.session = v.session and d3.term = v.term and d3.test = 3 and d3.matric = v.matric and d3.subject = v.subject
     left join v_result p on p.session = v.session and p.term = v.term and p.matric = v.matric and p.subject = v.subject
     left join student_term st on st.session = v.session and st.term = v.term and st.matric = v.matric
     left join gp on gp.matric = v.matric
@@ -332,7 +324,7 @@ export async function loadStudents(s: Scope, f: StudentFilter, user: User, limit
     q<StudentRow & { grades_pspm: string | null; grades_tov: string | null; full_pspm: boolean | null; full_tov: boolean | null }>(
       `${ctes}
        select v.matric, v.student_name, v.class, v.aliran_label, v.jurusan, v.subject, v.tov_grade, v.etr_grade, p.ng, p.score, p.band,
-              d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, p.grade pspm, st.pngs, st.pngk,
+              d1.grade d1, d1.mark d1mark, d2.grade d2, d2.mark d2mark, d3.grade d3, d3.mark d3mark, p.grade pspm, st.pngs, st.pngk,
               gp.gab gab_pspm, gt.gab gab_tov, gp.grades grades_pspm, gt.grades grades_tov, gp.full_view full_pspm, gt.full_view full_tov
        ${from} order by v.subject, v.class, v.student_name ${limit ? `limit ${Number(limit)}` : ""}`, params),
     q<{ n: number }>(`${ctes} select count(*)::int n ${from}`, params),

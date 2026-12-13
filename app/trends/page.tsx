@@ -39,7 +39,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   const { series, byProg, subj, across, move, journey } = await loadTrend(session, trend, f);
   const progs = Object.keys(SHORT).filter((l) => !f.sis || picks(f.sis).includes(l));
   const filtered = !!(f.sis || f.jur || f.u || f.sub);
-  const steps = [1, 2].flatMap((t) => [["D1", "D1"], ["D2", "D2"], ["P", "PSPM"]].map(([k, l]) => ({ t, k, label: `${l} ${t === 1 ? "I" : "II"}` })))
+  const steps = [1, 2].flatMap((t) => [["D1", "D1"], ["D2", "D2"], ["D3", "D3"], ["P", "PSPM"]].map(([k, l]) => ({ t, k, label: `${l} ${t === 1 ? "I" : "II"}` })))
     .filter((x) => journey.some((j) => j.term === x.t && j.step === x.k));
   const jv = (t: number, k: string, label: string | null, f: "ng" | "pass") => {
     const r = journey.find((j) => j.term === t && j.step === k && j.label === label);
@@ -87,7 +87,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <TrendLines rows={progRows} domain={[3.4, 4]} series={progs.map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
         </Card>
         {hasDiag && (
-          <Card title="Perjalanan: Diagnostik ke PSPM" hint="Min NG mengikut program: D1 → D2 → PSPM bagi setiap semester.">
+          <Card title="Perjalanan: Diagnostik ke PSPM" hint="Min NG mengikut program: D1 → D2 → D3 (jika ada) → PSPM bagi setiap semester.">
             <TrendLines rows={jRows} domain={[2.5, 4]} series={progs.map((l) => ({ key: l, label: SHORT[l], color: PROG_COLOR[l] }))} />
           </Card>
         )}

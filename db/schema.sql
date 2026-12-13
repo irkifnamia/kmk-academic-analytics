@@ -139,7 +139,7 @@ create table if not exists import_log (
   summary   jsonb
 );
 
--- Diagnostic tests (Diagnostik 1 & 2 each semester), marks in % from lecturers
+-- Diagnostic tests (Diagnostik 1, 2 & 3 each semester), marks in % from lecturers
 -- Official STPM/Matrikulasi mark-to-grade scale: lowest mark for each grade
 create table if not exists diag_scale (
   grade    text primary key references grade_scale(grade),
@@ -148,7 +148,7 @@ create table if not exists diag_scale (
 create table if not exists diagnostic (
   session    text not null references academic_session(code) on delete cascade,
   term       smallint not null check (term in (1, 2)),
-  test       smallint not null check (test in (1, 2)),
+  test       smallint not null check (test in (1, 2, 3)),
   matric     text not null references student(matric) on delete cascade,
   subject    text not null references subject(code),
   mark       numeric(5,2) not null check (mark between 0 and 100),
@@ -157,6 +157,9 @@ create table if not exists diagnostic (
   primary key (session, term, test, matric, subject)
 );
 create index if not exists diagnostic_sts on diagnostic (session, term, subject);
+-- Diagnostik 3 (added Dec 2026): widen the test check on existing databases
+alter table diagnostic drop constraint if exists diagnostic_test_check;
+alter table diagnostic add constraint diagnostic_test_check check (test in (1, 2, 3));
 
 -- ───────────── Views ─────────────
 -- TOV (starting grade) per session, semester, student and subject.
