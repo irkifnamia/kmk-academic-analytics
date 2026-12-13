@@ -4,6 +4,7 @@ import { requireUser, currentSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, AWARD_NAME, SISTEM, SISTEM_ORDER, JURUSAN_ORDER, type AwardKind, type AwardRow } from "@/lib/awards";
 import { AwardIcon } from "@/components/AwardBadge";
+import LecturerPicker from "@/components/LecturerPicker";
 import { CertDecor } from "@/components/CertDecor";
 import { PrintButton } from "@/components/charts";
 import { Empty, Restricted, PageHeader, Filters, MultiSelect } from "@/components/ui";
@@ -110,8 +111,10 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const mainCerts = build(false), sapCerts = build(true);
   const bySub: Cert[] = people.flatMap((p) => [mainCerts.get(p.id), sapCerts.get(p.id)].filter((c): c is Cert => !!c));
   const lecturers = [...new Map(bySub.map((c) => [c.code, c])).values()];
-  const code = bySub.some((c) => c.code === sp.code) ? sp.code! : "";
-  const certs = bySub.filter((c) => !code || c.code === code);
+  // One or more lecturers (code=ABC,DEF); empty = everyone in the filter
+  const chosen = picks(sp.code).filter((x) => bySub.some((c) => c.code === x));
+  const code = chosen.join(",");
+  const certs = bySub.filter((c) => !chosen.length || chosen.includes(c.code));
   const nSap = certs.filter((c) => c.sap).length;
   const nPeople = new Set(certs.map((c) => c.code)).size;
 
@@ -142,19 +145,16 @@ export default async function XproCertificates({ searchParams }: { searchParams:
       </div>
       <div className="no-print mb-4 space-y-3">
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <PrintButton bare className={XBTN} label={code ? "Download sijil" : "Download semua sijil"} />
+          <PrintButton bare className={XBTN} label={chosen.length ? "Download sijil dipilih" : "Download semua sijil"} />
           <Link href={`/sijil/senarai?${qs({ code: "" })}`} target="_blank" rel="noopener" className={XBTN}>
             <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Senarai penerima</span>
           </Link>
         </div>
         <p className="text-sm text-muted"><b className="text-navy-900">{certs.length}</b> sijil untuk {nPeople} pensyarah ({certs.length - nSap} Emas / Opal{term === 2 ? " / Amethyst" : ""}, {nSap} Sapphire){scope ? ` · ${scope}` : ""}{code ? "" : ", satu muka surat setiap sijil"}. {examShort}.{!signer && <span className="ml-2 text-kred-700">Nama Pengarah (kod PGRH) belum ada dalam Pengguna.</span>}</p>
         {lecturers.length > 1 && (
-          <details className="rounded-xl border border-line bg-white p-3 text-sm">
-            <summary className="cursor-pointer font-medium text-navy-900">Pilih seorang pensyarah {code && `(${code})`}</summary>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <Link href={link({ code: "" })} className={`rounded-full border px-2.5 py-1 text-xs ${!code ? "border-navy-900 bg-navy-900 text-white" : "border-line"}`}>Semua</Link>
-              {lecturers.map((c) => <Link key={c.code} href={link({ code: c.code })} title={c.name} className={`rounded-full border px-2.5 py-1 text-xs ${c.code === code ? "border-navy-900 bg-navy-900 text-white" : "border-line"}`}>{c.code}</Link>)}
-            </div>
+          <details open={chosen.length > 0 || undefined} className="rounded-xl border border-line bg-white p-3 text-sm">
+            <summary className="cursor-pointer font-medium text-navy-900">Pilih pensyarah {chosen.length > 0 && `(${chosen.length > 3 ? `${chosen.length} dipilih` : chosen.join(", ")})`}</summary>
+            <LecturerPicker key={code} base={link({ code: "" })} value={chosen} people={lecturers.map((c) => ({ code: c.code, name: c.name }))} />
           </details>
         )}
       </div>
