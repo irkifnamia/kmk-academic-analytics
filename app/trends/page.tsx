@@ -17,7 +17,7 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 const BANDS = ["< 3.00", "3.00–3.49", "3.50–3.74", "3.75–3.99", "4.00"];
 const title = (x: string) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ session?: string; sis?: string; jur?: string; u?: string; sub?: string }> }) {
+export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ session?: string; prog?: string; sis?: string; jur?: string; u?: string; sub?: string }> }) {
   await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
@@ -31,7 +31,11 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
   const units = [...new Set(choices.map((c) => c.unit))].sort();
   const u = pick(sp.u, units);
   const subjects = choices.filter((c) => !u || picks(u).includes(c.unit)).map((c) => c.subject);
-  const f = { sis: pick(sp.sis, SISTEM_ORDER), jur: pick(sp.jur, JURUSAN_ORDER), u, sub: pick(sp.sub, subjects) };
+  // Program (SDS / SES) narrows the sistem choices; with no sistem picked it stands for all of that program's sistems
+  const prog = pick(sp.prog, ["SDS", "SES"]);
+  const sisOpts = SISTEM_ORDER.filter((x) => !prog || picks(prog).includes(x.split("-")[0]));
+  const sisPicked = pick(sp.sis, sisOpts);
+  const f = { sis: sisPicked || (prog ? sisOpts.join(",") : ""), jur: pick(sp.jur, JURUSAN_ORDER), u, sub: pick(sp.sub, subjects) };
   const { series, byProg, subj, across, move, journey } = await loadTrend(session, trend, f);
   const progs = Object.keys(SHORT).filter((l) => !f.sis || picks(f.sis).includes(l));
   const filtered = !!(f.sis || f.jur || f.u || f.sub);
@@ -64,7 +68,8 @@ export default async function TrendsPage({ searchParams }: { searchParams: Promi
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <MultiSelect name="u" value={f.u} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
           <MultiSelect name="sub" value={f.sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
-          <MultiSelect name="sis" value={f.sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="prog" value={prog} all="Semua program" label="Program" options={["SDS", "SES"].map((x) => ({ value: x, label: x }))} />
+          <MultiSelect name="sis" value={sisPicked} all="Semua sistem" label="Sistem" options={sisOpts.map((x) => ({ value: x, label: SISTEM[x] }))} />
           <MultiSelect name="jur" value={f.jur} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
         </Filters>
       </PageHeader>

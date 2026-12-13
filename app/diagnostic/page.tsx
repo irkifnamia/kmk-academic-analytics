@@ -7,6 +7,7 @@ import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, ScopeNote, fmt, Go
 import { pick, picks, pickIf, single, anyOf, named } from "@/lib/multi";
 import { GradeSpread, GroupedBars } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
+import { JURUSAN_ORDER, jur as jurName } from "@/lib/awards";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Diagnostik" };
@@ -14,7 +15,7 @@ export const metadata = { title: "Diagnostik" };
 const PROGS = ["SDS-1|2", "SES-1|2", "SES-3|4"];
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const TERM: Record<number, string> = { 1: "Sem I / III", 2: "Sem II / IV" };
-type Search = { session?: string; t?: string; p?: string | string[]; sub?: string | string[]; class?: string };
+type Search = { session?: string; t?: string; prog?: string | string[]; jur?: string | string[]; p?: string | string[]; sub?: string | string[]; class?: string };
 
 // Diagnostics have no sasaran or lonjakan: those are measured from TOV to PSPM only.
 type Agg = { n: number; mark: string | null; ng: string | null; pct_a: string | null; pct_pass: string | null };
@@ -29,14 +30,24 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
   const { sessions } = await sessionMeta(session);
   const terms = (await q<{ term: number }>(`select distinct term from diagnostic where session = $1 order by 1`, [session])).map((r) => r.term);
   const t = terms.includes(Number(sp.t)) ? Number(sp.t) : (terms.at(-1) ?? 1);
-  const p = pick(sp.p, PROGS);
+  // Program (SDS / SES), sistem (p: SDS-1|2 …) and jurusan all narrow the same thing, the students' aliran;
+  // they become one list of aliran codes ($3), empty = everyone.
+  const alirans = await q<{ code: string; label: string; jurusan: string; programme: string }>(`select code, label, jurusan, programme from aliran`, []);
+  const prog = pick(sp.prog, ["SDS", "SES"]);
+  const sisOpts = PROGS.filter((x) => !prog || picks(prog).includes(x.split("-")[0]));
+  const p = pick(sp.p, sisOpts);
+  const jurOpts = JURUSAN_ORDER.filter((j) => alirans.some((a) => a.jurusan === j));
+  const jur = pick(sp.jur, jurOpts);
+  const narrowed = !!(prog || p || jur);
+  const alCodes = narrowed ? (alirans.filter((a) => (!prog || picks(prog).includes(a.programme)) && (!p || picks(p).includes(a.label)) && (!jur || picks(jur).includes(a.jurusan)))
+    .map((a) => a.code).join(",") || "-") : "";
   // Several subjects may be chosen; the class and name lists open only when exactly one is.
   const subs = pickIf(picks(sp.sub).map((x) => x.toUpperCase()).join(","), (x) => /^[A-Z]{2}$/.test(x));
   const sub = single(subs);
   const cls = (sp.class ?? "").toUpperCase().slice(0, 12);
-  const where = `session = $1 and term = $2 and ${anyOf("aliran_label", "$3")} and ${anyOf("subject", "$4")}`;
-  const args = [session, t, p, subs];
-  const href = (x: Partial<Search>) => `/diagnostic?${new URLSearchParams(Object.entries({ session, t: String(t), p, sub: subs, class: cls, ...x })
+  const where = `session = $1 and term = $2 and ${anyOf("aliran", "$3")} and ${anyOf("subject", "$4")}`;
+  const args = [session, t, alCodes, subs];
+  const href = (x: Partial<Search>) => `/diagnostic?${new URLSearchParams(Object.entries({ session, t: String(t), prog, p, jur, sub: subs, class: cls, ...x })
     .filter(([, v]) => v) as [string, string][])}`;
 
   const [byTest, pspm, subjects, spread, bins, classes, subjOpts] = await Promise.all([
@@ -76,7 +87,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
             max(d.mark) filter (where test = 2) m2, max(d.grade) filter (where test = 2) g2,
             (select r.grade from v_result r where r.session = $1 and r.term = $2 and r.matric = d.matric and r.subject = $4) pspm
      from v_diag d join enrolment e on e.session = d.session and e.term = d.term and e.matric = d.matric
-     where d.session = $1 and d.term = $2 and ${anyOf("d.aliran_label", "$3")} and d.subject = $4 and d.class = $5 and ${scope.sql}
+     where d.session = $1 and d.term = $2 and ${anyOf("d.aliran", "$3")} and d.subject = $4 and d.class = $5 and ${scope.sql}
      group by d.matric order by max(d.student_name)`, [...args, cls, ...scope.params]) : [];
   const classTotal = sub && cls ? (classes.find((c) => c.class === cls)?.n ?? 0) : 0;
 
@@ -86,7 +97,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
     <span className="flex flex-wrap items-baseline gap-x-1.5 text-xl tabular-nums sm:text-2xl"><span>{d1 ? f(d1[k]) : "—"}</span><span className="text-sm text-muted">→</span><span>{d2 ? f(d2[k]) : "—"}</span></span>
   );
   const pct = (v: unknown) => (v === null || v === undefined ? "—" : `${fmt.n0(v)}%`);
-  const title = [subs && `Subjek ${named(subs)}`, p && named(p, (x) => SHORT[x]), cls && `Kelas ${cls}`].filter(Boolean).join(" · ");
+  const title = [subs && `Subjek ${named(subs)}`, prog && named(prog), p && named(p, (x) => SHORT[x]), jur && named(jur, jurName), cls && `Kelas ${cls}`].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -94,7 +105,9 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
         <Filters>
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <input type="hidden" name="t" value={t} />
-          <MultiSelect name="p" value={p} all="Semua program" label="Program" options={PROGS.map((x) => ({ value: x, label: SHORT[x] }))} />
+          <MultiSelect name="prog" value={prog} all="Semua program" label="Program" options={["SDS", "SES"].map((x) => ({ value: x, label: x }))} />
+          <MultiSelect name="p" value={p} all="Semua sistem" label="Sistem" options={sisOpts.map((x) => ({ value: x, label: SHORT[x] }))} />
+          <MultiSelect name="jur" value={jur} all="Semua jurusan" label="Jurusan" options={jurOpts.map((x) => ({ value: x, label: jurName(x) }))} />
           <MultiSelect name="sub" value={subs} all="Semua subjek" label="Subjek" options={subjOpts.map((s) => ({ value: s.subject, label: s.subject }))} />
         </Filters>
       </PageHeader>
