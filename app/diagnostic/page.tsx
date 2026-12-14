@@ -82,6 +82,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
         </Filters>
       </PageHeader>
 
+      <p className="-mt-2 mb-3 text-xs text-muted">Nota: D3 = Ultimate Spark.</p>
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm" role="tablist" aria-label="Paparan">
           <Link href={href({ v: "", d: "", class: "" })} scroll={false} className={pill(view === "analisis")}>Analisis markah</Link>

@@ -215,7 +215,7 @@ export default async function GuidePage() {
           </Sec>
 
           <Sec id="diagnostik" title="Diagnostik">
-            <p>Setiap semester ada sehingga tiga ujian: Diagnostik 1 (D1), Diagnostik 2 (D2) dan Diagnostik 3 (D3). Lajur dan garis D3 hanya muncul selepas markah D3 dimuat naik. Pensyarah memasukkan markah dalam peratus; laman ini menukarnya kepada gred dan NG mengikut skala rasmi STPM / Matrikulasi.</p>
+            <p>Setiap semester ada sehingga tiga ujian: Diagnostik 1 (D1), Diagnostik 2 (D2) dan Diagnostik 3 (D3, iaitu Ultimate Spark). Lajur dan garis D3 hanya muncul selepas markah D3 dimuat naik. Pensyarah memasukkan markah dalam peratus; laman ini menukarnya kepada gred dan NG mengikut skala rasmi STPM / Matrikulasi.</p>
             <div className="my-3 overflow-x-auto">
               <table className="tbl text-sm">
                 <thead><tr><th className="text-left">Markah</th>{diag.map((d) => <th key={d.grade}>{d.grade}</th>)}</tr></thead>
@@ -308,6 +308,7 @@ export default async function GuidePage() {
               <Term t="PSPM, SPM, BMKPM, mengajar">Dimuat naik oleh admin sahaja, di halaman Data.</Term>
               <Term t="Tab halaman Data">Admin: tab <b>Status dataset</b> menunjukkan apa yang sudah ada bagi sesi dipilih. Setiap dataset (Pelajar, Keputusan SPM, Pensyarah, Pensyarah × kelas, PSPM, Diagnostik, Min BMKPM, Rujukan) ada tabnya sendiri; tanda ✓ pada tab bermaksud data sudah ada.</Term>
               <Term t="Diagnostik">Ketua Unit: semua kelas dan subjek unitnya. Pensyarah: kelas dan subjek yang diajar sahaja. Baris di luar skop ditolak semasa pratonton.</Term>
+              <Term t="Fail gabungan D1 + D2 + D3">Admin: pilih <b>D1 + D2 + D3</b> di kad Diagnostik (halaman Data) untuk memuat naik satu fail dengan lajur NO MATRIK, SUBJEK, DIAGNOSTIK 1, DIAGNOSTIK 2 dan DIAGNOSTIK 3 (atau ULTIMATE SPARK). Ketiga-tiga markah disimpan serentak. Fail kemajuan yang besar (banyak helaian) boleh dimuat naik terus kerana helaian markah dibaca dalam pelayar. Perkataan seperti TH, MC, KELUAR, PINDAH dan ralat formula (#N/A) tidak disimpan; bilangannya dipaparkan dalam pratonton. Muat naik semula mengemas kini markah.</Term>
               <Term t="Langkah">Pilih semester dan D1 / D2 / D3 → muat turun templat (pilihan) → pilih fail .xlsx atau .csv → Pratonton → <b>Sahkan &amp; simpan</b>. Data hanya disimpan selepas butang Sahkan &amp; simpan ditekan.</Term>
               <Term t="Tindih">Markah baharu menggantikan markah lama bagi pelajar dan subjek yang ada dalam fail. Pelajar yang tiada dalam fail tidak terjejas.</Term>
             </dl>
