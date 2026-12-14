@@ -57,6 +57,14 @@ type Group = { subject: string; aliran_label: string; bmkpm: number | null; rows
 
 const XBTN = "flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-3 py-3 text-sm font-semibold text-kgold hover:bg-navy-800 sm:justify-start sm:px-4 sm:py-2.5";
 
+/** Short points under each award on the XPRO page. */
+const AWARD_POINTS: Record<AwardKind, string[]> = {
+  emas: ["Min NG PSPM pensyarah melebihi min BMKPM (nasional)", "Bagi subjek dan sistem yang sama"],
+  opal: ["Lonjakan min = NG PSPM − NG TOV", "+0.33 ke atas: band A (Cemerlang 1) atau A* (Cemerlang 2)"],
+  amethyst: ["PSPM Sem II / IV sahaja", "Lonjakan min band B (Sangat Baik): 0.00 hingga bawah +0.33", "Band A / A* menerima Opal"],
+  sapphire: ["Dinilai bagi setiap jurusan dalam setiap subjek dan sistem", "SDS dan SES 3|4: 5 pensyarah dengan min NG tertinggi", "SES 1|2: 3 pensyarah dengan min NG tertinggi", "Pensyarah yang seri dengan tempat terakhir turut menerima", "Min dikira daripada pelajar jurusan itu sahaja (2 titik perpuluhan)"],
+};
+
 export default async function XproPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   if (!canBoard(user, "xpro"))
@@ -173,17 +181,20 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1fr]">
             <Card title={`Anugerah ${exam}`} className="xl:col-span-2"
-              hint="Setiap anugerah dinilai bagi setiap subjek dan sistem, menggabungkan semua pelajar pensyarah. Amethyst hanya untuk PSPM Sem II / IV.">
-              <div className={`grid gap-4 text-sm md:grid-cols-2 ${kinds.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+              hint="Setiap anugerah dinilai bagi setiap subjek dan sistem, menggabungkan semua pelajar pensyarah.">
+              <div className="grid gap-3 text-sm sm:grid-cols-2">
                 {kinds.map((k) => (
-                  <div key={k} className="flex gap-3">
-                    <AwardIcon kind={k} className="h-9 w-9 shrink-0" />
-                    <p><b className="text-navy-900">{AWARD_NAME[k]}: {AWARD_RULE[k]}.</b> {{
-                      emas: "Min NG PSPM pensyarah lebih tinggi daripada min BMKPM (nasional) bagi subjek dan sistem yang sama.",
-                      opal: "Lonjakan min pelajar pensyarah (NG PSPM − NG TOV) +0.33 ke atas, iaitu band A (Cemerlang 1) atau A* (Cemerlang 2).",
-                      amethyst: "Lonjakan min dalam band B (Sangat Baik): 0.00 hingga bawah +0.33. Pensyarah yang mencapai band A atau A* menerima Opal.",
-                      sapphire: "5 pensyarah dengan min NG tertinggi (2 titik perpuluhan) bagi SDS dan SES 3|4, atau 3 pensyarah bagi SES 1|2, dalam setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) bagi setiap subjek dan sistem, dikira daripada pelajar jurusan itu sahaja. Dikira mengikut bilangan pensyarah, bukan bilangan nilai min: pensyarah yang seri dengan tempat ke-5 (atau ke-3) turut menerima, jadi penerima boleh lebih ramai.",
-                    }[k]}</p>
+                  <div key={k} className="rounded-xl border border-line bg-paper/60 p-4">
+                    <div className="flex items-center gap-3">
+                      <AwardIcon kind={k} className="h-8 w-8 shrink-0" />
+                      <div>
+                        <p className="font-semibold text-navy-900">{AWARD_NAME[k]}</p>
+                        <p className="text-xs text-muted">{AWARD_RULE[k]}</p>
+                      </div>
+                    </div>
+                    <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] leading-snug text-navy-900/80 marker:text-muted">
+                      {AWARD_POINTS[k].map((x) => <li key={x}>{x}</li>)}
+                    </ul>
                   </div>
                 ))}
               </div>
