@@ -9,11 +9,12 @@ import { unitChoices } from "@/lib/unit";
 import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt, Go, kekalText } from "@/components/ui";
 import { pick, anyOf } from "@/lib/multi";
 import { GradeSpread, BandSpread, Histogram } from "@/components/charts";
+import { GradeStatus, ViewToggle } from "@/components/GradeStatus";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "PSPM" };
 
-type Search = { session?: string; t?: string; sis?: string; jur?: string; u?: string };
+type Search = { session?: string; t?: string; sis?: string; jur?: string; u?: string; v?: string; class?: string; sub?: string };
 /** PNGS below this is flagged in the aliran table and the PNGS histogram. */
 const RISK = 3;
 const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
@@ -24,7 +25,9 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
   const { sessions, hasT2, hasStudentT2 } = await sessionMeta(session);
-  const t = hasT2 && sp.t !== "1" ? 2 : 1;
+  const view = sp.v === "status" ? "status" : "analisis";
+  // Status view may open Sem II / IV before its PSPM is out (that is when it is useful)
+  const t = view === "status" ? (sp.t === "2" || (sp.t !== "1" && hasT2) ? 2 : 1) : hasT2 && sp.t !== "1" ? 2 : 1;
   const units = (await q<{ code: string }>(`select distinct unit code from subject where counted and unit is not null order by 1`)).map((r) => r.code);
   const sis = pick(sp.sis, SISTEM_ORDER);
   const jr = pick(sp.jur, JURUSAN_ORDER);
@@ -39,6 +42,29 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
     join aliran a on a.code = e.aliran
     join student s on s.matric = st.matric`;
   const stTerm = hasStudentT2 ? t : 1;
+
+  const qs = (x: Record<string, string>) => `/exam?${new URLSearchParams(Object.entries({ session, t: String(t), sis, jur: jr, u: unit,
+    v: view === "status" ? "status" : "", class: sp.class ?? "", sub: sp.sub ?? "", ...x }).filter(([, v]) => v))}`;
+  const head = (
+    <>
+      <PageHeader title="Analisis PSPM" sub={view === "status" ? `Status gred PSPM bagi ${t === 1 ? "Sem I / III" : "Sem II / IV"}: kelas, subjek, pensyarah dan pelajar yang belum ada gred PSPM.` : "Prestasi PSPM mengikut subjek, band, PNGS dan aliran, berbanding TOV dan min nasional BMKPM."}>
+        <Filters>
+          {view === "status" && <input type="hidden" name="v" value="status" />}
+          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
+          <select name="t" defaultValue={String(t)} className="input">
+            <option value="1">PSPM Sem I / III</option>{(hasT2 || view === "status") && <option value="2">PSPM Sem II / IV</option>}
+          </select>
+          <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
+          <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
+          <MultiSelect name="u" value={unit} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
+        </Filters>
+      </PageHeader>
+      <ViewToggle a={qs({ v: "", class: "", sub: "" })} b={qs({ v: "status", class: "", sub: "" })} on={view} />
+    </>
+  );
+  if (view === "status")
+    return <>{head}<GradeStatus kind="pspm" user={user} session={session} term={t} sis={sis} jur={jr} unit={unit}
+      cls={sp.class ?? ""} sub={sp.sub ?? ""} href={qs} /></>;
 
   const [[k], subjects, dist, byAliran, myUnits] = await Promise.all([
     q<Record<string, string>>(
@@ -83,17 +109,7 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageHeader title="Analisis PSPM" sub="Prestasi PSPM mengikut subjek, band, PNGS dan aliran, berbanding TOV dan min nasional BMKPM.">
-        <Filters>
-          <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
-          <select name="t" defaultValue={String(t)} className="input">
-            <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
-          </select>
-          <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} />
-          <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={JURUSAN_ORDER.map((x) => ({ value: x, label: jur(x) }))} />
-          <MultiSelect name="u" value={unit} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
-        </Filters>
-      </PageHeader>
+      {head}
 
       {!subjects.length ? <Empty>Tiada keputusan untuk pilihan ini.</Empty> : (
         <>

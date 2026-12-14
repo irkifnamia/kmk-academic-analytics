@@ -9,11 +9,12 @@ import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt } from "@/comp
 import { pick } from "@/lib/multi";
 import { GradeSpread } from "@/components/charts";
 import { MeanChart } from "@/components/MeanChart";
+import { GradeStatus, ViewToggle } from "@/components/GradeStatus";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "TOV" };
 
-type Search = { session?: string; t?: string; sis?: string; jur?: string; u?: string };
+type Search = { session?: string; t?: string; sis?: string; jur?: string; u?: string; v?: string; class?: string; sub?: string };
 const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 /** Where each TOV comes from, in the order shown. */
 const SOURCES = [
@@ -36,18 +37,16 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
     session, term: t,
     sis: pick(sp.sis, SISTEM_ORDER), jur: pick(sp.jur, JURUSAN_ORDER), unit: pick(sp.u, units),
   };
-  const [{ k, subjects, aliran, cells }, myUnits] = await Promise.all([loadTov(scope), unitChoices(user)]);
-  const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
-  const sem = t === 1 ? "Sem I / III" : "Sem II / IV";
-  const vals = cells.filter((c) => c.n > 0 && c.ng !== null).map((c) => Number(c.ng));
-  const domain: [number, number] = [vals.length ? Math.max(0, Math.floor((Math.min(...vals) - 0.1) * 4) / 4) : 2, 4];
-  const pct = (v: string | null) => (v === null ? "—" : `${fmt.n0(v)}%`);
-
-  return (
+  const view = sp.v === "status" ? "status" : "analisis";
+  const sem0 = t === 1 ? "Sem I / III" : "Sem II / IV";
+  const qs = (x: Record<string, string>) => `/tov?${new URLSearchParams(Object.entries({ session, t: String(t), sis: scope.sis, jur: scope.jur, u: scope.unit,
+    v: view === "status" ? "status" : "", class: sp.class ?? "", sub: sp.sub ?? "", ...x }).filter(([, v]) => v))}`;
+  const head = (
     <>
       <PageHeader title="Analisis TOV"
-        sub={<>Titik mula pelajar bagi {sem}: gred SPM, Diagnostik 1 atau PSPM I / III mengikut subjek dan jurusan. Sasaran = satu gred di atas TOV.</>}>
+        sub={view === "status" ? <>Status TOV bagi {sem0}: kelas, subjek, pensyarah dan pelajar yang belum ada TOV (SPM, Diagnostik 1 atau PSPM I / III).</> : <>Titik mula pelajar bagi {sem0}: gred SPM, Diagnostik 1 atau PSPM I / III mengikut subjek dan jurusan. Sasaran = satu gred di atas TOV.</>}>
         <Filters>
+          {view === "status" && <input type="hidden" name="v" value="status" />}
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(t)} className="input">
             {[1, 2].filter((x) => terms.includes(x)).map((x) => <option key={x} value={x}>TOV Sem {x === 1 ? "I / III" : "II / IV"}</option>)}
@@ -57,6 +56,23 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
           <MultiSelect name="u" value={scope.unit} all="Semua unit" label="Unit" options={units.map((x) => ({ value: x, label: title(x) }))} />
         </Filters>
       </PageHeader>
+      <ViewToggle a={qs({ v: "", class: "", sub: "" })} b={qs({ v: "status", class: "", sub: "" })} on={view} />
+    </>
+  );
+  if (view === "status")
+    return <>{head}<GradeStatus kind="tov" user={user} session={session} term={t} sis={scope.sis} jur={scope.jur} unit={scope.unit}
+      cls={sp.class ?? ""} sub={sp.sub ?? ""} href={qs} /></>;
+
+  const [{ k, subjects, aliran, cells }, myUnits] = await Promise.all([loadTov(scope), unitChoices(user)]);
+  const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
+  const sem = t === 1 ? "Sem I / III" : "Sem II / IV";
+  const vals = cells.filter((c) => c.n > 0 && c.ng !== null).map((c) => Number(c.ng));
+  const domain: [number, number] = [vals.length ? Math.max(0, Math.floor((Math.min(...vals) - 0.1) * 4) / 4) : 2, 4];
+  const pct = (v: string | null) => (v === null ? "—" : `${fmt.n0(v)}%`);
+
+  return (
+    <>
+      {head}
 
       {!k.n ? <Empty>Tiada data TOV untuk pilihan ini.</Empty> : (
         <>

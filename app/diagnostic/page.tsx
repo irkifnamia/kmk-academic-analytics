@@ -8,7 +8,7 @@ import { pick, picks, pickIf, single, anyOf, named } from "@/lib/multi";
 import { GradeSpread, GroupedBars } from "@/components/charts";
 import { GRADE_COLOR } from "@/components/palette";
 import { JURUSAN_ORDER, jur as jurName } from "@/lib/awards";
-import { DiagStatus } from "./Status";
+import { GradeStatus } from "@/components/GradeStatus";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Diagnostik" };
@@ -103,7 +103,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
   );
 
   if (view === "status")
-    return <>{header}<DiagStatus user={user} session={session} term={t} test={dt} alCodes={alCodes} subs={subs} cls={cls} sub={sub ?? ""}
+    return <>{header}<GradeStatus kind="diag" user={user} session={session} term={t} test={dt} alCodes={alCodes} subs={subs} cls={cls} sub={sub ?? ""}
       href={(x) => href(x as Partial<Search>)} /></>;
 
   const [byTest, pspm, subjects, spread, bins, classes] = await Promise.all([
