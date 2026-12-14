@@ -8,6 +8,7 @@ import { resultScope } from "@/lib/students";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
+import SessionPick from "@/components/SessionPick";
 import { LECTURER_RESULTS_CTE } from "@/lib/lecturers";
 const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
@@ -59,7 +60,7 @@ export default async function LecturerDetail({
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { hasT2 } = await sessionMeta(session);
+  const { hasT2, sessions } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 
   const scope = staffScope(user, "st", 2);
@@ -205,8 +206,11 @@ export default async function LecturerDetail({
         )}
       </section>
 
-      {/* 1. PSPM semester  2. System  3. Downloads (slips follow the chosen semester and system) */}
+      {/* 0. Session  1. PSPM semester  2. System  3. Downloads (slips follow the chosen session, semester and system) */}
       <div className="no-print mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <form action={`/lecturers/${me.code}`} className="flex">
+          <SessionPick sessions={sessions} value={session} sys={sys} />
+        </form>
         <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
           {[1, 2].map((t) => (t === 2 && !hasT2 ? null : (
             <Link key={t} href={`/lecturers/${me.code}?session=${encodeURIComponent(session)}&t=${t}${sys ? `&sys=${sys}` : ""}`} scroll={false}

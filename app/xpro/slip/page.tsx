@@ -20,9 +20,11 @@ export default async function XproSlips({ searchParams }: { searchParams: Promis
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { hasT2 } = await sessionMeta(session);
-  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const { hasT2, teachT2 } = await sessionMeta(session);
   const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
+  // Slip perancangan needs only the class list and TOV, so Sem II / IV opens once its class list is in
+  const allow2 = hasT2 || (kind === "perancangan" && teachT2);
+  const term = allow2 && (sp.t === "2" || (sp.t !== "1" && hasT2)) ? 2 : 1;
   const sys = sp.sys === "SDS" || sp.sys === "SES" ? sp.sys : "";
 
   const [rowsAll, staff, bands, scale] = await Promise.all([
@@ -53,7 +55,7 @@ export default async function XproSlips({ searchParams }: { searchParams: Promis
             {(["pencapaian", "perancangan"] as const).map((k) => <Link key={k} href={link({ kind: k })} className={`${seg} ${k === kind ? "bg-navy-900 text-white" : "text-muted"}`}>Slip {k}</Link>)}
           </div>
           <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1">
-            {[1, ...(hasT2 ? [2] : [])].map((t) => <Link key={t} href={link({ t: String(t) })} className={`${seg} ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>)}
+            {[1, ...(allow2 ? [2] : [])].map((t) => <Link key={t} href={link({ t: String(t) })} className={`${seg} ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>)}
           </div>
           <div className="grid grid-cols-3 rounded-xl border border-line bg-white p-1">
             {([["SDS", "SDS"], ["SES", "SES"], ["", "Keseluruhan"]] as const).map(([k, label]) => <Link key={label} href={link({ sys: k })} className={`${seg} ${k === sys ? "bg-navy-900 text-white" : "text-muted"}`}>{label}</Link>)}

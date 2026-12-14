@@ -2,6 +2,7 @@ import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
 import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
+import { qc as q } from "@/lib/db";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, jur, sapText, JURUSAN_ORDER, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
 import { MultiSelect, PageHeader, Card, Stat, Filters, Empty, Restricted, PrintHeader, fmt } from "@/components/ui";
 import { pick, picks, single, named } from "@/lib/multi";
@@ -63,13 +64,21 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
 
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { sessions, hasT2 } = await sessionMeta(session);
-  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const { sessions, hasT2, teachT2 } = await sessionMeta(session);
+  // Sem II / IV can be chosen once its class list is in (slip perancangan), even before PSPM II / IV
+  const term = (hasT2 || teachT2) && (sp.t === "2" || (sp.t !== "1" && hasT2)) ? 2 : 1;
   const units = await boardUnits(user, "xpro");
-  const [all, classRows] = await Promise.all([lecturerAwards(session, term, undefined, units), awardClasses(session, term, units)]);
+  const [all, classRows, taught] = await Promise.all([lecturerAwards(session, term, undefined, units), awardClasses(session, term, units),
+    // Subjects and sistems from the class lists, so filters and slip perancangan work before PSPM is out
+    q<{ subject: string; aliran_label: string }>(
+      `select distinct tc.subject, a.label aliran_label from teaching tc
+       join subject sub on sub.code = tc.subject and sub.counted
+       join enrolment e on e.session = tc.session and e.term = tc.term and e.class = tc.class
+       join aliran a on a.code = e.aliran
+       where tc.session = $1 and tc.term = $2 and ($3::text[] is null or sub.unit = any($3))`, [session, term, units])]);
 
-  const subjects = [...new Set(all.map((r) => r.subject))].sort();
-  const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s));
+  const subjects = [...new Set([...all.map((r) => r.subject), ...taught.map((r) => r.subject)])].sort();
+  const sistems = SISTEM_ORDER.filter((s) => all.some((r) => r.aliran_label === s) || taught.some((r) => r.aliran_label === s));
   const sis = pick(sp.sis, sistems);
   const sub = pick(sp.sub, subjects);
   const jurs = JURUSAN_ORDER.filter((j) => all.some((r) => r.sap.some((c) => c.jurusan === j)));
@@ -129,7 +138,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
         <Filters>
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
           <select name="t" defaultValue={String(term)} className="input">
-            <option value="1">PSPM Sem I / III</option>{hasT2 && <option value="2">PSPM Sem II / IV</option>}
+            <option value="1">PSPM Sem I / III</option>{(hasT2 || teachT2) && <option value="2">PSPM Sem II / IV</option>}
           </select>
           <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={sistems.map((s) => ({ value: s, label: SISTEM[s] }))} />
           <MultiSelect name="sub" value={sub} all="Semua subjek" label="Subjek" options={subjects.map((s) => ({ value: s, label: s }))} />
@@ -137,9 +146,10 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
         </Filters>
       </PageHeader>
 
-      {rows.length > 0 && (
+      {(rows.length > 0 || taught.length > 0) && (
         <div className="no-print mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {(["pencapaian", "perancangan"] as const).map((k) => (
+          {/* Slip pencapaian needs PSPM results; slip perancangan needs only the class lists and TOV */}
+          {(rows.length ? ["pencapaian", "perancangan"] as const : ["perancangan"] as const).map((k) => (
             <Link key={k} href={`/xpro/slip?session=${encodeURIComponent(session)}&t=${term}&kind=${k}${sub1 ? `&sub=${sub1}` : ""}${sys1.length === 1 ? `&sys=${sys1[0]}` : ""}`} className={XBTN}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg><span>Slip {k}</span>
             </Link>
@@ -148,7 +158,9 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
       )}
 
       {jr && <p className="mb-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-800">Jurusan <b>{named(jr, jur)}</b>: pensyarah yang mengajar pelajar {named(jr, jur)}. Sapphire bagi kategori {named(jr, jur)} sahaja; Emas, Opal{term === 2 ? " dan Amethyst" : ""} tetap dinilai atas semua pelajar pensyarah dalam subjek dan sistem itu.</p>}
-      {!rows.length ? <Empty>Tiada keputusan PSPM untuk pilihan ini.</Empty> : (
+      {!rows.length ? <Empty>{taught.length
+        ? <>Keputusan {exam} belum ada untuk pilihan ini, jadi anugerah belum boleh dinilai. <b>Slip perancangan</b> sudah boleh dijana.</>
+        : "Tiada keputusan PSPM untuk pilihan ini."}</Empty> : (
         <>
           <div className={`grid grid-cols-2 gap-3 ${kinds.length === 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
             <Stat label="Subjek × sistem" value={groups.length} sub={`${people(rows).size} pensyarah dinilai`} />

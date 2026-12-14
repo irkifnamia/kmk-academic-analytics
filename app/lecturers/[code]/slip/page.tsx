@@ -24,9 +24,11 @@ export default async function LecturerSlip({
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { hasT2 } = await sessionMeta(session);
-  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  const { hasT2, teachT2 } = await sessionMeta(session);
   const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
+  // Slip perancangan needs only the class list and TOV, so Sem II / IV opens once its class list is in
+  const allow2 = hasT2 || (kind === "perancangan" && teachT2);
+  const term = allow2 && (sp.t === "2" || (sp.t !== "1" && hasT2)) ? 2 : 1;
   const sys = sp.sys === "SDS" || sp.sys === "SES" ? sp.sys : "";
 
   const scope = staffScope(user, "st", 2);
@@ -56,7 +58,7 @@ export default async function LecturerSlip({
         <Link href={back} className="text-sm font-medium text-navy-700 hover:underline">← Profil {me.name}</Link>
         <div className="flex items-center gap-2">
           <div className="flex rounded-full border border-line bg-white p-0.5 text-sm">
-            {[1, ...(hasT2 ? [2] : [])].map((t) => (
+            {[1, ...(allow2 ? [2] : [])].map((t) => (
               <Link key={t} href={`/lecturers/${me.code}/slip?session=${encodeURIComponent(session)}&t=${t}&kind=${kind}${sys ? `&sys=${sys}` : ""}`}
                 className={`rounded-full px-3 py-1 ${t === term ? "bg-navy-900 text-white" : "text-muted"}`}>Semester {t === 1 ? "1 / 3" : "2 / 4"}</Link>
             ))}
