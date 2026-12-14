@@ -7,9 +7,11 @@ import { qc as q } from "./db";
  *  - EMAS:     lecturer's min NG is above the BMKPM (national) min NG for the same subject and sistem.
  *  - OPAL:     lecturer's lonjakan min (NG PSPM − NG TOV, 2 d.p.) is in band A or A* (Cemerlang).
  *  - AMETHYST: PSPM Sem II / IV only: lonjakan min in band B (Sangat Baik), i.e. reached lonjakan but below OPAL.
- *  - SAPPHIRE: judged separately for each jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) within a subject and sistem:
- *              the lecturer's min NG over their students of that jurusan (2 d.p.) is among the five highest values.
- *              Ties share a rank, so more than five lecturers can receive it. A lecturer can win it in several jurusan.
+ *  - SAPPHIRE (kelompok min tertinggi): judged separately for each jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan)
+ *              within a subject and sistem, on the lecturer's min NG over their students of that jurusan (2 d.p.).
+ *              The top 5 lecturers (SDS and SES 3|4) or top 3 (SES 1|2), counted as lecturers, not as distinct values:
+ *              ranks are 1, 1, 3, 4 … (ties share a rank and skip the next), and rank ≤ 5 (or ≤ 3) wins, so anyone tied
+ *              with the 5th (3rd) lecturer also wins. A lecturer can win it in several jurusan.
  */
 export type AwardRow = {
   staff_id: number; code: string; name: string; unit: string | null;
@@ -60,8 +62,11 @@ export const AWARD_RULE: Record<AwardKind, string> = {
   emas: "Melepasi min BMKPM",
   opal: "Lonjakan cemerlang (A / A*)",
   amethyst: "Mencapai lonjakan (B)",
-  sapphire: "5 min NG tertinggi setiap jurusan",
+  sapphire: "Kelompok min tertinggi setiap jurusan",
 };
+/** How many lecturers Sapphire takes per jurusan (more when tied with the last place). */
+export const SAP_TOP = (aliranLabel: string) => (aliranLabel === "SES-1|2" ? 3 : 5);
+
 
 export const SISTEM: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
 export const SISTEM_ORDER = ["SDS-1|2", "SES-1|2", "SES-3|4"];
@@ -81,14 +86,15 @@ export async function lecturerAwards(session: string, term: number, staffId?: nu
        select staff_id, subject, aliran_label, jurusan, count(distinct matric)::int n, round(avg(ng), 2) ng
        from v_lecturer where session = $1 and term = $2 group by 1, 2, 3, 4),
      ljr as (
-       select lj.*, dense_rank() over (partition by subject, aliran_label, jurusan order by ng desc)::int rank,
+       select lj.*, rank() over (partition by subject, aliran_label, jurusan order by ng desc)::int rank,
+              case when aliran_label = 'SES-1|2' then 3 else 5 end top,
               count(*) over (partition by subject, aliran_label, jurusan)::int "of"
        from lj),
      sap as (
        select staff_id, subject, aliran_label,
-              json_agg(json_build_object('jurusan', jurusan, 'n', n, 'ng', ng, 'rank', rank, 'of', "of", 'won', rank <= 5)
+              json_agg(json_build_object('jurusan', jurusan, 'n', n, 'ng', ng, 'rank', rank, 'of', "of", 'won', rank <= top)
                        order by array_position(array['SAINS HAYAT','SAINS FIZIKAL','SAINS TEKNOLOGI','SAINS KOMPUTER','PERAKAUNAN'], jurusan)) cats,
-              bool_or(rank <= 5) won, min(rank) best,
+              bool_or(rank <= top) won, min(rank) best,
               (array_agg("of" order by rank, "of" desc))[1] best_of
        from ljr group by 1, 2, 3)
      select r.staff_id, st.code, st.name, st.unit, r.subject, r.aliran_label, r.n, r.classes, r.ng, bm.ng_bmkpm bmkpm,

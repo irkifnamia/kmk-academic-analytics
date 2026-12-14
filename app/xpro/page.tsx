@@ -182,7 +182,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
                       emas: "Min NG PSPM pensyarah lebih tinggi daripada min BMKPM (nasional) bagi subjek dan sistem yang sama.",
                       opal: "Lonjakan min pelajar pensyarah (NG PSPM − NG TOV) +0.33 ke atas, iaitu band A (Cemerlang 1) atau A* (Cemerlang 2).",
                       amethyst: "Lonjakan min dalam band B (Sangat Baik): 0.00 hingga bawah +0.33. Pensyarah yang mencapai band A atau A* menerima Opal.",
-                      sapphire: "Lima nilai min NG tertinggi (2 titik perpuluhan) bagi setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) dalam setiap subjek dan sistem, dikira daripada pelajar jurusan itu sahaja. Seri berkongsi kedudukan.",
+                      sapphire: "5 pensyarah dengan min NG tertinggi (2 titik perpuluhan) bagi SDS dan SES 3|4, atau 3 pensyarah bagi SES 1|2, dalam setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) bagi setiap subjek dan sistem, dikira daripada pelajar jurusan itu sahaja. Dikira mengikut bilangan pensyarah, bukan bilangan nilai min: pensyarah yang seri dengan tempat ke-5 (atau ke-3) turut menerima, jadi penerima boleh lebih ramai.",
                     }[k]}</p>
                   </div>
                 ))}
@@ -217,7 +217,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
             </Card>
           </div>
 
-          <h2 className="section-title mt-8 inline-flex items-center gap-2"><AwardIcon kind="sapphire" className="h-5 w-5" />Sapphire: 5 min NG tertinggi setiap jurusan</h2>
+          <h2 className="section-title mt-8 inline-flex items-center gap-2"><AwardIcon kind="sapphire" className="h-5 w-5" />Sapphire: kelompok min tertinggi setiap jurusan</h2>
           <p className="hint mb-3">Dinilai berasingan bagi setiap jurusan (Hayat, Fizikal, Teknologi, Komputer, Perakaunan) dalam setiap subjek dan sistem. Bar ialah min NG pensyarah bagi pelajar jurusan itu (bilangan pelajar dalam kurungan). Nombor dalam bulatan ialah kedudukan; kedudukan sama bermakna seri.</p>
           {(() => {
             // One tab per program × jurusan (SDS · Hayat, SES · Perakaunan …); each holds that pair's subject × sistem cards

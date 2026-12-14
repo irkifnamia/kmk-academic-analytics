@@ -31,7 +31,7 @@ const title = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
  * The subjects of a lecturer's awards (printed under the name as "Matematik (SM)") and one line per award.
  * Each lecturer gets up to two sijil. The first lists Emas, Opal and Amethyst, one line each, e.g.
  * "Emas · Melebihi Min BMKPM · SDS Semester 2". The Sapphire sijil has one full line per jurusan won, e.g.
- * "Sapphire · Lima Min Tertinggi Dalam Jurusan · Jurusan Sains Hayat · SES Semester 4".
+ * "Sapphire · Kelompok Min Tertinggi · Jurusan Sains Hayat · SES Semester 4".
  * If the awards span more than one subject, all of them are listed and every line also names its subject.
  */
 /** The reason printed after each award name on the certificate. */
@@ -39,7 +39,7 @@ const REASON: Record<AwardKind, string> = {
   emas: "Melebihi Min BMKPM",
   opal: "Lonjakan Cemerlang",
   amethyst: "Mencapai Lonjakan",
-  sapphire: "Lima Min Tertinggi Dalam Jurusan",
+  sapphire: "Kelompok Min Tertinggi",
 };
 
 function linesFor(rows: AwardRow[], kinds: AwardKind[], term: number, label: (code: string) => string): { subjects: string[]; lines: Line[] } {
