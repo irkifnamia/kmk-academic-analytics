@@ -5,6 +5,8 @@ export type SlipRow = {
   subject: string; paper: string | null; unit: string | null; class: string; aliran_label: string;
   tov_grade: string | null; etr_grade: string | null; grade: string | null;
   tov_ng: string | null; etr_ng: string | null; ng: string | null;
+  /** Expected TOV source (slip perancangan only): SPM, Diagnostik 1 or PSPM I / III */
+  tov_src?: string | null;
 };
 export type Band = { min_score: number; code: string; label: string };
 export type Scale = { grade: string; ng: number };
@@ -25,6 +27,8 @@ const SECTIONS = [
 type Group = { class: string; aliran: string; label: string };
 export type SlipData = {
   subject: string; paper: string; unit: string; n: number; semesters: number[];
+  /** Students with no TOV yet (not counted in TOV or SASARAN), and where their TOV should come from */
+  noTov: number; noTovSrc: string[];
   /** "Sistem Dua Semester", "Sistem Empat Semester" or "Sistem Dua & Empat Semester" */
   sistem: string;
   groups: Group[];
@@ -65,6 +69,8 @@ export function buildSlips(rows: SlipRow[], bands: Band[], scale: Scale[], term:
     const mTov = avg(rs.map((r) => r.tov_ng)), mEtr = avg(rs.map((r) => r.etr_ng)), mAct = avg(rs.map((r) => r.ng));
     return {
       subject, paper: rs.find((r) => r.paper)?.paper ?? subject, unit: rs.find((r) => r.unit)?.unit ?? "", n: rs.length,
+      noTov: rs.filter((r) => r.tov_grade === null).length,
+      noTovSrc: [...new Set(rs.filter((r) => r.tov_grade === null && r.tov_src).map((r) => r.tov_src!))],
       semesters: [...new Set(groups.map((g) => (g.aliran === "SES-3|4" ? term + 2 : term)))].sort(),
       sistem: (() => {
         const sds = groups.some((g) => g.aliran.startsWith("SDS")), ses = groups.some((g) => g.aliran.startsWith("SES"));
@@ -157,6 +163,15 @@ export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: stri
  */
 export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: SlipData; name: string; session: string; kind?: "pencapaian" | "perancangan" }) {
   const plan = kind === "perancangan";
+  const src = d.noTovSrc.length ? ` (sumber TOV: ${d.noTovSrc.join(", ")}${d.noTovSrc.includes("SPM") ? "; keputusan SPM pelajar belum dimuat naik" : ""})` : "";
+  // A planning slip with no TOV at all would show empty TOV and SASARAN tables: say why instead (not printed)
+  if (plan && d.noTov === d.n)
+    return (
+      <div className="no-print mx-auto max-w-[190mm] rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+        <p className="font-semibold">{name} · {d.paper}: slip perancangan belum boleh dijana</p>
+        <p className="mt-1">Belum ada TOV bagi semua {d.n} pelajar{src}. Slip ini akan dipaparkan sebaik sahaja TOV ada.</p>
+      </div>
+    );
   return (
     <article className={`official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0 ${d.groups.length > 4 ? "slip-dense" : ""}`}>
       <div className="text-center">
@@ -193,6 +208,10 @@ export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: Sli
           </table>
         </section>
       ))}
+
+      {d.noTov > 0 && (
+        <p className="mt-3 text-xs">Nota: {d.noTov} daripada {d.n} pelajar belum ada TOV{src} dan tidak dikira dalam TOV dan SASARAN{plan ? "" : " serta lonjakan"}.</p>
+      )}
 
       {plan ? (
         <table className="official mt-8 w-full text-center text-sm">

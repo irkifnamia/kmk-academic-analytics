@@ -216,7 +216,8 @@ left join grade_scale g  on g.grade = r.grade
 left join v_tov t        on t.session = r.session and t.term = case r.exam when 'PSPM1' then 1 else 2 end
                         and t.matric = r.matric and t.subject = r.subject
 left join grade_scale gt on gt.grade = t.grade
-left join grade_scale ge on ge.point = least(gt.point + 1, 10);
+-- no TOV → no target (least() ignores NULL, so the guard is needed)
+left join grade_scale ge on ge.point = least(gt.point + 1, 10) and gt.point is not null;
 
 drop materialized view if exists v_result cascade;
 create materialized view v_result as select * from v_result_live;
@@ -270,7 +271,8 @@ cross join lateral (select x.grade from diag_scale x where d.mark >= x.min_mark 
 join grade_scale g       on g.grade = dg.grade
 left join v_tov t        on t.session = d.session and t.term = d.term and t.matric = d.matric and t.subject = d.subject
 left join grade_scale gt on gt.grade = t.grade
-left join grade_scale ge on ge.point = least(gt.point + 1, 10);
+-- no TOV → no target (least() ignores NULL, so the guard is needed)
+left join grade_scale ge on ge.point = least(gt.point + 1, 10) and gt.point is not null;
 create unique index if not exists v_diag_pk on v_diag (session, term, test, matric, subject);
 create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_label);
 
