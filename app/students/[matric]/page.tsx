@@ -4,7 +4,7 @@ import { requireUser, pageSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { studentScope, resultScope } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt } from "@/components/ui";
-import { SubjectJourney, PrintButton } from "@/components/charts";
+import { JourneyPicker, PrintButton, type JourneyPoint, type JourneySubject } from "@/components/charts";
 import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 
@@ -85,10 +85,14 @@ export default async function StudentProfile({
      where v.session = $1 and v.matric = $2 and ${rs.sql} group by v.session, v.subject order by v.subject`, [session, s.matric, ...rs.params]);
 
   // Diagnostik 1 / 2 and PSPM per subject and semester
-  const diagP = q<{ subject: string; term: number; test: number; mark: string | null; grade: string | null }>(
-    `select subject, term, test, mark, grade from v_diag v where session = $1 and matric = $2 and ${rs.sql}
+  const diagP = q<{ subject: string; term: number; test: number; mark: string | null; grade: string | null; ng: string | null }>(
+    `select subject, term, test, mark, grade, ng from v_diag v where session = $1 and matric = $2 and ${rs.sql}
      union all
-     select subject, term, 9, null, grade from v_result v where session = $1 and matric = $2 and ${rs.sql}`, [session, s.matric, ...rs.params]);
+     select subject, term, 9, null, grade, ng from v_result v where session = $1 and matric = $2 and ${rs.sql}`, [session, s.matric, ...rs.params]);
+  // TOV and sasaran per subject and semester from the roster, so the journey works before PSPM is out
+  const rosterP = q<{ subject: string; term: number; tov_grade: string | null; tov_ng: string | null; etr_grade: string | null; etr_ng: string | null }>(
+    `select subject, term, max(tov_grade) tov_grade, max(tov_ng) tov_ng, max(etr_grade) etr_grade, max(etr_ng) etr_ng
+     from v_roster v where session = $1 and matric = $2 and ${rs.sql} group by 1, 2`, [session, s.matric, ...rs.params]);
   // How many of the student's subjects are hidden from this user (shown as a note, never the subjects themselves)
   const hiddenP = q<{ n: number }>(
     `select count(distinct v.subject)::int n from v_roster v where v.session = $1 and v.matric = $2 and not ${rs.sql}`, [session, s.matric, ...rs.params]);
@@ -100,10 +104,38 @@ export default async function StudentProfile({
      from teaching tc join staff st on st.id = tc.staff_id
      where tc.session = $1 and ((tc.term = 1 and tc.class = $2) or (tc.term = 2 and tc.class = $3))
      group by 1 order by 1`, [session, s.class1, s.class2 ?? s.class1]);
-  const [terms, subjects, diag, [{ n: hidden }], lecturers] = await Promise.all([termsP, subjectsP, diagP, hiddenP, lecturersP]);
+  const [terms, subjects, diag, [{ n: hidden }], lecturers, roster] = await Promise.all([termsP, subjectsP, diagP, hiddenP, lecturersP, rosterP]);
   const diagSubjects = [...new Set(diag.filter((d) => d.test < 9).map((d) => d.subject))].sort();
   // Columns per semester: D1, D2, D3 (only when a D3 mark exists), then PSPM (stored as test 9 above)
   const DCOLS: [string, number][] = [["D1", 1], ["D2", 2], ...(diag.some((d) => d.test === 3) ? [["D3", 3] as [string, number]] : []), ["PSPM", 9]];
+  // Perjalanan gred, one subject: TOV I, D1–D3 and PSPM of Sem I, then D1–D3 and PSPM of Sem II (TOV II = PSPM I)
+  const num = (v: string | null | undefined) => (v === null || v === undefined ? null : Number(v));
+  const tests = DCOLS.map(([, k]) => k).filter((k) => k !== 9);
+  const roman = (t: number) => semName(t).replace("Sem ", "");
+  const journeySubjects: JourneySubject[] = [...new Set(roster.map((r) => r.subject))].sort().map((sub) => {
+    const r1 = roster.find((r) => r.subject === sub && r.term === 1), r2 = roster.find((r) => r.subject === sub && r.term === 2);
+    const pt = (t: number, k: number): JourneyPoint => {
+      const d = diag.find((x) => x.subject === sub && x.term === t && x.test === k);
+      return { label: `${k === 9 ? "PSPM" : "D" + k} ${roman(t)}`, ng: num(d?.ng), grade: d?.grade ?? null, mark: num(d?.mark), kind: k === 9 ? "pspm" : "diag" };
+    };
+    const sem1 = [...tests.map((k) => pt(1, k)), pt(1, 9)];
+    const sem2 = [...tests.map((k) => pt(2, k)), pt(2, 9)];
+    const points: JourneyPoint[] = [{ label: `TOV ${roman(1)}`, ng: num(r1?.tov_ng), grade: r1?.tov_grade ?? null, mark: null, kind: "tov" }, ...sem1];
+    if (sem2.some((x) => x.ng !== null)) points.push(...sem2);
+    while (points.length > 2 && points.at(-1)!.ng === null) points.pop();   // stop at the last mark in
+    const hasSem2 = points.length > sem1.length + 1;
+    return { subject: sub, points, etr1: num(r1?.etr_ng), etr2: hasSem2 ? num(r2?.etr_ng) : null, etr1Grade: r1?.etr_grade ?? null,
+      etr2Grade: r2?.etr_grade ?? null, split: hasSem2 ? `PSPM ${roman(1)}` : null, end1: points[Math.min(sem1.length, points.length - 1)].label };
+  });
+  const journeyAll = subjects.length
+    ? subjects.map((r) => ({ subject: r.subject, tov: num(r.tov1_ng), p1: num(r.ng1), p2: num(r.ng2) }))
+    : journeySubjects.map((j) => ({ subject: j.subject, tov: j.points[0].ng, p1: null, p2: null }));
+  const journeyLabels: [string, string, string] = [`TOV ${roman(1)}`, `PSPM ${roman(1)}`, `PSPM ${roman(2)}`];
+  const journeyCard = (
+    <Card title="Perjalanan gred" hint="Nilai gred setiap subjek dari TOV ke PSPM. Pilih satu subjek untuk Diagnostik sekali.">
+      <JourneyPicker all={journeyAll} labels={journeyLabels} subjects={journeySubjects} />
+    </Card>
+  );
   const dcell = (sub: string, term: number, test: number) => diag.find((d) => d.subject === sub && d.term === term && d.test === test);
   const last = terms.at(-1);
   const lastTerm = last?.term ?? 1;
@@ -186,10 +218,7 @@ export default async function StudentProfile({
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr] print:mt-4 print:grid-cols-1 print:gap-4">
-        <Card title="Perjalanan gred" hint="Nilai gred setiap subjek: TOV semester pertama ke PSPM">
-          <SubjectJourney labels={[`TOV ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(1).replace("Sem ", "")}`, `PSPM ${semName(2).replace("Sem ", "")}`]}
-            rows={subjects.map((r) => ({ subject: r.subject, tov: r.tov1_ng === null ? null : Number(r.tov1_ng), p1: r.ng1 === null ? null : Number(r.ng1), p2: r.ng2 === null ? null : Number(r.ng2) }))} />
-        </Card>
+        {journeyCard}
         <Card title="Ringkasan" className="print:order-first">
           <ul className="space-y-3 text-sm">
             <li className="flex gap-3"><span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-navy-600" />
@@ -252,11 +281,12 @@ export default async function StudentProfile({
           ))}
         </div>
       </Card>
-      </> : (
+      </> : (<>
+        {journeySubjects.some((j) => j.points.some((x) => x.ng !== null)) && <div className="mt-6 print:mt-4">{journeyCard}</div>}
         <Card className="mt-6 print:mt-4" title="Keputusan subjek">
           <p className="text-sm text-muted">{s.ok || hidden === 0 ? "Keputusan PSPM pelajar ini belum ada untuk sesi ini." : "Tiada keputusan pelajar ini yang boleh dipaparkan kepada anda."}</p>
         </Card>
-      )}
+      </>)}
 
       {diagSubjects.length > 0 && (
         <Card className="mt-6 print:break-inside-auto" title="Diagnostik" hint="Markah (%) dan gred Diagnostik 1, 2 dan 3, dengan gred PSPM semester yang sama.">

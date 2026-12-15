@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceArea, ReferenceLine,
   ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
@@ -320,13 +321,16 @@ export function BandSpread({ rows, animate }: { rows: { label: string; counts: R
 export function SubjectJourney({ rows, labels }: { rows: { subject: string; tov: number | null; p1: number | null; p2: number | null }[]; labels: [string, string, string] }) {
   const pts = labels.map((l, i) => ({ label: l, ...Object.fromEntries(rows.map((r) => [r.subject, [r.tov, r.p1, r.p2][i]])) }));
   const colors = ["#3b47b0", "#c99000", "#e0242b", "#1b2266", "#6e79cc"];
+  // Room below 1.50 only when a grade sits there (e.g. TOV F)
+  const vals = rows.flatMap((r) => [r.tov, r.p1, r.p2]).filter((v): v is number => v !== null);
+  const lo = Math.min(1.5, ...vals.map((v) => Math.floor((v - 0.2) * 2) / 2));
   return (
     <div>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={pts} margin={{ left: -12, right: 24, top: 12, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
           <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
-          <YAxis domain={[1.5, 4]} ticks={[2, 2.67, 3, 3.33, 3.67, 4]} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => Number(v).toFixed(2)} />
+          <YAxis domain={[lo, 4]} ticks={[0, 1, 2, 2.67, 3, 3.33, 3.67, 4].filter((t) => t >= lo)} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => Number(v).toFixed(2)} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n]} />
           {rows.map((r, i) => (
             <Line key={r.subject} dataKey={r.subject} stroke={colors[i % colors.length]} strokeWidth={2}
@@ -420,5 +424,73 @@ export function LonjakanKekal({ points, xRef, yRef, xLabel = "Lonjakan min (NG P
         </ScatterChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+export type JourneyPoint = { label: string; ng: number | null; grade: string | null; mark: number | null; kind: "tov" | "diag" | "pspm" };
+export type JourneySubject = { subject: string; points: JourneyPoint[]; etr1: number | null; etr2: number | null; etr1Grade: string | null; etr2Grade: string | null; split: string | null; end1: string };
+
+/**
+ * Perjalanan gred with a subject picker. "Semua subjek": TOV and PSPM only, one line per subject.
+ * One subject: TOV, then Diagnostik 1–3 and PSPM of each semester on the same NG scale (diagnostik grade → NG),
+ * with the semester boundary and each semester's sasaran.
+ */
+export function JourneyPicker({ all, labels, subjects }: {
+  all: { subject: string; tov: number | null; p1: number | null; p2: number | null }[];
+  labels: [string, string, string]; subjects: JourneySubject[];
+}) {
+  const [pick, setPick] = useState<string>("");
+  const one = subjects.find((s) => s.subject === pick);
+  const btn = (on: boolean) => `rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${on ? "bg-navy-900 text-white" : "bg-white text-muted ring-1 ring-line hover:text-navy-900"}`;
+  return (
+    <div>
+      {subjects.length > 0 && (
+        <div className="no-print mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Pilih subjek">
+          <button type="button" role="tab" aria-selected={!one} className={btn(!one)} onClick={() => setPick("")}>Semua subjek</button>
+          {subjects.map((s) => <button key={s.subject} type="button" role="tab" aria-selected={pick === s.subject} className={btn(pick === s.subject)} onClick={() => setPick(s.subject)}>{s.subject}</button>)}
+        </div>
+      )}
+      {one ? <OneJourney s={one} /> : <SubjectJourney rows={all} labels={labels} />}
+      <p className="mt-1 text-[11px] text-muted">{one ? "TOV, Diagnostik (D1–D3) dan PSPM setiap semester, dalam nilai gred. Garis putus-putus: sasaran semester." : "TOV dan PSPM setiap subjek. Pilih subjek untuk melihat Diagnostik sekali."}</p>
+    </div>
+  );
+}
+
+function OneJourney({ s }: { s: JourneySubject }) {
+  const vals = s.points.map((p) => p.ng).filter((v): v is number => v !== null);
+  const lo = Math.min(1.5, ...vals.map((v) => Math.floor((v - 0.2) * 2) / 2));
+  const ticks = [0, 1, 1.67, 2, 2.33, 2.67, 3, 3.33, 3.67, 4].filter((t) => t >= lo);
+  const first = s.points[0]?.label, last = s.points.at(-1)?.label;
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <LineChart data={s.points} margin={{ left: -12, right: 24, top: 12, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} padding={{ left: 12, right: 12 }} interval={0}
+          angle={s.points.length > 6 ? -35 : 0} textAnchor={s.points.length > 6 ? "end" : "middle"} height={s.points.length > 6 ? 42 : 30} />
+        <YAxis domain={[lo, 4]} ticks={ticks} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => Number(v).toFixed(2)} />
+        {s.split && <ReferenceLine x={s.split} stroke="#9aa1bd" strokeDasharray="2 4" />}
+        {s.etr1 !== null && first && <ReferenceLine segment={[{ x: first, y: s.etr1 }, { x: s.end1, y: s.etr1 }]} stroke="#c99000" strokeDasharray="5 4"
+          label={{ value: `Sasaran ${s.etr1Grade ?? ""}`, position: "insideTopLeft", fill: "#8a6a00", fontSize: 10 }} />}
+        {s.etr2 !== null && s.split && last && <ReferenceLine segment={[{ x: s.split, y: s.etr2 }, { x: last, y: s.etr2 }]} stroke="#c99000" strokeDasharray="5 4"
+          label={{ value: `Sasaran ${s.etr2Grade ?? ""}`, position: "insideTopRight", fill: "#8a6a00", fontSize: 10 }} />}
+        <Tooltip contentStyle={tooltipStyle} content={({ active, payload }) => {
+          const p = active && payload?.[0]?.payload as JourneyPoint | undefined;
+          if (!p) return null;
+          return (
+            <div style={{ ...tooltipStyle, background: "#fff", padding: "6px 10px" }}>
+              <p className="font-semibold text-navy-900">{p.label}</p>
+              <p className="text-muted">{p.grade ?? "—"}{p.ng !== null ? ` · ${p.ng.toFixed(2)}` : ""}{p.mark !== null ? ` · markah ${p.mark}%` : ""}</p>
+            </div>
+          );
+        }} />
+        <Line dataKey="ng" stroke="#3b47b0" strokeWidth={2} connectNulls isAnimationActive={motionOK()} animationDuration={dur()}
+          dot={(props: { cx?: number; cy?: number; index?: number; payload?: JourneyPoint }) => {
+            const { cx, cy, payload: p, index } = props;
+            if (cx == null || cy == null || !p || p.ng === null) return <g key={index} />;
+            const fill = p.kind === "pspm" ? "#1b2266" : p.kind === "tov" ? "#c99000" : "#6e79cc";
+            return <circle key={index} cx={cx} cy={cy} r={p.kind === "diag" ? 4 : 5.5} fill={fill} stroke="#fff" strokeWidth={2} />;
+          }} />
+      </LineChart>
+    </ResponsiveContainer>
   );
 }
