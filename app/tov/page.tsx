@@ -35,7 +35,8 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
   const session = await pageSession(sp.session);
   const { sessions } = await sessionMeta(session);
   const terms = (await q<{ term: number }>(`select distinct term from enrolment where session = $1 order by 1`, [session])).map((r) => r.term);
-  const t = terms.includes(Number(sp.t)) ? Number(sp.t) : (terms.at(-1) ?? 1);
+  // Default: Sem I / III (the starting point); Sem II / IV only when picked
+  const t = terms.includes(Number(sp.t)) ? Number(sp.t) : (terms.includes(1) ? 1 : (terms[0] ?? 1));
   const units = (await q<{ code: string }>(`select distinct unit code from subject where counted and unit is not null order by 1`)).map((r) => r.code);
   const scope = {
     session, term: t,
