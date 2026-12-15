@@ -210,6 +210,7 @@ export default async function GuidePage() {
 
           <Sec id="kad" title="Kad dan peratus">
             <dl>
+              <Term t="Lihat pelajar">Di halaman TOV dan PSPM, tekan nombor pada kad (atau pautan <b>Lihat pelajar →</b>) untuk senarai pelajar di sebalik nombor itu, dengan penapis halaman (sistem, jurusan, unit) dikekalkan. TOV: Pelajar, TOV gred A, A dan A-, B- ke bawah, Tiada TOV. PSPM: Gred A, A dan A-, Lulus (pautan <b>tidak lulus</b> untuk gred C- ke bawah), Capai sasaran (pautan <b>tidak capai</b>), Kekal A (pautan <b>tidak kekal</b>). Tekan bahagian bar dalam carta Taburan gred atau Band lonjakan untuk pelajar subjek itu dengan gred atau band tersebut. Senarai TOV memaparkan semua pelajar × subjek semester itu walaupun PSPM belum keluar. Pensyarah melihat nama pelajar sendiri sahaja.</Term>
               <Term t="Bil. pelajar">Bilangan pelajar yang mempunyai gred PSPM bagi pilihan semasa.</Term>
               <Term t="% A, % A−">Peratus pelajar yang mendapat gred tepat A, atau tepat A−.</Term>
               <Term t="% C+ dan ke atas">Peratus pelajar dengan gred C+ atau lebih tinggi.</Term>

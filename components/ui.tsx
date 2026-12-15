@@ -1,3 +1,4 @@
+import Link from "next/link";
 
 /** The logo's yellow orbit, drawn as a single arc under page titles. */
 export function Orbit({ className = "orbit", straight = false }: { className?: string; straight?: boolean }) {
@@ -27,12 +28,18 @@ export { default as Filters } from "./Filters";
 export { default as MultiSelect } from "./MultiSelect";
 import { CountUp, Ring } from "./motion";
 
-export function Stat({ label, value, sub, tone, className = "", style }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string; style?: React.CSSProperties }) {
+/**
+ * A headline figure. With href, the figure opens the students behind it ("Lihat pelajar") and the card gets a small link;
+ * sub may hold a second link (e.g. the students who did not reach it).
+ */
+export function Stat({ label, value, sub, tone, className = "", style, href }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; tone?: "pos" | "neg"; className?: string; style?: React.CSSProperties; href?: string }) {
+  const v = <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{statValue(label, value)}</p>;
   return (
-    <div className={`stat ${className}`} style={style}>
+    <div className={`stat ${href ? "group relative" : ""} ${className}`} style={style}>
       <p className="stat-label">{label}</p>
-      <p className={`stat-value ${tone === "neg" ? "!text-kred-600" : ""}`}>{statValue(label, value)}</p>
+      {href ? <Link href={href} className="block rounded-md decoration-navy-300 underline-offset-4 group-hover:underline" title="Lihat pelajar">{v}</Link> : v}
       {sub && <p className="stat-sub">{sub}</p>}
+      {href && <Link href={href} className="no-print mt-1 inline-block text-[11px] font-medium text-navy-700 hover:underline">Lihat pelajar →</Link>}
     </div>
   );
 }

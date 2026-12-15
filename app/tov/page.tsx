@@ -8,6 +8,7 @@ import { loadTov } from "@/lib/tov";
 import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt } from "@/components/ui";
 import { pick } from "@/lib/multi";
 import { GradeSpread } from "@/components/charts";
+import { listHref } from "@/lib/links";
 import { MeanChart } from "@/components/MeanChart";
 import { GradeStatus, ViewToggle } from "@/components/GradeStatus";
 
@@ -25,6 +26,9 @@ const SOURCES = [
 ];
 
 /** Starting grades (TOV) of a semester: by subject, source, jurusan, sistem and aliran. Works before PSPM is out. */
+/** TOV B- and below (NG ≤ 2.67) */
+const LOW_TOV = "B-,C+,C,C-,D+,D,F";
+
 export default async function TovPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -64,6 +68,8 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
       cls={sp.class ?? ""} sub={sp.sub ?? ""} href={qs} /></>;
 
   const [{ k, subjects, aliran, cells }, myUnits] = await Promise.all([loadTov(scope), unitChoices(user)]);
+  // "Lihat pelajar": the students behind a figure, with this page's filters (roster of the semester, PSPM or not)
+  const tl = (x: Parameters<typeof listHref>[0]) => listHref({ session, t, src: "tov", p: scope.sis, jur: scope.jur, unit: scope.unit, ...x });
   const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
   const sem = t === 1 ? "Sem I / III" : "Sem II / IV";
   const vals = cells.filter((c) => c.n > 0 && c.ng !== null).map((c) => Number(c.ng));
@@ -77,17 +83,17 @@ export default async function TovPage({ searchParams }: { searchParams: Promise<
       {!k.n ? <Empty>Tiada data TOV untuk pilihan ini.</Empty> : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Stat label="Pelajar" value={k.students} sub={`${k.n} subjek pelajar`} />
+            <Stat label="Pelajar" value={k.students} sub={`${k.n} subjek pelajar`} href={tl({})} />
             <Stat label="Min NG TOV" value={fmt.n2(k.ng)} sub={sem} />
-            <Stat label="TOV gred A" value={fmt.pct(k.pct_a)} sub="daripada yang ada TOV" />
-            <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
-            <Stat label="B- ke bawah" value={fmt.pct(k.pct_low)} sub="NG ≤ 2.67" />
-            <Stat label="Tiada TOV" value={k.no_tov} tone={k.no_tov ? "neg" : undefined} sub="tiada sasaran dan lonjakan" />
+            <Stat label="TOV gred A" value={fmt.pct(k.pct_a)} sub="daripada yang ada TOV" href={tl({ tov: "A" })} />
+            <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" href={tl({ tov: "A,A-" })} />
+            <Stat label="B- ke bawah" value={fmt.pct(k.pct_low)} sub="NG ≤ 2.67" href={tl({ tov: LOW_TOV })} />
+            <Stat label="Tiada TOV" value={k.no_tov} tone={k.no_tov ? "neg" : undefined} sub="tiada sasaran dan lonjakan" href={k.no_tov ? tl({ notov: 1 }) : undefined} />
           </div>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
-            <Card title="Taburan gred TOV mengikut subjek" hint="Peratus pelajar yang ada TOV bagi setiap gred">
-              <GradeSpread rows={subjects.map((s) => ({ label: lbl(s), total: s.n - s.no_tov, counts: s.grades ?? {} }))} />
+            <Card title="Taburan gred TOV mengikut subjek" hint="Peratus pelajar yang ada TOV bagi setiap gred. Tekan bahagian bar untuk senarai pelajar.">
+              <GradeSpread param="tov" rows={subjects.map((s) => ({ label: lbl(s), total: s.n - s.no_tov, counts: s.grades ?? {}, link: tl({ sub: s.subject, p: s.aliran_label }) }))} />
             </Card>
             <Card title="TOV setiap subjek" hint="Min NG TOV dan peratus A dan A-. Tekan subjek untuk halaman Unit (unit anda).">
               <div className="-mx-5 divide-y divide-line">

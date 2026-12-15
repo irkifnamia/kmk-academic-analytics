@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { pick, named } from "@/lib/multi";
+import { pick, pickIf, named } from "@/lib/multi";
 import { qc as q } from "@/lib/db";
 import { requireUser, currentSession, staffScope } from "@/lib/session";
 import { studentScope, resultScope, unrestricted, PNGS_BINS } from "@/lib/students";
@@ -32,21 +32,30 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const session = sp.session ?? (await currentSession()) ?? "";
-  const { hasT2 } = await sessionMeta(session);
-  const t = (hasT2 && sp.t !== "1" ? 2 : 1) as 1 | 2;
+  const { hasT2, teachT2 } = await sessionMeta(session);
+  // The TOV list (src=tov) can open Sem II / IV once its class list is in, before PSPM II / IV is out
+  const allow2 = hasT2 || (sp.src === "tov" && teachT2);
+  const t = (allow2 && (sp.t === "2" || (sp.t !== "1" && hasT2)) ? 2 : 1) as 1 | 2;
   const f = {
     p: pick(sp.p, PROGS), // one or several programs (comma-separated), e.g. from the Peperiksaan histogram
     aliran: /^[A-Z]\d{3}$/.test(sp.aliran ?? "") ? sp.aliran! : "",
     class: (sp.class ?? "").toUpperCase().slice(0, 12),
     sub: (sp.sub ?? "").toUpperCase().slice(0, 6),
-    tov: GRADES.includes(sp.tov ?? "") ? sp.tov! : "",
-    grade: GRADES.includes(sp.grade ?? "") ? sp.grade! : "",
+    // one or several grades (comma-joined), e.g. A,A- from a card
+    tov: pick(sp.tov, GRADES),
+    grade: pick(sp.grade, GRADES),
+    jur: pickIf(sp.jur, (x) => /^[A-Z ]{3,30}$/.test(x)),
+    unit: pickIf(sp.unit, (x) => /^[A-Z &]{2,40}$/.test(x)),
+    src: (sp.src === "tov" ? "tov" : "") as "tov" | "",
+    notov: sp.notov === "1",
     band: BANDS.includes(sp.band ?? "") ? sp.band! : "",
     etr: (sp.etr === "capai" || sp.etr === "belum" ? sp.etr : "") as "capai" | "belum" | "",
     bin: sp.bin !== undefined && PNGS_BINS[Number(sp.bin)] ? Number(sp.bin) : null,
     below: sp.below !== undefined && Number(sp.below) > 0 ? Math.min(4, Number(sp.below)) : null,
     staff: "",
   };
+  // The roster has TOV and target only: PSPM grade, band and Sasaran filters do not apply to the TOV list
+  if (f.src) { f.grade = ""; f.band = ""; f.etr = ""; }
   // A lecturer filter only applies to lecturers this user may see by name
   let staffName = "", staffDropped = "";
   if (sp.staff) {
@@ -73,29 +82,43 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   if (f.p) w.push(`a.label = any(string_to_array(${add(f.p)}, ','))`);
   if (f.aliran) w.push(`e.aliran = ${add(f.aliran)}`);
   if (f.class) w.push(`e.class = ${add(f.class)}`);
+  if (f.jur) w.push(`a.jurusan = any(string_to_array(${add(f.jur)}, ','))`);
+  // Student × subject rows: a subject, or a row filter (grade, TOV, band, Sasaran) across every subject, or the TOV roster
+  const rowMode = !!(f.sub || f.tov || f.grade || f.band || f.etr || f.src || f.notov);
+  // Student × subject lists from a card can be long (every grade A across subjects); students alone stay at 1000
+  const LIMIT = rowMode ? 3000 : 1000;
 
   let subjectRows: StudentRow[] = [], subjectAll: StudentRow[] = [];
+  let full: { n: number; m: number } | undefined;
   let general: General[] = [], generalAll: General[] = [];
-  if (f.sub) {
-    const s = add(f.sub);
-    w.push(`v.subject = ${s}`, "__RSV__");
+  if (rowMode) {
+    if (f.sub) w.push(`v.subject = ${add(f.sub)}`);
+    if (f.unit) w.push(`v.unit = any(string_to_array(${add(f.unit)}, ','))`);
+    w.push("__RSV__");
     if (f.staff) w.push(`exists (select 1 from teaching tc join staff x on x.id = tc.staff_id where tc.session = e.session and tc.term = e.term and tc.class = e.class and tc.subject = v.subject and x.code = ${add(f.staff)})`);
-    if (f.tov) w.push(`v.tov_grade = ${add(f.tov)}`);
-    if (f.grade) w.push(`v.grade = ${add(f.grade)}`);
+    if (f.tov) w.push(`v.tov_grade = any(string_to_array(${add(f.tov)}, ','))`);
+    if (f.notov) w.push(`v.tov_grade is null`);
+    if (f.grade) w.push(`v.grade = any(string_to_array(${add(f.grade)}, ','))`);
     if (f.band) w.push(`v.band = ${add(f.band)}`);
     if (f.etr === "capai") w.push(`v.ng >= v.etr_ng`);
     if (f.etr === "belum") w.push(`v.ng < v.etr_ng`);
+    // src=tov: the roster of the TOV page (every student × subject of the semester, PSPM or not); otherwise PSPM results
     const sql = `select v.matric, v.student_name, e.class, a.label aliran_label, v.subject, tv.source tov_src, tv.basis tov_basis,
               v.tov_grade tov, v.etr_grade etr, v.tov_ng, v.etr_ng, r1.grade g1, r2.grade g2, r1.ng ng1, r2.ng ng2
        from enrolment e join aliran a on a.code = e.aliran
-       join v_result v on v.session = e.session and v.term = e.term and v.matric = e.matric
+       join ${f.src ? "v_roster" : "v_result"} v on v.session = e.session and v.term = e.term and v.matric = e.matric
        left join v_result r1 on r1.session = v.session and r1.matric = v.matric and r1.subject = v.subject and r1.term = 1
        left join v_result r2 on r2.session = v.session and r2.matric = v.matric and r2.subject = v.subject and r2.term = 2
        left join v_tov tv on tv.session = v.session and tv.term = v.term and tv.matric = v.matric and tv.subject = v.subject
        where ${w.join(" and ")}
-       order by e.class, a.label, v.student_name limit 1000`;
+       order by ${f.sub ? "" : "v.subject, "}e.class, a.label, v.student_name limit ${LIMIT}`;
     [subjectRows, subjectAll] = await Promise.all([q<StudentRow>(scoped(sql), P), isLect ? q<StudentRow>(unscoped(sql), P) : Promise.resolve(null)])
       .then(([own, all]) => [own, all ?? own]);
+    // The true size when the list is cut at LIMIT rows (counts and statistics then say so)
+    if (subjectAll.length === LIMIT) {
+      const cnt = sql.replace(/^select [\s\S]*?\n\s*from enrolment/, "select count(*)::int n, count(distinct v.matric)::int m from enrolment").replace(/order by[\s\S]*$/, "");
+      [full] = await q<{ n: number; m: number }>(unscoped(cnt), P);
+    }
   } else {
     if (f.staff) w.push(`exists (select 1 from teaching tc join staff x on x.id = tc.staff_id where tc.session = e.session and tc.term = e.term and tc.class = e.class and x.code = ${add(f.staff)})`);
     if (f.bin !== null) { const b = PNGS_BINS[f.bin]; w.push(`st.pngs >= ${add(b.lo)} and st.pngs < ${add(b.hi)}`); }
@@ -116,22 +139,28 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
 
   // Title and removable filter chips
   const termName = t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
-  const base: ListFilter = { session, t, p: f.p, aliran: f.aliran, class: f.class, sub: f.sub, staff: f.staff, tov: f.tov, grade: f.grade, band: f.band, etr: f.etr || undefined, bin: f.bin ?? undefined, below: f.below ?? undefined };
+  const base: ListFilter = { session, t, p: f.p, aliran: f.aliran, class: f.class, sub: f.sub, staff: f.staff, tov: f.tov, grade: f.grade, band: f.band, etr: f.etr || undefined,
+    bin: f.bin ?? undefined, below: f.below ?? undefined, jur: f.jur, unit: f.unit, src: f.src || undefined, notov: f.notov ? 1 : undefined };
+  const many = (x: string) => x.split(",").join(", ");
   const chips: { label: string; drop: Partial<ListFilter> }[] = [
-    f.sub && { label: `Subjek ${f.sub}`, drop: { sub: "", tov: "", grade: "", band: "", etr: undefined } },
+    f.src && { label: "Senarai TOV", drop: { src: undefined, notov: undefined } },
+    f.sub && { label: `Subjek ${f.sub}`, drop: { sub: "" } },
+    f.jur && { label: named(f.jur, (x) => x.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())), drop: { jur: "" } },
+    f.unit && { label: `Unit ${named(f.unit)}`, drop: { unit: "" } },
+    f.notov && { label: "Tiada TOV", drop: { notov: undefined } },
     f.p && { label: named(f.p, (x) => SHORT[x]), drop: { p: "" } },
     f.aliran && { label: `Aliran ${f.aliran}`, drop: { aliran: "" } },
     f.class && { label: `Kelas ${f.class}`, drop: { class: "" } },
     f.staff && { label: `${f.staff} · ${staffName}`, drop: { staff: "" } },
-    f.tov && { label: `TOV ${f.tov}`, drop: { tov: "" } },
-    f.grade && { label: `PSPM ${f.grade}`, drop: { grade: "" } },
+    f.tov && { label: `TOV ${many(f.tov)}`, drop: { tov: "" } },
+    f.grade && { label: `PSPM ${many(f.grade)}`, drop: { grade: "" } },
     f.band && { label: `Band ${f.band}`, drop: { band: "" } },
     f.etr && { label: f.etr === "capai" ? "Capai sasaran" : "Tidak capai sasaran", drop: { etr: undefined } },
     f.bin !== null && { label: `PNGS ${PNGS_BINS[f.bin].label}`, drop: { bin: undefined } },
     f.below !== null && { label: `PNGS < ${f.below.toFixed(2)}`, drop: { below: undefined } },
   ].filter(Boolean) as { label: string; drop: Partial<ListFilter> }[];
-  const n = f.sub ? subjectRows.length : general.length;
-  const nAll = f.sub ? subjectAll.length : generalAll.length;
+  const n = rowMode ? subjectRows.length : general.length;
+  const nAll = rowMode ? subjectAll.length : generalAll.length;
   // Very small groups could reveal an individual's result, so their statistics stay hidden too
   const MIN_GROUP = 5;
   const statsHidden = isLect && nAll > 0 && nAll < MIN_GROUP && n < nAll;
@@ -148,6 +177,8 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const etrN = subjectAll.filter((r) => etrOk(r, t) !== null).length, etrYes = subjectAll.filter((r) => etrOk(r, t)).length;
   const ngs = subjectAll.map((r) => (t === 1 ? r.ng1 : r.ng2)).filter((x): x is string => x !== null).map(Number);
   const meanNg = ngs.length ? ngs.reduce((a, b) => a + b, 0) / ngs.length : null;
+  const tvs = subjectAll.map((r) => r.tov_ng).filter((x): x is string => x !== null && x !== undefined).map(Number);
+  const meanTov = tvs.length ? tvs.reduce((a, b) => a + b, 0) / tvs.length : null;
   const gp = generalAll.map((g) => g.pngs).filter((x): x is string => x !== null).map(Number);
   const meanPngs = gp.length ? gp.reduce((a, b) => a + b, 0) / gp.length : null;
 
@@ -161,9 +192,9 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm sm:inline-grid">
-            {([1, 2] as const).map((x) => (x === 2 && !hasT2 ? null : (
+            {([1, 2] as const).map((x) => (x === 2 && !allow2 ? null : (
               <Link key={x} href={listHref({ ...base, t: x })} scroll={false}
-                className={`rounded-lg px-3 py-1.5 text-center font-medium ${x === t ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{x === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV"}</Link>
+                className={`rounded-lg px-3 py-1.5 text-center font-medium ${x === t ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{f.src ? "" : "PSPM "}{x === 1 ? "Sem I / III" : "Sem II / IV"}</Link>
             )))}
           </div>
           <PrintButton ghost label="Download senarai" className="min-h-9 py-1.5" />
@@ -197,10 +228,13 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
       {!isLect && staffDropped && <ScopeNote className="mb-4">Penapis pensyarah {staffDropped} tidak digunakan kerana di luar skop anda.</ScopeNote>}
 
       {!statsHidden && <div className="mb-4 grid grid-cols-3 gap-3">
-        <div className="stat"><p className="stat-label">Pelajar</p><p className="stat-value">{nAll}</p></div>
-        {f.sub ? (
+        <div className="stat"><p className="stat-label">{rowMode && !f.sub ? "Pelajar × subjek" : "Pelajar"}</p><p className="stat-value">{full?.n ?? nAll}</p>
+          {rowMode && !f.sub && <p className="stat-sub">{full?.m ?? new Set(subjectAll.map((r) => r.matric)).size} pelajar</p>}</div>
+        {rowMode ? (
           <>
-            <div className="stat"><p className="stat-label">Min NG {f.sub}</p><p className="stat-value">{fmt.n2(meanNg)}</p></div>
+            {f.src
+              ? <div className="stat"><p className="stat-label">Min NG TOV</p><p className="stat-value">{fmt.n2(meanTov)}</p></div>
+              : <div className="stat"><p className="stat-label">Min NG {f.sub || "PSPM"}</p><p className="stat-value">{fmt.n2(meanNg)}</p></div>}
             <div className="stat"><p className="stat-label">Capai sasaran</p><p className="stat-value">{etrN ? `${Math.round((100 * etrYes) / etrN)}%` : "—"}</p><p className="stat-sub">{etrYes} / {etrN}</p></div>
           </>
         ) : (
@@ -211,8 +245,9 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
         )}
       </div>}
 
-      {!n ? (nAll && isLect ? null : <Empty>Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.</Empty>) : f.sub ? (
-        <Card title={`Keputusan ${f.sub}`} hint={`Lonjakan dan status sasaran berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
+      {!n ? (nAll && isLect ? null : <Empty>Tiada pelajar untuk pilihan ini. Cuba semester lain, atau buang satu penapis.</Empty>) : rowMode ? (
+        <Card title={f.src ? `TOV ${f.sub || "semua subjek"}` : `Keputusan ${f.sub || "semua subjek"}`}
+          hint={f.src ? `TOV dan sasaran ${t === 1 ? "Sem I / III" : "Sem II / IV"}; PSPM dipaparkan jika sudah ada.` : `Lonjakan dan status sasaran berdasarkan ${termName}. Min NG = min NG PSPM yang ada.`}>
           <StudentResults rows={subjectRows} session={session} term={t} />
         </Card>
       ) : (
@@ -258,7 +293,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
           </div>
         </Card>
       )}
-      {nAll === 1000 && <p className="mt-3 text-xs text-muted">Dipaparkan 1000 pelajar pertama. Tambah penapis untuk senarai lebih kecil.</p>}
+      {nAll === LIMIT && <p className="mt-3 text-xs text-muted">Dipaparkan {LIMIT} baris pertama{full ? ` daripada ${full.n}` : ""} (statistik min dan sasaran dikira daripada baris yang dipaparkan). Tambah penapis (contohnya subjek) untuk senarai lebih kecil.</p>}
     </>
   );
 }

@@ -3,8 +3,13 @@ export type ListFilter = {
   session?: string; t?: number | string;
   /** programme label (SDS-1|2 …), aliran code (M001 …), class, subject, lecturer code */
   p?: string; aliran?: string; class?: string; sub?: string; staff?: string;
-  /** subject mode only: TOV grade, PSPM grade, achievement band, Sasaran status */
+  /** subject mode: TOV grade(s), PSPM grade(s) (comma-joined), achievement band, Sasaran status.
+   *  Any of these without a subject lists every subject. */
   tov?: string; grade?: string; band?: string; etr?: "capai" | "belum";
+  /** jurusan (comma-joined) and unit (comma-joined), as the TOV / PSPM page filters */
+  jur?: string; unit?: string;
+  /** src=tov: every student × subject of the semester from the roster (as the TOV page), PSPM or not; notov=1: no TOV yet */
+  src?: "tov"; notov?: 1 | string;
   /** general mode only: PNGS bin index (see PNGS_BINS) or "below" a risk threshold */
   bin?: number | string; below?: number | string;
 };

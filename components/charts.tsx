@@ -35,11 +35,15 @@ const motionOK = () => typeof window !== "undefined";
 const dur = () => (typeof document === "undefined" ? 900 : document.documentElement.classList.contains("print-sim") ? 1
   : window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 400 : 900);
 
-export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
-  rows: { label: string; total: number; counts: Record<string, number> }[]; height?: number; labelWidth?: number;
+export function GradeSpread({ rows, height, labelWidth = 104, cats, param }: {
+  /** link: the student list for this row; tapping a segment adds `${param}=<grade>` to it */
+  rows: { label: string; total: number; counts: Record<string, number>; link?: string }[]; height?: number; labelWidth?: number;
   /** Categories other than PSPM grades (key in counts, legend label, colour, light = dark label text). */
   cats?: { key: string; label: string; color: string; light?: boolean }[];
+  param?: string;
 }) {
+  const router = useRouter();
+  const go = (i: number, key: string) => { const l = rows[i]?.link; if (l && param && rows[i].counts[key]) router.push(`${l}&${param}=${encodeURIComponent(key)}`); };
   const all = cats ?? GRADES.map((g) => ({ key: g, label: g, color: GRADE_COLOR[g], light: LIGHT_GRADES.has(g) }));
   const used = all.filter((c) => rows.some((r) => r.counts[c.key]));
   const data = rows.map((r) => ({ label: nb(r.label), total: r.total, ...Object.fromEntries(used.map((c) => [c.label, (100 * (r.counts[c.key] ?? 0)) / (r.total || 1)])) }));
@@ -53,6 +57,7 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats }: {
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, n]} cursor={{ fill: "#f3f4fb" }} />
           {used.map((c, i) => (
             <Bar key={c.key} dataKey={c.label} stackId="s" fill={c.color} stroke="#fff" strokeWidth={1}
+              onClick={(_, idx) => go(idx, c.key)} style={param ? { cursor: "pointer" } : undefined}
               radius={i === used.length - 1 ? [0, 4, 4, 0] : i === 0 ? [4, 0, 0, 4] : 0} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
               {/* Label only when the segment is wide enough to hold it (narrow on phones and in PDFs) */}
               <LabelList dataKey={c.label} content={(p) => {
@@ -273,7 +278,10 @@ export function TrendLines({ rows, series, domain, pct }: {
 }
 
 /** Band split (A*..D) as one 100% bar per row. */
-export function BandSpread({ rows, animate }: { rows: { label: string; counts: Record<string, number>; strong?: boolean }[]; animate?: boolean }) {
+export function BandSpread({ rows, animate }: { rows: { label: string; counts: Record<string, number>; strong?: boolean; link?: string }[]; animate?: boolean }) {
+  const router = useRouter();
+  // Tapping a band segment opens its students (row link + band)
+  const go = (i: number, b: string) => { const l = rows[i]?.link; if (l && rows[i].counts[b]) router.push(`${l}&band=${encodeURIComponent(b)}`); };
   const data = rows.map((r) => {
     const t = BANDS.reduce((a, b) => a + (r.counts[b] ?? 0), 0) || 1;
     return { label: nb(r.label), ...Object.fromEntries(BANDS.map((b) => [b, (100 * (r.counts[b] ?? 0)) / t])) };
@@ -296,6 +304,7 @@ export function BandSpread({ rows, animate }: { rows: { label: string; counts: R
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${Number(v).toFixed(1)}%`, `Band ${n}`]} cursor={{ fill: "#f3f4fb" }} />
           {BANDS.map((b, i) => (
             <Bar key={b} dataKey={b} stackId="b" fill={BAND_COLOR[b]} stroke="#fff" strokeWidth={1}
+              onClick={(_, idx) => go(idx, b)} style={rows.some((r) => r.link) ? { cursor: "pointer" } : undefined}
               radius={i === 0 ? [4, 0, 0, 4] : i === BANDS.length - 1 ? [0, 4, 4, 0] : 0} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
               <LabelList dataKey={b} position="center" formatter={(v) => (Number(v) >= 12 ? `${Math.round(Number(v))}%` : "")}
                 style={{ fill: b === "B" ? "#1a1f3d" : "#fff", fontSize: 10, fontWeight: 600 }} />

@@ -20,6 +20,11 @@ const RISK = 3;
 const title = (u: string) => u.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** College-wide PSPM: subjects, bands, PNGS and aliran, filtered by semester, sistem, jurusan and unit. */
+/** Grade lists for "Lihat pelajar": pass = C and above (NG ≥ 2.00) */
+const PASS = "A,A-,B+,B,B-,C+,C";
+const FAIL = "C-,D+,D,F";
+const NOT_A = "A-,B+,B,B-,C+,C,C-,D+,D,F";
+
 export default async function PspmPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -106,6 +111,8 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
   const binTotal = bins.reduce((a, b) => a + b.n, 0);
   const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
   const sem = t === 1 ? "Sem I / III" : "Sem II / IV";
+  // "Lihat pelajar": the students behind a figure, with this page's filters
+  const pl = (x: Parameters<typeof listHref>[0]) => listHref({ session, t, p: sis, jur: jr, unit, ...x });
 
   return (
     <>
@@ -115,17 +122,20 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Stat label="Min NG" value={fmt.n2(k.ng)} sub={`${k.students} pelajar · ${k.n} gred`} />
-            <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" />
-            <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" />
-            <Stat label="Lulus" value={fmt.pct(k.pct_pass)} sub="gred C ke atas" />
-            <Stat label="Capai sasaran" value={fmt.pct(k.pct_etr)} sub="gred ≥ TOV + 1 gred" />
+            <Stat label="Gred A" value={fmt.pct(k.pct_a)} sub="daripada semua gred" href={pl({ grade: "A" })} />
+            <Stat label="A dan A-" value={fmt.pct(k.pct_am)} sub="NG ≥ 3.67" href={pl({ grade: "A,A-" })} />
+            <Stat label="Lulus" value={fmt.pct(k.pct_pass)} href={pl({ grade: PASS })}
+              sub={<>gred C ke atas · <Link href={pl({ grade: FAIL })} className="no-print text-kred-600 hover:underline">tidak lulus</Link></>} />
+            <Stat label="Capai sasaran" value={fmt.pct(k.pct_etr)} href={pl({ etr: "capai" })}
+              sub={<>gred ≥ TOV + 1 gred · <Link href={pl({ etr: "belum" })} className="no-print text-kred-600 hover:underline">tidak capai</Link></>} />
             <Stat label="Lonjakan min" value={fmt.sign(k.score)} sub="NG PSPM − NG TOV" />
-            <Stat label="Kekal A" value={kekalText(Number(k.kekal), Number(k.tova))} sub={`${k.kekal} / ${k.tova} pelajar TOV A`} />
+            <Stat label="Kekal A" value={kekalText(Number(k.kekal), Number(k.tova))} href={pl({ tov: "A", grade: "A" })}
+              sub={<>{k.kekal} / {k.tova} pelajar TOV A · <Link href={pl({ tov: "A", grade: NOT_A })} className="no-print text-kred-600 hover:underline">tidak kekal</Link></>} />
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-            <Card title="Taburan gred mengikut subjek" hint="Peratus pelajar bagi setiap gred">
-              <GradeSpread rows={subjects.map((s) => ({ label: lbl(s), total: s.n, counts: s.grades ?? {} }))} />
+            <Card title="Taburan gred mengikut subjek" hint="Peratus pelajar bagi setiap gred. Tekan bahagian bar untuk senarai pelajar.">
+              <GradeSpread param="grade" rows={subjects.map((s) => ({ label: lbl(s), total: s.n, counts: s.grades ?? {}, link: pl({ sub: s.subject, p: s.aliran_label }) }))} />
             </Card>
             <Card title="Prestasi subjek" hint="Min NG berbanding BMKPM; capai sasaran dan Kekal A (pelajar TOV A yang kekal A). Tekan subjek untuk analisis kelas di halaman Unit (unit anda).">
               <div className="-mx-5 divide-y divide-line">
@@ -151,8 +161,8 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
           </div>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
-            <Card title="Band lonjakan mengikut subjek" hint="Peratus pelajar mengikut band lonjakan (NG PSPM − NG TOV).">
-              <BandSpread rows={subjects.filter((s) => s.bands).map((s) => ({ label: lbl(s), counts: s.bands ?? {} }))} />
+            <Card title="Band lonjakan mengikut subjek" hint="Peratus pelajar mengikut band lonjakan (NG PSPM − NG TOV). Tekan bahagian bar untuk senarai pelajar.">
+              <BandSpread rows={subjects.filter((s) => s.bands).map((s) => ({ label: lbl(s), counts: s.bands ?? {}, link: pl({ sub: s.subject, p: s.aliran_label }) }))} />
             </Card>
             <Card title="Taburan PNGS" hint={`PNGS ${t === 1 || !hasStudentT2 ? "Sem I / III" : "Sem II / IV"}, ${binTotal} pelajar. Merah = di bawah ${RISK.toFixed(2)}. Tekan bar untuk senarai pelajar.`}>
               <Histogram bins={bins} hrefs={bins.map((_, i) => listHref({ session, t: stTerm, p: sis, bin: i }))} />
