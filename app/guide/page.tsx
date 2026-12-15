@@ -210,7 +210,7 @@ export default async function GuidePage() {
 
           <Sec id="kad" title="Kad dan peratus">
             <dl>
-              <Term t="Lihat pelajar">Di halaman TOV dan PSPM, tekan nombor pada kad (atau pautan <b>Lihat pelajar →</b>) untuk senarai pelajar di sebalik nombor itu, dengan penapis halaman (sistem, jurusan, unit) dikekalkan. TOV: Pelajar, TOV gred A, A dan A-, B- ke bawah, Tiada TOV. PSPM: Gred A, A dan A-, Lulus (pautan <b>tidak lulus</b> untuk gred C- ke bawah), Capai sasaran (pautan <b>tidak capai</b>), Kekal A (pautan <b>tidak kekal</b>). Tekan bahagian bar dalam carta Taburan gred atau Band lonjakan untuk pelajar subjek itu dengan gred atau band tersebut. Senarai TOV memaparkan semua pelajar × subjek semester itu walaupun PSPM belum keluar. Pensyarah melihat nama pelajar sendiri sahaja.</Term>
+              <Term t="Lihat pelajar">Di halaman TOV dan PSPM, tekan nombor pada kad (atau pautan <b>Lihat pelajar →</b>) untuk senarai pelajar di sebalik nombor itu, dengan penapis halaman (sistem, jurusan, unit) dikekalkan. TOV: Pelajar, TOV gred A, A dan A-, B- ke bawah, Tiada TOV. PSPM: Gred A, A dan A-, Lulus (pautan <b>tidak lulus</b> untuk gred C- ke bawah), Capai sasaran (pautan <b>tidak capai</b>), Kekal A (pautan <b>tidak kekal</b>). Tekan bahagian bar dalam carta Taburan gred atau Band lonjakan untuk pelajar subjek itu dengan gred atau band tersebut. Senarai TOV memaparkan semua pelajar × subjek semester itu walaupun PSPM belum keluar. Pensyarah melihat nama pelajar bagi subjek yang diajarnya (semua kelas) dan pelajar kelasnya sahaja (lihat <b>Siapa nampak apa</b>).</Term>
               <Term t="Bil. pelajar">Bilangan pelajar yang mempunyai gred PSPM bagi pilihan semasa.</Term>
               <Term t="% A, % A−">Peratus pelajar yang mendapat gred tepat A, atau tepat A−.</Term>
               <Term t="% C+ dan ke atas">Peratus pelajar dengan gred C+ atau lebih tinggi.</Term>
@@ -301,7 +301,7 @@ export default async function GuidePage() {
               <Term t="JK Kecemerlangan">Semua pelajar dan keputusan semua subjek di semua halaman, kerana jawatankuasa ini merancang program untuk seluruh kolej. Profil pensyarah ikut peranan asal.</Term>
               <Term t="Ketua Unit">Semua keputusan dan profil pelajar, termasuk di halaman Kecemerlangan. Keputusan dan profil pensyarah: pensyarah dalam unitnya sahaja.</Term>
               <Term t="Pensyarah">Statistik keseluruhan boleh dilihat. Keputusan individu: subjek yang anda ajar bagi semua pelajar, dan subjek lain bagi pelajar kelas yang anda ajar sahaja. Ini berlaku di semua halaman, termasuk Unit, Senarai pelajar, Profil pelajar, Profil pensyarah dan Diagnostik, serta muat turun.</Term>
-              <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti.</Term>
+              <Term t="Kumpulan kecil">Bagi pensyarah, statistik kumpulan kurang daripada 5 pelajar (yang bukan pelajar anda) disembunyikan supaya pelajar tidak boleh dikenal pasti. Contoh: jika senarai Tiada TOV hanya ada seorang pelajar di KMK dan pelajar itu bukan dalam subjek atau kelas anda, senarai anda kosong dan jumlahnya tidak dipaparkan.</Term>
             </dl>
           </Sec>
 
