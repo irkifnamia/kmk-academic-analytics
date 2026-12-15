@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
     const parsed = await ds.parse(await readWorkbook(await file.arrayBuffer()), session);
     if (!commit) return NextResponse.json({ summary: parsed.summary, warnings: parsed.warnings });
     const saved = await tx(async (c) => {
+      // Names the upload in the Kelas page's change record (read by the enrolment trigger and lib/classLog.ts)
+      await c.query(`select set_config('kas.source', $1, true)`, [`Muat naik ${ds.title} (${user.code})`]);
       const out = await ds.commit(c, parsed.data, session);
       // Re-compute the stored analytics (TOV, Sasaran, score, band) so pages stay fast
       for (const sql of REFRESH_SQL) await c.query(sql);

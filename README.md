@@ -46,3 +46,5 @@ Diagnostik: up to three tests per semester (D1, D2, D3; `diagnostic.test` 1–3)
 - Achievement score = NG PSPM − NG TOV → band A* (≥0.67), A (≥0.33), B (≥0), C (≥−0.33), D.
 
 Schema: `db/schema.sql`, reference data: `db/seed.sql`.
+
+Kelas page (/kelas, every user, no results): a class's students and its lecturers per subject, Sem I beside Sem II; search by class, student, lecturer or subject. "Perubahan kelas" lists students whose Sem I and Sem II classes differ and class × subject whose lecturers differ (both read from enrolment and teaching), plus changes within a semester from `class_log` (db/migrations/2026-12-15-class-log.sql): a trigger on enrolment logs a student's class change, and the Mengajar upload and "salin Sem 1 → Sem 2" compare the teaching list before and after (lib/classLog.ts). Uploads name themselves through the `kas.source` setting. The student file takes `KELAS (SEM I)` and `KELAS (SEM II)` columns; without the second, Sem II uses the Sem I class.

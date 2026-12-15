@@ -156,6 +156,36 @@ create table if not exists diagnostic (
   updated_at timestamptz not null default now(),
   primary key (session, term, test, matric, subject)
 );
+
+-- Kelas page: record of class changes within a semester (see db/migrations/2026-12-15-class-log.sql)
+create table if not exists class_log (
+  id         bigserial primary key,
+  session    text not null references academic_session(code) on delete cascade on update cascade,
+  term       int  not null check (term in (1,2)),
+  kind       text not null check (kind in ('pelajar','pensyarah')),
+  matric     text,
+  class      text not null,
+  subject    text,
+  old_value  text,
+  new_value  text,
+  changed_at timestamptz not null default now(),
+  source     text
+);
+create index if not exists class_log_session on class_log (session, changed_at desc);
+
+create or replace function log_enrolment_class() returns trigger language plpgsql as $$
+begin
+  if new.class is distinct from old.class and new.session = old.session and new.term = old.term and new.matric = old.matric then
+    insert into class_log (session, term, kind, matric, class, old_value, new_value, source)
+    values (new.session, new.term, 'pelajar', new.matric, new.class, old.class, new.class,
+            nullif(current_setting('kas.source', true), ''));
+  end if;
+  return new;
+end $$;
+drop trigger if exists enrolment_class_log on enrolment;
+create trigger enrolment_class_log after update of class on enrolment
+  for each row execute function log_enrolment_class();
+
 create index if not exists diagnostic_sts on diagnostic (session, term, subject);
 -- Diagnostik 3 (added Dec 2026): widen the test check on existing databases
 alter table diagnostic drop constraint if exists diagnostic_test_check;

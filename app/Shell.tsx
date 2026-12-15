@@ -61,6 +61,7 @@ const I = {
   unit: "M3 21h18M5 21V8l7-4 7 4v13M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01",
   tov: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
   usage: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  kelas: "M3 5h18v14H3zM3 10h18M9 10v9M15 10v9",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -85,6 +86,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     ...(user.unit ? [{ href: "/unit", label: "Unit", icon: I.unit }] : []),
     ...(user.jkOnly || user.noStaff ? [] : [{ href: "/lecturers", label: isLect ? "Prestasi saya" : "Pensyarah", short: isLect ? "Saya" : "Pensyarah", icon: I.lecturer }]),
     { href: "/students", label: "Pelajar", icon: I.students },
+    { href: "/kelas", label: "Kelas", icon: I.kelas },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),

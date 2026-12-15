@@ -3,6 +3,7 @@
  * Re-uploading a dataset updates rows; nothing is duplicated.
  */
 import type { PoolClient } from "pg";
+import { teachingSnapshot, logTeachingChanges } from "../classLog";
 import { q } from "../db";
 import { findTable, norm, type Grid, type Rec } from "./excel";
 import { parsePspm, genderOf, type PspmParse } from "./pspm";
@@ -310,13 +311,16 @@ const mengajar: Dataset = {
   async commit(c, data, session) {
     const rows = data as TeachRow[];
     const terms = [...new Set(rows.map((r) => r.term))];
+    const exec = async (sql: string, params: unknown[]) => (await c.query(sql, params)).rows;
+    const before = await teachingSnapshot(exec, session, terms);   // for the Kelas page's change record
     await c.query(`delete from teaching where session = $1 and term = any($2::int[])`, [session, terms]);
     await c.query(`insert into class(session, code) select distinct $1, unnest($2::text[]) on conflict do nothing`,
       [session, col(rows, "cls")]);
     await chunked(c, `insert into teaching(session, term, class, subject, staff_id)
       select $5, * from unnest($1::int[], $2::text[], $3::text[], $4::int[]) on conflict do nothing`,
       [col(rows, "term"), col(rows, "cls"), col(rows, "subject"), col(rows, "staff_id")], [session]);
-    return { Tugasan: rows.length };
+    const changed = await logTeachingChanges(exec, session, terms, before, null);
+    return { Tugasan: rows.length, ...(changed ? { "Pensyarah bertukar": changed } : {}) };
   },
 };
 
