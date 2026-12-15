@@ -51,15 +51,29 @@ function Sec({ id, title, children }: { id: string; title: string; children: Rea
 }
 
 const VIDEOS = {
-  pensyarah: { id: "3Ouq6fs9_tU", title: "Panduan Pensyarah", poster: "/guide/pensyarah.jpg", who: "Pensyarah, Ketua Unit, JK XPRO, JK Kecemerlangan, JK Sijil" },
-  pengurusan: { id: "wgP-qGpU-ro", title: "Panduan Pengurusan", poster: "/guide/pengurusan.jpg", who: "Pengarah, Timbalan Pengarah, Ketua Jabatan" },
+  pensyarah: { id: "ZKyZUFFBvRs", title: "Panduan Pensyarah", poster: "/guide/pensyarah.jpg", who: "Pensyarah, Ketua Unit, JK XPRO, JK Kecemerlangan, JK Sijil",
+    chapters: [
+      { at: 14, label: "Pensyarah: Ringkasan, TOV, PSPM, Unit, Prestasi saya, Kelas, Pelajar, Diagnostik dan telefon" },
+      { at: 290, label: "Ketua Unit" },
+      { at: 350, label: "JK XPRO" },
+      { at: 423, label: "JK Kecemerlangan" },
+      { at: 461, label: "JK Sijil" },
+    ] },
+  pengurusan: { id: "IvJ3H8gKJK4", title: "Panduan Pengurusan", poster: "/guide/pengurusan.jpg", who: "Pengarah, Timbalan Pengarah, Ketua Jabatan",
+    chapters: [
+      { at: 14, label: "Pengarah dan Timbalan Pengarah: log masuk" },
+      { at: 26, label: "Gambaran kolej: Ringkasan, TOV, PSPM dan Trend" },
+      { at: 138, label: "Pensyarah dan unit" },
+      { at: 240, label: "Diagnostik, Kelas dan Pelajar" },
+      { at: 334, label: "Anugerah XPRO, Kecemerlangan dan Sijil" },
+      { at: 391, label: "Ketua Jabatan" },
+    ] },
 };
 
 export default async function GuidePage() {
   const user = await requireUser();
-  const role = user.homeRole ?? user.role;
-  const videos = role === "admin" ? [VIDEOS.pensyarah, VIDEOS.pengurusan]
-    : role === "management" || role === "ketua_jabatan" || role === "akses_pelajar" ? [VIDEOS.pengurusan] : [VIDEOS.pensyarah];
+  // Every user sees both videos; each lists its sections so viewers can jump to their own role
+  const videos = [VIDEOS.pensyarah, VIDEOS.pengurusan];
   const [grades, bands, diag, tov] = await Promise.all([
     q<{ grade: string; ng: string; is_pass: boolean }>(`select grade, ng, is_pass from grade_scale order by point desc`),
     q<{ min_score: string; code: string; label: string }>(`select min_score, code, label from achievement_band order by min_score desc`),
@@ -75,7 +89,7 @@ export default async function GuidePage() {
       <PageHeader title="Panduan" />
 
       <div id="video" className="no-print mb-6 scroll-mt-20">
-        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 8 hingga 9 minit, dengan sari kata. Data dalam video ialah data contoh.">
+        <Card title="Video panduan" hint="Dua video dengan sari kata: Panduan Pensyarah (9 minit) dan Panduan Pengurusan (7½ minit). Tekan masa di bawah video untuk terus ke bahagian anda. Data dalam video ialah data contoh.">
           <div className={videos.length > 1 ? "grid gap-6 md:grid-cols-2" : "max-w-3xl"}>
             {videos.map((v) => <GuideVideo key={v.id} {...v} />)}
           </div>
