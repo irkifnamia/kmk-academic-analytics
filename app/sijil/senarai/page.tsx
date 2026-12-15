@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canSijil } from "@/lib/session";
+import { requireUser, pageSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, JURUSAN_ORDER, awardLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { Restricted, Empty } from "@/components/ui";
@@ -15,7 +15,7 @@ export default async function XproRecipients({ searchParams }: { searchParams: P
   const user = await requireUser();
   if (!canSijil(user)) return <Restricted title="Senarai penerima" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Sijil, pentadbir dan pengurusan. Minta admin melantik anda ke JK Sijil di halaman Pengguna.</Restricted>;
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const units = null as string[] | null; // every unit

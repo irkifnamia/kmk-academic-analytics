@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { q } from "@/lib/db";
-import { requireUser, staffScope, currentSession, seesStaff } from "@/lib/session";
+import { requireUser, staffScope, pageSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { PrintButton } from "@/components/charts";
 import { Empty, Restricted } from "@/components/ui";
@@ -23,7 +23,7 @@ export default async function LecturerSlip({
   if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2, teachT2 } = await sessionMeta(session);
   const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
   // Slip perancangan needs only the class list and TOV, so Sem II / IV opens once its class list is in

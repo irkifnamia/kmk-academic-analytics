@@ -3,7 +3,7 @@ import { AwardBadge } from "@/components/AwardBadge";
 import Link from "next/link";
 import { GRADES } from "@/components/palette";
 import { notFound, redirect } from "next/navigation";
-import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
+import { requireUser, pageSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
 import { resultScope } from "@/lib/students";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
@@ -59,7 +59,7 @@ export default async function LecturerDetail({
   if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   const code = decodeURIComponent((await params).code).toUpperCase();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2, sessions } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 

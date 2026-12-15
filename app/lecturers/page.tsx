@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { requireUser, currentSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
+import { requireUser, pageSession, staffScope, ROLE_LABEL, type Role, seesStaff } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
@@ -19,7 +19,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
   if (!seesStaff(user)) redirect("/");   // Akses Pelajar: no lecturer or unit pages
   if (user.role === "lecturer") redirect(`/lecturers/${user.code}`);
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
 

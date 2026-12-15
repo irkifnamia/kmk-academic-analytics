@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DiagSummary } from "@/components/DiagSummary";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { PageHeader, Stat, Card, Empty, Filters, fmt, kekalText } from "@/components/ui";
 import { CompareBars, BandSpread, GroupedBars } from "@/components/charts";
@@ -14,7 +14,7 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 export default async function Home({ searchParams }: { searchParams: Promise<{ session?: string; t?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2 } = await sessionMeta(session);
 
   if (!session) {

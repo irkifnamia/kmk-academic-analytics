@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { resultScope, unrestricted } from "@/lib/students";
@@ -30,7 +30,7 @@ const AGG = `count(*)::int n, avg(mark) mark, avg(ng) ng, 100.0 * avg((grade = '
 export default async function DiagnosticPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions } = await sessionMeta(session);
   // Two views: the marks (analisis) and which classes have their marks in (status)
   const view = sp.v === "status" ? "status" : "analisis";

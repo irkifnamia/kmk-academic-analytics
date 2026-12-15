@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName, seenResults, namedList, namedNear, gabLabel } from "@/lib/excellence";
@@ -16,7 +16,7 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
   const user = await requireUser();
   if (!canBoard(user, "kecemerlangan")) return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f = parseFilter(sp);

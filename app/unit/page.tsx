@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Fragment } from "react";
 import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
-import { requireUser, currentSession, seesStaff } from "@/lib/session";
+import { requireUser, pageSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS, unrestricted } from "@/lib/students";
@@ -63,7 +63,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const unit = units.includes(one(sp.u) ?? "") ? one(sp.u)! : user.unit && units.includes(user.unit) ? user.unit : units[0];
-  const session = one(sp.session) ?? (await currentSession()) ?? "";
+  const session = await pageSession(one(sp.session));
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && one(sp.t) !== "1" ? 2 : 1;
   const subjects = await unitSubjects(unit);

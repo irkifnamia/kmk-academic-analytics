@@ -26,6 +26,7 @@ async function makeCurrent(formData: FormData) {
   "use server";
   await requireUser(["admin"]);
   const code = String(formData.get("code"));
+  if (isDemo(code)) return;   // the demo session is never the default session
   await q(`update academic_session set is_current = (code = $1)`, [code]);
   dataChanged();
   revalidatePath("/admin/data");
@@ -123,7 +124,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
             </select>
             <button className="btn-ghost">Pilih</button>
           </form>
-          {session && !sessions.find((s) => s.code === session)?.is_current && (
+          {session && !isDemo(session) && !sessions.find((s) => s.code === session)?.is_current && (
             <form action={makeCurrent}><input type="hidden" name="code" value={session} />
               <button className="btn-ghost">Jadikan sesi semasa</button></form>
           )}
@@ -136,7 +137,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
       {sp.e === "fmt" && <p className="text-sm text-red-600">Format sesi mesti seperti 2027/2028.</p>}
       {isDemo(session) && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <b>{session}</b> ialah data demo untuk rujukan. Muat naik tidak diterima untuk sesi demo. Untuk data sebenar, cipta sesi {session.replace(" (demo)", "")} dengan + Sesi baharu, muat naik ke sesi itu, kemudian jadikannya sesi semasa.
+          <b>{session}</b> ialah data demo untuk rujukan, dan hanya admin yang nampak sesi ini. Muat naik tidak diterima untuk sesi demo, dan sesi demo tidak boleh dijadikan sesi semasa. Untuk data sebenar, pilih sesi sebenar (contoh 2026/2027).
         </p>
       )}
 

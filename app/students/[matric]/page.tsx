@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser, currentSession, seesStaff } from "@/lib/session";
+import { requireUser, pageSession, seesStaff } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { studentScope, resultScope, unrestricted } from "@/lib/students";
 import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
@@ -47,7 +47,7 @@ export default async function StudentProfile({
 }: { params: Promise<{ matric: string }>; searchParams: Promise<{ session?: string }> }) {
   const user = await requireUser();
   const { matric } = await params;
-  const session = (await searchParams).session ?? (await currentSession()) ?? "";
+  const session = await pageSession((await searchParams).session);
 
   const scope = studentScope(user, 3);
   const [s] = await q<{ matric: string; name: string; gender: string | null; aliran: string; jurusan: string; label: string; class1: string; class2: string | null }>(

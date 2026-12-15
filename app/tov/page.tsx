@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
@@ -32,7 +32,7 @@ const LOW_TOV = "B-,C+,C,C-,D+,D,F";
 export default async function TovPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions } = await sessionMeta(session);
   const terms = (await q<{ term: number }>(`select distinct term from enrolment where session = $1 order by 1`, [session])).map((r) => r.term);
   const t = terms.includes(Number(sp.t)) ? Number(sp.t) : (terms.at(-1) ?? 1);

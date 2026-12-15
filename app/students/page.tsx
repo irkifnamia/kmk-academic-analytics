@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { studentScope, unrestricted } from "@/lib/students";
@@ -18,7 +18,7 @@ const LIMIT = 100;
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const meta = await sessionMeta(session);
   const hasT2 = meta.hasStudentT2 || meta.hasT2;
   const term = hasT2 && sp.t !== "1" ? 2 : 1;

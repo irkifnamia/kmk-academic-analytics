@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { q } from "@/lib/db";
-import { requireUser, currentSession, canSijil } from "@/lib/session";
+import { requireUser, pageSession, canSijil } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardsFor, hasAward, byJurusan, jur, AWARD_NAME, SISTEM, SISTEM_ORDER, JURUSAN_ORDER, type AwardKind, type AwardRow } from "@/lib/awards";
 import { AwardIcon } from "@/components/AwardBadge";
@@ -66,7 +66,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   if (!canSijil(user)) return <Restricted title="Sijil" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Sijil, pentadbir dan pengurusan. Minta admin melantik anda ke JK Sijil di halaman Pengguna.</Restricted>;
   const units = null as string[] | null; // JK Sijil, Admin and Pengurusan: every unit
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const kinds = awardsFor(term);
@@ -96,8 +96,8 @@ export default async function XproCertificates({ searchParams }: { searchParams:
     .filter(hasAward);
   const people = [...new Map(won.map((r) => [r.staff_id, { code: r.code, name: r.name, id: r.staff_id }])).values()]
     .sort((a, b) => a.name.localeCompare(b.name, "ms"));
-  // Demo and real sessions of the same years get different numbers: "20262027" and "20262027D".
-  const ses = session.replace(/\D/g, "") + (isDemo(session) ? "D" : "");
+  // Real sessions number by their years ("20262027"); the demo session's sijil say "DEMO".
+  const ses = isDemo(session) ? "DEMO" : session.replace(/\D/g, "");
   // Two sijil per lecturer at most: Emas / Opal / Amethyst, then Sapphire. A lecturer with only one kind gets only that one.
   const mainKinds = kinds.filter((k) => k !== "sapphire");
   const build = (sap: boolean) => {

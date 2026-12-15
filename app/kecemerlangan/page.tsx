@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, seenResults, namedList, namedNear, type Shown, type Subj, type Filter } from "@/lib/excellence";
@@ -72,7 +72,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
     return <Restricted title="Kecemerlangan" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK Kecemerlangan, pentadbir dan ketua. Minta admin melantik anda ke JK Kecemerlangan di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const f: Filter = parseFilter(sp as Record<string, string | string[] | undefined>);

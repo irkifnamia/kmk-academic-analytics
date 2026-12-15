@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
-import { currentUser, currentSession } from "@/lib/session";
+import { currentUser, pageSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, gabText } from "@/lib/unit";
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const units = await unitChoices(user);
   const unit = units.includes(sp.u ?? "") ? sp.u : user.unit && units.includes(user.unit) ? user.unit : units[0];
   if (!unit) return NextResponse.json({ error: "Tiada akses." }, { status: 403 });
-  const session = sp.session || (await currentSession()) || "";
+  const session = await pageSession(sp.session);
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const subs = await unitSubjects(unit);

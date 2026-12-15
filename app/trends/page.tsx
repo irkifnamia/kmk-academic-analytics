@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession, seesDemo } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { PageHeader, Card, Filters, MultiSelect, Empty, fmt } from "@/components/ui";
 import { TrendLines, CompareBars } from "@/components/charts";
 import { PROG_COLOR } from "@/components/palette";
-import { isDemo, SESSION_ORDER } from "@/lib/sessionName";
+import { isDemo, SESSION_ORDER, NOT_DEMO } from "@/lib/sessionName";
 import { loadTrend, trendChoices } from "@/lib/trend";
 import { pick, picks } from "@/lib/multi";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
@@ -20,9 +20,9 @@ const title = (x: string) => x.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCa
 export default async function TrendsPage({ searchParams }: { searchParams: Promise<{ session?: string; prog?: string; sis?: string; jur?: string; u?: string; sub?: string }> }) {
   await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const [sessions, choices] = await Promise.all([
-    q<{ code: string }>(`select code from academic_session order by ${SESSION_ORDER}`).then((r) => r.map((x) => x.code)),
+    q<{ code: string }>(`select code from academic_session ${(await seesDemo()) ? "" : `where ${NOT_DEMO}`} order by ${SESSION_ORDER}`).then((r) => r.map((x) => x.code)),
     trendChoices(session),
   ]);
   // Session-to-session lines compare real sessions with each other, and demo sessions with each other, never one with the other.

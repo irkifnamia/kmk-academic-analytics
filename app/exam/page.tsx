@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser, currentSession } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
 import { listHref } from "@/lib/links";
 import { sessionMeta } from "@/lib/meta";
@@ -28,7 +28,7 @@ const NOT_A = "A-,B+,B,B-,C+,C,C-,D+,D,F";
 export default async function PspmPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2, hasStudentT2 } = await sessionMeta(session);
   const view = sp.v === "status" ? "status" : "analisis";
   // Status view may open Sem II / IV before its PSPM is out (that is when it is useful)

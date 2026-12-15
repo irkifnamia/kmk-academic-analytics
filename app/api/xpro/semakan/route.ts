@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
 import { pick, picks } from "@/lib/multi";
-import { currentUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { currentUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, JURUSAN_ORDER, sapText, sapLabels, AWARD_NAME, SISTEM, SISTEM_ORDER } from "@/lib/awards";
 import { sessionSlug } from "@/lib/sessionName";
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   const user = await currentUser();
   if (!user || !canBoard(user, "xpro")) return NextResponse.json({ error: "Tiada akses." }, { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams);
-  const session = sp.session || (await currentSession()) || "";
+  const session = await pageSession(sp.session);
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const units = await boardUnits(user, "xpro");

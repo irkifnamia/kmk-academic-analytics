@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { requireUser, currentSession, seesStaff } from "@/lib/session";
+import { requireUser, pageSession, seesStaff } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { unitChoices, unitSubjects, loadStudents, parseStudentFilter, GRADE_GROUPS, GAB, ST_LABEL, gabValueLabel } from "@/lib/unit";
@@ -23,7 +23,7 @@ export default async function UnitPrint({ searchParams }: { searchParams: Promis
   const units = await unitChoices(user);
   if (!units.length) return <Restricted title="Halaman unit" back={{ href: "/", label: "Ringkasan" }}>Tiada akses.</Restricted>;
   const unit = units.includes(sp.u ?? "") ? sp.u! : user.unit && units.includes(user.unit) ? user.unit : units[0];
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
   const subs = await unitSubjects(unit);

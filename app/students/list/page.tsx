@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { pick, pickIf, named } from "@/lib/multi";
 import { qc as q } from "@/lib/db";
-import { requireUser, currentSession, staffScope } from "@/lib/session";
+import { requireUser, pageSession, staffScope } from "@/lib/session";
 import { studentScope, resultScope, unrestricted, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";
 import { listHref, type ListFilter } from "@/lib/links";
@@ -31,7 +31,7 @@ type General = {
 export default async function StudentList({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2, teachT2 } = await sessionMeta(session);
   // The TOV list (src=tov) can open Sem II / IV once its class list is in, before PSPM II / IV is out
   const allow2 = hasT2 || (sp.src === "tov" && teachT2);

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { USER_COOKIE, VIEW_COOKIE, readUserCookie, readViewAs, pwVersionOf } from "./auth";
 import { q } from "./db";
-import { SESSION_ORDER } from "./sessionName";
+import { SESSION_ORDER, NOT_DEMO, isDemo } from "./sessionName";
 
 /** akses_pelajar: student results and profiles only (e.g. HEP, Peperiksaan), never lecturer data. */
 export type Role = "admin" | "management" | "ketua_jabatan" | "ketua_unit" | "lecturer" | "akses_pelajar";
@@ -142,8 +142,21 @@ export function staffScope(u: User, alias = "st", firstParam = 1): { sql: string
   }
 }
 
+/** Only admin (the signed-in admin, also while previewing someone else) sees the demo session. */
+export const seesDemo = cache(async function seesDemo(): Promise<boolean> {
+  return (await realUser())?.role === "admin";
+});
+
+/** The default session: the one marked current, else the newest real one. The demo session only for admin, and only as a last resort. */
 export const currentSession = cache(async function currentSession(): Promise<string | null> {
+  const demo = await seesDemo();
   const r = await q<{ code: string }>(
-    `select code from academic_session order by is_current desc, ${SESSION_ORDER} limit 1`);
+    `select code from academic_session ${demo ? "" : `where ${NOT_DEMO}`} order by is_current and ${NOT_DEMO} desc, ${SESSION_ORDER} limit 1`);
   return r[0]?.code ?? null;
 });
+
+/** The session a page shows: the one asked for in the link, unless it is the demo session and the user is not admin; else the default. */
+export async function pageSession(asked?: string | null): Promise<string> {
+  if (asked && isDemo(asked) && !(await seesDemo())) asked = null;
+  return asked || (await currentSession()) || "";
+}

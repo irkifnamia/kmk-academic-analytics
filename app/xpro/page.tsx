@@ -1,6 +1,6 @@
 import RankTabs from "@/components/RankTabs";
 import Link from "next/link";
-import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { qc as q } from "@/lib/db";
 import { lecturerAwards, awardClasses, awardsFor, byJurusan, jur, sapText, JURUSAN_ORDER, AWARD_NAME, AWARD_RULE, SISTEM, SISTEM_ORDER, type AwardRow, type AwardKind } from "@/lib/awards";
@@ -71,7 +71,7 @@ export default async function XproPage({ searchParams }: { searchParams: Promise
     return <Restricted title="XPRO" back={{ href: "/", label: "Ringkasan" }}>Halaman ini untuk JK XPRO unit, pentadbir dan ketua. Minta admin melantik anda sebagai JK XPRO unit anda di halaman Pengguna.</Restricted>;
 
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { sessions, hasT2, teachT2 } = await sessionMeta(session);
   // Sem II / IV can be chosen once its class list is in (slip perancangan), even before PSPM II / IV
   const term = (hasT2 || teachT2) && (sp.t === "2" || (sp.t !== "1" && hasT2)) ? 2 : 1;

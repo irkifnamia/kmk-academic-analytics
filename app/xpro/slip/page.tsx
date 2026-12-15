@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { q } from "@/lib/db";
-import { requireUser, currentSession, canBoard, boardUnits } from "@/lib/session";
+import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { slipRows } from "@/lib/slips";
 import { PrintButton } from "@/components/charts";
@@ -19,7 +19,7 @@ export default async function XproSlips({ searchParams }: { searchParams: Promis
   const units = await boardUnits(user, "xpro");
 
   const sp = await searchParams;
-  const session = sp.session ?? (await currentSession()) ?? "";
+  const session = await pageSession(sp.session);
   const { hasT2, teachT2 } = await sessionMeta(session);
   const kind = sp.kind === "perancangan" ? "perancangan" : "pencapaian";
   // Slip perancangan needs only the class list and TOV, so Sem II / IV opens once its class list is in

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logForCurrent } from "@/lib/track";
 import ExcelJS from "exceljs";
-import { uploadUser, currentSession } from "@/lib/session";
+import { uploadUser, pageSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { canUploadDiag, DIAG_COLUMNS } from "@/lib/diagnostic/upload";
 
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const user = await uploadUser();
   if (!user || !canUploadDiag(user)) return NextResponse.json({ error: "Tiada akses." }, { status: 403 });
   const sp = req.nextUrl.searchParams;
-  const session = sp.get("session") || (await currentSession()) || "";
+  const session = await pageSession(sp.get("session"));
   const term = sp.get("term") === "2" ? 2 : 1, test = [2, 3].includes(Number(sp.get("test"))) ? Number(sp.get("test")) : 1;
 
   const rows = await q<{ matric: string; name: string; class: string; subject: string; mark: string | null }>(
