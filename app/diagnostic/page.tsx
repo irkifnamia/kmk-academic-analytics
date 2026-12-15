@@ -34,6 +34,8 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
   const { sessions } = await sessionMeta(session);
   // Two views: the marks (analisis) and which classes have their marks in (status)
   const view = sp.v === "status" ? "status" : "analisis";
+  // Who has the Muat naik diagnostik page (same as the menu): admin, Ketua Unit, and lecturers with a unit
+  const canUpload = user.role === "admin" || user.role === "ketua_unit" || (user.role === "lecturer" && (!!user.unit || !user.committees?.length));
   const terms = (await q<{ term: number }>(view === "status"
     ? `select term from teaching where session = $1 union select term from diagnostic where session = $1 order by 1`
     : `select distinct term from diagnostic where session = $1 order by 1`, [session])).map((r) => r.term);
@@ -97,6 +99,12 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
           <div className="grid grid-cols-3 rounded-xl border border-line bg-white p-1 text-sm">
             {[1, 2, 3].map((x) => <Link key={x} href={href({ d: String(x), class: "" })} scroll={false} className={pill(x === dt)}>D{x}</Link>)}
           </div>
+        )}
+        {view === "status" && canUpload && (
+          <Link href={`/admin/data?s=${encodeURIComponent(session)}${user.role === "admin" ? "&t=diagnostik" : ""}`} className="btn !min-h-9 self-center !px-4 text-sm">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16" /></svg>
+            Muat naik diagnostik
+          </Link>
         )}
       </div>
     </>
