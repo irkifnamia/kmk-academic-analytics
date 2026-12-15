@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser, pageSession, seesStaff } from "@/lib/session";
+import { requireUser, pageSession } from "@/lib/session";
 import { qc as q } from "@/lib/db";
-import { studentScope, resultScope, unrestricted } from "@/lib/students";
-import { Card, PrintHeader, Stat, fmt, Restricted } from "@/components/ui";
-import { STUDENT_SCOPE_TEXT } from "@/lib/scopeText";
+import { studentScope, resultScope } from "@/lib/students";
+import { Card, PrintHeader, Stat, fmt } from "@/components/ui";
 import { SubjectJourney, PrintButton } from "@/components/charts";
 import { GRADE_COLOR, BAND_COLOR } from "@/components/palette";
 import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
@@ -21,7 +20,6 @@ function GradePill({ g }: { g: string | null }) {
   return <span className="inline-flex min-w-9 justify-center rounded-md px-1.5 py-0.5 text-xs font-bold" style={{ background: GRADE_COLOR[g], color: dark ? "#fff" : "#1a1f3d" }}>{g}</span>;
 }
 
-/** Lecturer(s) for a subject: one line when the same in both semesters, else one per semester. */
 function NoTov() {
   return <span className="whitespace-nowrap rounded-full bg-kred-50 px-2 py-0.5 text-[11px] font-semibold text-kred-700">Tiada TOV</span>;
 }
@@ -31,16 +29,6 @@ function TovCell({ g, src, basis, has }: { g: string | null; src: string | null;
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><GradePill g={g} /><span className="text-[11px] leading-tight text-muted">{src}<br />{basis}</span></span>;
 }
 
-function Lecturers({ r, semName }: { r: { l1: string | null; l2: string | null }; semName: (t: number) => string }) {
-  if (!r.l1 && !r.l2) return null;
-  if (!r.l2 || r.l1 === r.l2) return <p className="mt-0.5 text-xs text-muted">{r.l1 ?? r.l2}</p>;
-  return (
-    <p className="mt-0.5 text-xs text-muted">
-      {r.l1 && <span className="block">{semName(1)}: {r.l1}</span>}
-      <span className="block">{semName(2)}: {r.l2}</span>
-    </p>
-  );
-}
 
 export default async function StudentProfile({
   params, searchParams,
@@ -49,31 +37,23 @@ export default async function StudentProfile({
   const { matric } = await params;
   const session = await pageSession((await searchParams).session);
 
+  // Every user may open every student's profile: class and lecturers are not results.
+  // Results follow the usual rules: subjects by resultScope; PNGS / PNGK only for students within studentScope.
   const scope = studentScope(user, 3);
-  const [s] = await q<{ matric: string; name: string; gender: string | null; aliran: string; jurusan: string; label: string; class1: string; class2: string | null }>(
+  const [s] = await q<{ matric: string; name: string; gender: string | null; aliran: string; jurusan: string; label: string; class1: string; class2: string | null; ok: boolean }>(
     `select s.matric, s.name, s.gender, e.aliran, a.jurusan, a.label, e.class class1,
-            (select class from enrolment x where x.session = e.session and x.term = 2 and x.matric = e.matric) class2
+            (select class from enrolment x where x.session = e.session and x.term = 2 and x.matric = e.matric) class2,
+            (${scope.sql}) ok
      from student s join enrolment e on e.matric = s.matric and e.session = $1 and e.term = 1
      join aliran a on a.code = e.aliran
-     where s.matric = $2 and ${scope.sql}`, [session, decodeURIComponent(matric), ...scope.params]);
-  if (!s) {
-    // Exists but outside a lecturer's classes: explain instead of a bare "not found"
-    const [exists] = !unrestricted(user)
-      ? await q<{ name: string }>(`select s.name from student s join enrolment e on e.matric = s.matric and e.session = $1 where s.matric = $2 limit 1`, [session, decodeURIComponent(matric)])
-      : [];
-    if (!exists) notFound();
-    return (
-      <Restricted title="Profil pelajar tidak dapat dipaparkan" back={{ href: "/students", label: "Kembali ke Pelajar" }}>
-        {STUDENT_SCOPE_TEXT}
-      </Restricted>
-    );
-  }
+     where s.matric = $2`, [session, decodeURIComponent(matric), ...scope.params]);
+  if (!s) notFound();
   // Only subjects whose results this user may see (lecturers: own subject, or every subject of their own students)
   const rs = resultScope(user, 3);
   const ses34 = s.label === "SES-3|4";
   const semName = (t: number) => (ses34 ? (t === 1 ? "Sem III" : "Sem IV") : (t === 1 ? "Sem I" : "Sem II"));
 
-  const termsP = q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null; rank: number; of: number; avg_aliran: string }>(
+  const termsP = !s.ok ? Promise.resolve([]) : q<{ term: number; pngs: string; pngk: string; catatan1: string | null; catatan2: string | null; rank: number; of: number; avg_aliran: string }>(
     `select st.term, st.pngs, st.pngk, st.catatan1, st.catatan2,
             (select count(*) + 1 from student_term x join enrolment y on y.session = x.session and y.term = x.term and y.matric = x.matric
               where x.session = st.session and x.term = st.term and y.aliran = $3 and x.pngk > st.pngk)::int rank,
@@ -88,7 +68,6 @@ export default async function StudentProfile({
     tov1: string | null; etr1: string | null; tov1_ng: string | null; etr1_ng: string | null; src1: string | null; basis1: string | null;
     tov2: string | null; etr2: string | null; tov2_ng: string | null; etr2_ng: string | null; g1: string | null; g2: string | null; ng1: string | null; ng2: string | null;
     s1: string | null; s2: string | null; b1: string | null; b2: string | null; c1: string | null; c2: string | null;
-    l1: string | null; l2: string | null;
   }>(
     `select v.subject, max(v.unit) unit,
             max(v.tov_grade) filter (where v.term = 1) tov1, max(v.etr_grade) filter (where v.term = 1) etr1,
@@ -101,11 +80,7 @@ export default async function StudentProfile({
             max(v.score) filter (where v.term = 1) s1, max(v.score) filter (where v.term = 2) s2,
             max(v.band) filter (where v.term = 1) b1, max(v.band) filter (where v.term = 2) b2,
             (select avg(x.ng) from v_result x where x.session = v.session and x.term = 1 and x.class = max(v.class) filter (where v.term = 1) and x.subject = v.subject) c1,
-            (select avg(x.ng) from v_result x where x.session = v.session and x.term = 2 and x.class = max(v.class) filter (where v.term = 2) and x.subject = v.subject) c2,
-            (select string_agg(st.name, ', ' order by st.name) from teaching tc join staff st on st.id = tc.staff_id
-              where tc.session = v.session and tc.term = 1 and tc.class = max(v.class) filter (where v.term = 1) and tc.subject = v.subject) l1,
-            (select string_agg(st.name, ', ' order by st.name) from teaching tc join staff st on st.id = tc.staff_id
-              where tc.session = v.session and tc.term = 2 and tc.class = max(v.class) filter (where v.term = 2) and tc.subject = v.subject) l2
+            (select avg(x.ng) from v_result x where x.session = v.session and x.term = 2 and x.class = max(v.class) filter (where v.term = 2) and x.subject = v.subject) c2
      from v_result v left join v_tov t on t.session = v.session and t.term = v.term and t.matric = v.matric and t.subject = v.subject
      where v.session = $1 and v.matric = $2 and ${rs.sql} group by v.session, v.subject order by v.subject`, [session, s.matric, ...rs.params]);
 
@@ -117,9 +92,15 @@ export default async function StudentProfile({
   // How many of the student's subjects are hidden from this user (shown as a note, never the subjects themselves)
   const hiddenP = q<{ n: number }>(
     `select count(distinct v.subject)::int n from v_roster v where v.session = $1 and v.matric = $2 and not ${rs.sql}`, [session, s.matric, ...rs.params]);
-  const [terms, subjects, diag, [{ n: hidden }]] = await Promise.all([termsP, subjectsP, diagP, hiddenP]);
-  // Akses Pelajar sees no lecturer data: drop the names of the student's lecturers
-  if (!seesStaff(user)) for (const r of subjects) { r.l1 = null; r.l2 = null; }
+  // Lecturers of every subject the student's class takes, in each semester: shown to every user, even before PSPM
+  const lecturersP = q<{ subject: string; l1: string | null; l2: string | null }>(
+    `select tc.subject,
+            string_agg(st.name || ' (' || st.code || ')', ', ' order by st.name) filter (where tc.term = 1 and tc.class = $2) l1,
+            string_agg(st.name || ' (' || st.code || ')', ', ' order by st.name) filter (where tc.term = 2 and tc.class = $3) l2
+     from teaching tc join staff st on st.id = tc.staff_id
+     where tc.session = $1 and ((tc.term = 1 and tc.class = $2) or (tc.term = 2 and tc.class = $3))
+     group by 1 order by 1`, [session, s.class1, s.class2 ?? s.class1]);
+  const [terms, subjects, diag, [{ n: hidden }], lecturers] = await Promise.all([termsP, subjectsP, diagP, hiddenP, lecturersP]);
   const diagSubjects = [...new Set(diag.filter((d) => d.test < 9).map((d) => d.subject))].sort();
   // Columns per semester: D1, D2, D3 (only when a D3 mark exists), then PSPM (stored as test 9 above)
   const DCOLS: [string, number][] = [["D1", 1], ["D2", 2], ...(diag.some((d) => d.test === 3) ? [["D3", 3] as [string, number]] : []), ["PSPM", 9]];
@@ -178,6 +159,24 @@ export default async function StudentProfile({
         </p>
       )}
 
+      <Card className="mt-6 print:mt-4" title="Pensyarah" hint={`Pensyarah setiap subjek kelas ${s.class1}${s.class2 && s.class2 !== s.class1 ? ` (${semName(1)}) dan ${s.class2} (${semName(2)})` : ""}.`}>
+        {!lecturers.length ? <p className="text-sm text-muted">Senarai pensyarah × kelas belum dimuat naik untuk sesi ini.</p> : (
+          <div className="overflow-x-auto">
+            <table className="tbl print-compact">
+              <thead><tr><th>Subjek</th><th>{semName(1)}{s.class1 ? ` · ${s.class1}` : ""}</th><th>{semName(2)}{s.class2 ? ` · ${s.class2}` : ""}</th></tr></thead>
+              <tbody>{lecturers.map((r) => (
+                <tr key={r.subject}><td className="font-semibold text-navy-900">{r.subject}</td>
+                  <td>{r.l1 ?? <span className="text-muted">—</span>}</td>
+                  <td>{r.l2 ?? <span className="text-muted">—</span>}{r.l1 && r.l2 && r.l1 !== r.l2 && <span className="chip ml-1.5 bg-amber-50 text-[11px] text-amber-800 ring-1 ring-amber-200">bertukar</span>}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {!s.ok && <p className="no-print mt-4 rounded-xl bg-navy-50 px-4 py-2.5 text-sm text-navy-900">PNGS dan PNGK pelajar ini tidak dipaparkan kerana pelajar ini bukan dalam subjek atau kelas anda.</p>}
+
+      {subjects.length > 0 || terms.length > 0 ? <>
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 print:mt-4 print:grid-cols-4">
         {terms.map((t) => (
           <Stat key={t.term} label={`PNGS ${semName(t.term)}`} value={fmt.n2(t.pngs)} sub={`min aliran ${fmt.n2(t.avg_aliran)}`} />
@@ -212,7 +211,7 @@ export default async function StudentProfile({
         </div>
       </Card>
 
-      <Card className="mt-6" title="Keputusan subjek" hint="Pensyarah bagi setiap subjek dan semester. TOV semester pertama daripada SPM atau Diagnostik 1; TOV semester kedua = PSPM semester pertama. Sasaran = TOV + 1 gred. Lonjakan = NG PSPM − NG TOV.">
+      <Card className="mt-6" title="Keputusan subjek" hint="TOV semester pertama daripada SPM atau Diagnostik 1; TOV semester kedua = PSPM semester pertama. Sasaran = TOV + 1 gred. Lonjakan = NG PSPM − NG TOV.">
         <div className="hidden overflow-x-auto md:block print:block">
           <table className="tbl print-compact">
             <thead>
@@ -224,8 +223,7 @@ export default async function StudentProfile({
             </thead>
             <tbody>{subjects.map((r) => (
               <tr key={r.subject}>
-                <td><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span>
-                  <Lecturers r={r} semName={semName} /></td>
+                <td><span className="font-semibold text-navy-900">{r.subject}</span> <span className="text-xs text-muted">{r.unit}</span></td>
                 <td className="border-l border-line"><TovCell g={r.tov1} src={r.src1} basis={r.basis1} has={r.g1 !== null} /></td>
                 <td className="text-center text-xs font-semibold text-muted">{r.etr1 ?? "—"}</td>
                 <td className="text-center"><GradePill g={r.g1} /></td>
@@ -247,13 +245,18 @@ export default async function StudentProfile({
                 <p className="text-right text-xs text-muted">TOV {r.tov1 ? <><GradePill g={r.tov1} /> <span>{r.src1} {r.basis1}</span></> : <NoTov />}</p>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")} · sasaran {r.etr1 ?? "—"}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p>{r.l1 && <p className="mt-1 leading-snug text-navy-900">{r.l1}</p>}</div>
-                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(2).replace("Sem ", "")} · TOV {r.tov2 ?? "—"} · sasaran {r.etr2 ?? "—"}</p><p className="mt-1"><GradePill g={r.g2} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s2)}</span></p>{r.l2 && <p className="mt-1 leading-snug text-navy-900">{r.l2}</p>}</div>
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(1).replace("Sem ", "")} · sasaran {r.etr1 ?? "—"}</p><p className="mt-1"><GradePill g={r.g1} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s1)}</span></p></div>
+                <div className="rounded-lg bg-paper p-2"><p className="text-muted">PSPM {semName(2).replace("Sem ", "")} · TOV {r.tov2 ?? "—"} · sasaran {r.etr2 ?? "—"}</p><p className="mt-1"><GradePill g={r.g2} /> <span className="ml-1 tabular-nums">{fmt.sign(r.s2)}</span></p></div>
               </div>
             </div>
           ))}
         </div>
       </Card>
+      </> : (
+        <Card className="mt-6 print:mt-4" title="Keputusan subjek">
+          <p className="text-sm text-muted">{s.ok || hidden === 0 ? "Keputusan PSPM pelajar ini belum ada untuk sesi ini." : "Tiada keputusan pelajar ini yang boleh dipaparkan kepada anda."}</p>
+        </Card>
+      )}
 
       {diagSubjects.length > 0 && (
         <Card className="mt-6 print:break-inside-auto" title="Diagnostik" hint="Markah (%) dan gred Diagnostik 1, 2 dan 3, dengan gred PSPM semester yang sama.">

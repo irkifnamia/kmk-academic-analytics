@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireUser, pageSession } from "@/lib/session";
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
-import { unrestricted } from "@/lib/students";
 import { SISTEM } from "@/lib/awards";
 import { PageHeader, Card, Empty, Filters, Go } from "@/components/ui";
 
@@ -22,13 +21,12 @@ const T = { 1: "Sem I / III", 2: "Sem II / IV" } as const;
 const LIMIT = 60;
 
 export default async function KelasPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const user = await requireUser();
+  await requireUser();
   const sp = await searchParams;
   const session = await pageSession(sp.session);
   const { sessions } = await sessionMeta(session);
   const view = sp.v === "perubahan" ? "perubahan" : "kelas";
   const search = (sp.s ?? "").trim().toUpperCase().slice(0, 60);
-  const canProfile = unrestricted(user);
 
   const [[has], staffRows] = await Promise.all([
     q<{ e2: boolean; t2: boolean }>(
@@ -51,9 +49,9 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
   const kelasLink = (c: string | null) => c
     ? <Link href={href({ k: c, s: "", v: "" })} className="font-medium text-navy-700 hover:underline">{c}</Link>
     : <span className="text-muted">—</span>;
-  const studentName = (m: string, n: string) => canProfile
-    ? <><Link href={`/students/${m}?session=${encodeURIComponent(session)}`} className="font-medium text-navy-700 hover:underline">{n}</Link><Go /></>
-    : <span className="font-medium text-navy-900">{n}</span>;
+  // Every user may open a student's profile (class and lecturers); results there follow the usual rules
+  const studentName = (m: string, n: string) =>
+    <><Link href={`/students/${m}?session=${encodeURIComponent(session)}`} className="font-medium text-navy-700 hover:underline">{n}</Link><Go /></>;
   const staffList = (codes: string | null) => codes
     ? <span>{codes.split(", ").map((c, i) => <span key={c}>{i > 0 && ", "}<span className="font-medium" title={staffName.get(c)}>{c}</span> <span className="text-xs text-muted">{staffName.get(c)}</span></span>)}</span>
     : <span className="text-muted">—</span>;
