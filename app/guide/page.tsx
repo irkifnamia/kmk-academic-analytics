@@ -75,7 +75,7 @@ export default async function GuidePage() {
       <PageHeader title="Panduan" />
 
       <div id="video" className="no-print mb-6 scroll-mt-20">
-        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 7 hingga 8 minit, dengan sari kata. Data dalam video ialah data contoh.">
+        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 8 hingga 9 minit, dengan sari kata. Data dalam video ialah data contoh.">
           <div className={videos.length > 1 ? "grid gap-6 md:grid-cols-2" : "max-w-3xl"}>
             {videos.map((v) => <GuideVideo key={v.id} {...v} />)}
           </div>
