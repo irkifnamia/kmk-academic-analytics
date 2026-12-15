@@ -79,7 +79,6 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   const isLect = user.role === "lecturer";
   const isAdmin = user.role === "admin";
   const main = [
-    // First five also form the phone's bottom bar: Ringkasan, TOV, PSPM, Unit, Saya
     { href: "/", label: "Ringkasan", icon: I.home },
     { href: "/tov", label: "TOV", icon: I.tov },
     { href: "/exam", label: "PSPM", icon: I.exam },
@@ -97,6 +96,13 @@ export default function Shell({ user, children }: { user: U | null; children: Re
   // Admin: all data and users. Ketua Unit and lecturers: diagnostic upload only (same Data page)
   const admin = isAdmin ? [{ href: "/admin/data", label: "Data", icon: I.data }, { href: "/admin/users", label: "Pengguna", icon: I.users }, { href: "/admin/penggunaan", label: "Penggunaan", icon: I.usage }]
     : user.role === "ketua_unit" || (isLect && !user.jkOnly) ? [{ href: "/admin/data", label: "Muat naik diagnostik", icon: I.upload }] : [];
+  // Phone: bottom bar Ringkasan, TOV, Diagnostik, PSPM, Saya; "Lagi" starts with Panduan, Unit, Kelas, Pelajar.
+  // Without a Saya / Pensyarah page (Akses Pelajar, JK only), Pelajar takes the fifth place.
+  const byHref = new Map(main.map((m) => [m.href, m]));
+  const barPick = ["/", "/tov", "/diagnostic", "/exam", "/lecturers", "/students"].filter((h) => byHref.has(h)).slice(0, BAR);
+  const bar = barPick.map((h) => byHref.get(h)!);
+  const moreFirst = ["/guide", "/unit", "/kelas", "/students"].filter((h) => byHref.has(h) && !barPick.includes(h));
+  const moreItems = [...moreFirst.map((h) => byHref.get(h)!), ...main.filter((m) => !barPick.includes(m.href) && !moreFirst.includes(m.href))];
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   const NavLink = ({ href, label, icon }: { href: string; label: string; icon: string }) => (
@@ -172,7 +178,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/60 bg-white/75 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgba(27,34,102,.25)] backdrop-blur-xl lg:hidden" aria-label="Menu utama">
         <div className="relative grid grid-cols-6">
           {(() => {
-            const i = more ? BAR : main.slice(0, BAR).findIndex((m) => active(m.href));
+            const i = more ? BAR : bar.findIndex((m) => active(m.href));
             return i < 0 ? null : (
               <span aria-hidden className="pointer-events-none absolute inset-y-1.5 w-1/6 transition-[left] duration-500 ease-[cubic-bezier(.3,1.35,.45,1)]" style={{ left: `${(i * 100) / 6}%` }}>
                 <span className="mx-auto block h-full w-[84%] rounded-2xl bg-navy-100/80 ring-1 ring-white/70" />
@@ -180,7 +186,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
               </span>
             );
           })()}
-          {main.slice(0, BAR).map((m) => (
+          {bar.map((m) => (
             <Link key={m.href} href={m.href} aria-current={active(m.href) ? "page" : undefined}
               className={`relative flex min-w-0 flex-col items-center gap-0.5 truncate py-2 text-[11px] font-medium transition-colors ${active(m.href) ? "text-navy-800" : "text-muted"}`}>
               <span className={`rounded-full px-2.5 py-1 transition-transform duration-300 ${active(m.href) ? "-translate-y-0.5" : ""}`}><Icon d={m.icon} /></span>
@@ -201,7 +207,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
             <p className="px-2 text-sm font-semibold text-navy-900">{user.name}</p>
             <div className="px-2"><ModeSwitch user={user} /></div>
             <div className="mt-2 grid gap-1">
-              {[...main.slice(BAR), ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
+              {[...moreItems, ...admin, { href: "/password", label: "Tukar kata laluan", icon: I.key }].map((m) => (
                 <Link key={m.href} href={m.href} onClick={() => setMore(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-navy-900 hover:bg-navy-50">
                   <Icon d={m.icon} />{m.label}
                 </Link>

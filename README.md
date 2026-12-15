@@ -56,3 +56,5 @@ Perjalanan gred (student profile, components/charts.tsx JourneyPicker): "Semua s
 Visibility (15/12/2026): every signed-in user, lecturers included, sees every student's results in every subject (`unrestricted()` in lib/students.ts now always allows; the scope helpers are kept in case a narrower rule returns). Lecturer data stays private through staffScope: lecturer results, profiles, slips, rankings and podiums (lecturer self only, KU own unit, KJ own jabatan, management all, Akses Pelajar none). The student-list lecturer filter still applies only to lecturers the user may see.
 
 Diagnostik → Status markah has a "Muat naik diagnostik" button for users who have the upload page (admin, Ketua Unit, lecturers with a unit); it opens /admin/data for the same session (admin: the Diagnostik tab).
+
+Phone menu (app/Shell.tsx): bottom bar Ringkasan, TOV, Diagnostik, PSPM, Saya/Pensyarah (Pelajar when the user has no lecturer page); "Lagi" lists Panduan, Unit, Kelas, Pelajar first, then the rest. The desktop sidebar order is unchanged.
