@@ -441,6 +441,7 @@ export function JourneyPicker({ all, labels, subjects }: {
 }) {
   const [pick, setPick] = useState<string>("");
   const one = subjects.find((s) => s.subject === pick);
+  const printable = subjects.filter((x) => x.points.some((p) => p.ng !== null));
   const btn = (on: boolean) => `rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${on ? "bg-navy-900 text-white" : "bg-white text-muted ring-1 ring-line hover:text-navy-900"}`;
   return (
     <div>
@@ -450,19 +451,37 @@ export function JourneyPicker({ all, labels, subjects }: {
           {subjects.map((s) => <button key={s.subject} type="button" role="tab" aria-selected={pick === s.subject} className={btn(pick === s.subject)} onClick={() => setPick(s.subject)}>{s.subject}</button>)}
         </div>
       )}
-      {one ? <OneJourney s={one} /> : <SubjectJourney rows={all} labels={labels} />}
-      <p className="mt-1 text-[11px] text-muted">{one ? "TOV, Diagnostik (D1–D3) dan PSPM setiap semester, dalam nilai gred. Garis putus-putus: sasaran semester." : "TOV dan PSPM setiap subjek. Pilih subjek untuk melihat Diagnostik sekali."}</p>
+      <div className="print:hidden">
+        {one ? <OneJourney s={one} /> : <SubjectJourney rows={all} labels={labels} />}
+        <p className="mt-1 text-[11px] text-muted">{one ? "TOV, Diagnostik (D1–D3) dan PSPM setiap semester, dalam nilai gred. Garis putus-putus: sasaran semester." : "TOV dan PSPM setiap subjek. Pilih subjek untuk melihat Diagnostik sekali."}</p>
+      </div>
+      {/* Download: always every subject together, then each subject with Diagnostik, two per row */}
+      <div className="hidden print:block">
+        <SubjectJourney rows={all} labels={labels} />
+        <p className="mt-1 text-[11px] text-muted">Semua subjek: TOV dan PSPM.</p>
+        {printable.length > 0 && (
+          <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+            {printable.map((x) => (
+              <div key={x.subject} className="break-inside-avoid">
+                <p className="text-xs font-semibold text-navy-900">{x.subject}</p>
+                <OneJourney s={x} height={170} />
+              </div>
+            ))}
+          </div>
+        )}
+        {printable.length > 0 && <p className="mt-1 text-[11px] text-muted">Setiap subjek: TOV, Diagnostik (D1–D3) dan PSPM setiap semester, dalam nilai gred. Garis putus-putus: sasaran semester.</p>}
+      </div>
     </div>
   );
 }
 
-function OneJourney({ s }: { s: JourneySubject }) {
+function OneJourney({ s, height = 240 }: { s: JourneySubject; height?: number }) {
   const vals = s.points.map((p) => p.ng).filter((v): v is number => v !== null);
   const lo = Math.min(1.5, ...vals.map((v) => Math.floor((v - 0.2) * 2) / 2));
   const ticks = [0, 1, 1.67, 2, 2.33, 2.67, 3, 3.33, 3.67, 4].filter((t) => t >= lo);
   const first = s.points[0]?.label, last = s.points.at(-1)?.label;
   return (
-    <ResponsiveContainer width="100%" height={240}>
+    <ResponsiveContainer width="100%" height={height}>
       <LineChart data={s.points} margin={{ left: -12, right: 24, top: 12, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={GRID} />
         <XAxis dataKey="label" tick={{ ...tick, fontSize: 10 }} axisLine={false} tickLine={false} padding={{ left: 12, right: 12 }} interval={0}

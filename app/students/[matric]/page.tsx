@@ -132,7 +132,7 @@ export default async function StudentProfile({
     : journeySubjects.map((j) => ({ subject: j.subject, tov: j.points[0].ng, p1: null, p2: null }));
   const journeyLabels: [string, string, string] = [`TOV ${roman(1)}`, `PSPM ${roman(1)}`, `PSPM ${roman(2)}`];
   const journeyCard = (
-    <Card title="Perjalanan gred" hint="Nilai gred setiap subjek dari TOV ke PSPM. Pilih satu subjek untuk Diagnostik sekali.">
+    <Card title="Perjalanan gred" hint={<><span className="print:hidden">Nilai gred setiap subjek dari TOV ke PSPM. Pilih satu subjek untuk Diagnostik sekali.</span><span className="hidden print:inline">Nilai gred setiap subjek dari TOV ke PSPM, kemudian setiap subjek dengan Diagnostik.</span></>}>
       <JourneyPicker all={journeyAll} labels={journeyLabels} subjects={journeySubjects} />
     </Card>
   );
