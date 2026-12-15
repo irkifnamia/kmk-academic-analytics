@@ -213,12 +213,14 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
 
       {isLect && (statsHidden || n < nAll || staffDropped) && (
         <ScopeNote className="mb-4">
-          {statsHidden
-            ? <>Kumpulan terlalu kecil (bawah {MIN_GROUP} pelajar), jadi statistik tidak dipaparkan.</>
-            : !teachesClass
+          {!teachesClass
             ? <>Anda tidak mengajar kelas <b>{f.class}</b>, jadi nama pelajar tidak dipaparkan.</>
             : n === 0
-            ? <>Tiada pelajar anda dalam kumpulan ini, jadi nama pelajar tidak dipaparkan.</>
+            ? <>Tiada pelajar anda dalam senarai ini. {statsHidden
+                ? <>Senarai ini ada {nAll === 1 ? "seorang" : "kurang daripada " + MIN_GROUP} pelajar lain di KMK, jadi jumlah dan min tidak dipaparkan supaya keputusan pelajar itu tidak dapat diteka.</>
+                : <>Nama pelajar lain tidak dipaparkan.</>}</>
+            : statsHidden
+            ? <>Nama dipaparkan untuk {n} pelajar anda sahaja. Senarai ini terlalu kecil (bawah {MIN_GROUP} pelajar di KMK), jadi jumlah dan min tidak dipaparkan supaya keputusan pelajar lain tidak dapat diteka.</>
             : n < nAll
             ? <>Nama dipaparkan untuk {n} pelajar anda sahaja.</>
             : null}
