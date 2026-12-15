@@ -72,15 +72,18 @@ export default async function GuidePage() {
 
   return (
     <div>
-      <PageHeader title="Panduan" sub="Maksud istilah dan cara setiap nombor di laman ini dikira." />
+      <PageHeader title="Panduan" />
 
       <div id="video" className="no-print mb-6 scroll-mt-20">
-        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 6 minit, dengan sari kata. Data dalam video ialah data contoh.">
+        <Card title="Video panduan" hint="Tonton cara menggunakan laman ini, kira-kira 7 hingga 8 minit, dengan sari kata. Data dalam video ialah data contoh.">
           <div className={videos.length > 1 ? "grid gap-6 md:grid-cols-2" : "max-w-3xl"}>
             {videos.map((v) => <GuideVideo key={v.id} {...v} />)}
           </div>
         </Card>
       </div>
+
+      {/* The terms and calculations start here, under the videos */}
+      <p className="mb-4 text-sm text-muted">Maksud istilah dan cara setiap nombor di laman ini dikira.</p>
 
       <div className="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-6">
         <nav aria-label="Kandungan" className="no-print mb-4 lg:mb-0">
