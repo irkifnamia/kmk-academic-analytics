@@ -20,8 +20,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const session = await pageSession(sp.session);
   const meta = await sessionMeta(session);
-  const hasT2 = meta.hasStudentT2 || meta.hasT2;
-  const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  // Sem II / IV can be picked once its class list is in; it opens by default only once its results (PNGS / PSPM II) are in
+  const hasRes2 = meta.hasStudentT2 || meta.hasT2;
+  const hasT2 = hasRes2 || meta.teachT2;
+  const term = hasT2 && (sp.t === "2" || (hasRes2 && sp.t !== "1")) ? 2 : 1;
   const sis = pick(sp.sis, SISTEM_ORDER);
   const jr = pick(sp.jur, JURUSAN_ORDER);
   const search = (sp.s ?? "").trim().toUpperCase().slice(0, 60);
