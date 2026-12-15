@@ -9,4 +9,4 @@ export const STAFF_SCOPE_TEXT: Record<Role, string> = {
   lecturer: "Pensyarah hanya boleh melihat profil sendiri.",
   akses_pelajar: "Akses Pelajar tidak melihat data pensyarah.",
 };
-export const STUDENT_SCOPE_TEXT = "Pensyarah boleh melihat pelajar dalam kelas yang diajar, dan pelajar yang mengambil subjek yang diajar. Ketua Unit, Ketua Jabatan, JK Kecemerlangan, Akses Pelajar, Admin dan Pengurusan boleh melihat semua pelajar.";
+export const STUDENT_SCOPE_TEXT = "Semua pengguna boleh melihat keputusan semua pelajar bagi semua subjek.";
