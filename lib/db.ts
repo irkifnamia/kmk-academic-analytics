@@ -54,7 +54,7 @@ export async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
 import { unstable_cache, revalidateTag } from "next/cache";
 export const DATA_TAG = "kas-data";
 /** Bump when data is changed outside the app (e.g. an SQL migration), so old cached results are not reused. */
-const CACHE_VERSION = "2026-12-15";
+const CACHE_VERSION = "2026-12-15b";
 export async function qc<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []): Promise<T[]> {
   return unstable_cache(() => q<T>(text, params), ["qc", CACHE_VERSION, text, JSON.stringify(params)], { tags: [DATA_TAG], revalidate: 86400 })();
 }
