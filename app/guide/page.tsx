@@ -121,7 +121,7 @@ export default async function GuidePage() {
             <dl className="mt-2">
               <Term t="Min NG">Purata NG sekumpulan keputusan (kelas, subjek, program atau KMK). Contoh: A, B+ dan C → ({ng("A")} + {ng("B+")} + {ng("C")}) ÷ 3 = {((+ng("A") + +ng("B+") + +ng("C")) / 3).toFixed(2)}.</Term>
               <Term t="Min KMK">Min NG semua pelajar KMK bagi subjek dan program yang sama, dalam semester yang sama.</Term>
-              <Term t="Min BMKPM">Min NG peringkat kebangsaan bagi subjek dan program itu, seperti yang dikeluarkan oleh BMKPM (dimuat naik oleh admin).</Term>
+              <Term t="Min BMKPM">Min NG peringkat kebangsaan bagi subjek dan program itu, seperti yang dikeluarkan oleh BMKPM (dimuat naik oleh admin). Dalam carta Min NG KMK vs Min NG BMKPM di Ringkasan, nama subjek berwarna hijau jika min KMK sama atau melepasi min BMKPM, dan merah jika di bawahnya.</Term>
               <Term t="PNGS">Purata nilai gred semester, seperti dalam keputusan rasmi PSPM.</Term>
               <Term t="PNGK">Purata nilai gred kumulatif, seperti dalam keputusan rasmi PSPM. Kedudukan pelajar disusun ikut PNGK dalam program yang sama.</Term>
               <Term t="Interpretasi">Gred tertinggi yang NG-nya tidak melebihi min. Contoh: min 3.50 → B+ (3.33), kerana A− (3.67) lebih tinggi daripada 3.50.</Term>

@@ -74,10 +74,17 @@ export function GradeSpread({ rows, height, labelWidth = 104, cats, param }: {
   );
 }
 
+const TONE_UP = "#15803d", TONE_DOWN = "#b51c22";
+/** Lepas min: KMK at or above BMKPM, compared at two decimals as shown */
+const toneOf = (r?: { kmk: number | null; bmkpm: number | null }) =>
+  !r || r.kmk === null || r.bmkpm === null ? null : Math.round(r.kmk * 100) >= Math.round(r.bmkpm * 100) ? TONE_UP : TONE_DOWN;
+
 /** KMK vs BMKPM NG per subject: horizontal pairs, readable on phones. */
-export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"], colors = ["#3b47b0", "#b9bed3"], animate }: {
+export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"], colors = ["#3b47b0", "#b9bed3"], animate, tone }: {
   /** Grow the bars in when the page opens */
   animate?: boolean;
+  /** Colour each subject name: green when KMK is at or above BMKPM (lepas min), red when below */
+  tone?: boolean;
   rows: { label: string; kmk: number | null; bmkpm: number | null }[];
   /** Legend and tooltip names of the two bars (default: KMK vs BMKPM) */
   names?: [string, string]; colors?: [string, string];
@@ -86,11 +93,17 @@ export function CompareBars({ rows, names = ["NG KMK", "NG BMKPM (min nasional)"
   return (
     <div>
       <Swatches items={[{ label: names[0], color: colors[0] }, { label: names[1], color: colors[1] }]} />
+      {tone && <p className="-mt-1 mb-2 text-[11px] text-muted">Nama subjek <b style={{ color: TONE_UP }}>hijau</b>: lepas min BMKPM · <b style={{ color: TONE_DOWN }}>merah</b>: bawah min BMKPM</p>}
       <ResponsiveContainer width="100%" height={rows.length * 30 + 30}>
         <BarChart data={rows} layout="vertical" margin={{ left: 4, right: 36, top: 4, bottom: 4 }} barGap={1} barCategoryGap={5}>
           <CartesianGrid horizontal={false} stroke={GRID} />
           <XAxis type="number" domain={[min, 4]} tick={tick} axisLine={false} tickLine={false} tickCount={5} tickFormatter={(v) => Number(v).toFixed(2)} />
-          <YAxis type="category" dataKey="label" width={84} tick={tick} axisLine={false} tickLine={false} interval={0} />
+          <YAxis type="category" dataKey="label" width={84} axisLine={false} tickLine={false} interval={0}
+            tick={tone ? (p: unknown) => {
+              const { x, y, payload } = p as { x: number; y: number; payload: { value: string; index: number } };
+              const c = toneOf(rows[payload.index]);
+              return <text x={x} y={y} dy={3.5} textAnchor="end" fontSize={11} fontWeight={c ? 700 : 400} fill={c ?? INK}>{payload.value}</text>;
+            } : tick} />
           <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null ? "—" : Number(v).toFixed(2), n === "kmk" ? names[0] : names[1]]} cursor={{ fill: "#f3f4fb" }} />
           <Bar dataKey="kmk" fill={colors[0]} radius={[0, 4, 4, 0]} isAnimationActive={motionOK()} animationDuration={dur()} animationEasing="ease-out">
             <LabelList dataKey="kmk" position="right" formatter={(v) => Number(v).toFixed(2)} style={{ fill: INK, fontSize: 10 }} />
