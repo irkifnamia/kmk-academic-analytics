@@ -329,7 +329,7 @@ function pspmDataset(term: 1 | 2): Dataset {
   return {
     key: term === 1 ? "pspm1" : "pspm2", perSession: true,
     title: term === 1 ? "Keputusan PSPM Sem I & III" : "Keputusan PSPM Sem II & IV",
-    help: "Fail keputusan BMKPM seperti yang diterima (satu helaian bagi setiap aliran). Subjek W dan DE tidak dikira.",
+    help: "Fail keputusan BMKPM seperti yang diterima (satu helaian bagi setiap aliran). Subjek W, HQ dan DE tidak dikira.",
     template: null,
     async parse(book, session) {
       const p = parsePspm(book, await knownSet(`select code from aliran`));

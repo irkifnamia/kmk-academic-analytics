@@ -5,8 +5,9 @@ export const GRADE_NG: Record<string, number> = {
   "C-": 1.67, "D+": 1.33, D: 1, F: 0,
 };
 
-/** Subjects that never count toward PNGS. W* papers are skipped entirely. */
+/** Subjects that never count toward PNGS. W* papers and HQ (not part of PNGS, not analysed) are skipped entirely. */
 export const NOT_COUNTED = new Set(["DE"]);
+const SKIP = (paper: string) => paper.startsWith("W") || paper.startsWith("HQ");
 
 const ROMAN: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4 };
 
@@ -56,21 +57,22 @@ export function parsePspm(book: Map<string, Grid>, knownAliran: Set<string>): Ps
 
   for (const [sheet, grid] of book) {
     const top = grid.slice(0, 10).map((r) => (r ?? []).filter(Boolean).join(" "));
-    const semLine = top.find((t) => /SEMESTER\s+[IV]+\s+SESI/i.test(t));
-    const aliLine = top.find((t) => /Aliran\s*:/i.test(t));
+    // Header lines: "SEMESTER I SESI 2026/2027" (or "SEMESTER 1 ..."), and "Aliran : M001 (...)" (or "Kolej: 18 | Jurusan: M001 (...)")
+    const semLine = top.find((t) => /SEMESTER\s+([IV]+|\d)\s+SESI/i.test(t));
+    const aliLine = top.find((t) => /(Aliran|Jurusan)\s*:\s*M\d{3}/i.test(t));
     if (!semLine || !aliLine) {
       out.warnings.push(`Sheet "${sheet}" skipped: no SEMESTER / Aliran header found.`);
       continue;
     }
-    const sm = semLine.match(/SEMESTER\s+([IV]+)\s+SESI\s+(\d{4}\/\d{4})/i)!;
-    const semester = ROMAN[sm[1].toUpperCase()];
+    const sm = semLine.match(/SEMESTER\s+([IV]+|\d)\s+SESI\s+(\d{4}\/\d{4})/i)!;
+    const semester = /^\d$/.test(sm[1]) ? Number(sm[1]) : ROMAN[sm[1].toUpperCase()];
     const session = sm[2];
     if (out.session && out.session !== session)
       out.warnings.push(`Sheet "${sheet}" is session ${session}, others are ${out.session}.`);
     out.session ||= session;
     const term = semester % 2 === 1 ? 1 : 2;
     const exam = term === 1 ? "PSPM1" : "PSPM2";
-    const aliran = aliLine.match(/Aliran\s*:\s*(M\d{3})/i)?.[1]?.toUpperCase() ?? "";
+    const aliran = aliLine.match(/(?:Aliran|Jurusan)\s*:\s*(M\d{3})/i)?.[1]?.toUpperCase() ?? "";
     if (!knownAliran.has(aliran)) {
       out.warnings.push(`Sheet "${sheet}": unknown aliran "${aliran}" — skipped. Add it to the aliran table first.`);
       continue;
@@ -86,7 +88,7 @@ export function parsePspm(book: Map<string, Grid>, knownAliran: Set<string>): Ps
     const iR1 = col("CATATAN1"), iR2 = col("CATATAN2");
     const paperCols = header
       .map((h, i) => ({ h, i }))
-      .filter(({ h }) => PAPER_RE.test(h) && !h.startsWith("W"));
+      .filter(({ h }) => PAPER_RE.test(h) && !SKIP(h));
     for (const { h } of paperCols) {
       if (!papers.has(h))
         papers.set(h, { code: h, subject: h.slice(0, 2), term: Number(h[3]), credit: Number(h[4]) });
@@ -100,8 +102,10 @@ export function parsePspm(book: Map<string, Grid>, knownAliran: Set<string>): Ps
       n++;
       const name = row[iN] ?? "";
       seenStudent.set(matric, { matric, name, aliran, gender: genderOf(iKP >= 0 ? row[iKP] : null, name) });
-      if (iC1 >= 0 && row[iC1]) out.enrolments.push({ term: 1, matric, aliran, class: row[iC1]! });
-      if (iC2 >= 0 && row[iC2]) out.enrolments.push({ term: 2, matric, aliran, class: row[iC2]! });
+      // A class cell can hold "#N/A" or "-" (e.g. no Sem II class for a student who left): no class then
+      const cls = (v: string | null | undefined) => (v && /^[A-Z0-9]+$/i.test(v.trim()) ? v.trim().toUpperCase() : null);
+      if (iC1 >= 0 && cls(row[iC1])) out.enrolments.push({ term: 1, matric, aliran, class: cls(row[iC1])! });
+      if (iC2 >= 0 && cls(row[iC2])) out.enrolments.push({ term: 2, matric, aliran, class: cls(row[iC2])! });
 
       let wsum = 0, csum = 0, complete = true;
       for (const { h, i } of paperCols) {
