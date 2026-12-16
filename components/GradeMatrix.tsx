@@ -17,7 +17,13 @@ export function matrixAxis(sets: MatrixCell[][]): string[] {
  * Outlined diagonal = same grade; left of it (better than TOV) is navy, right of it (worse) is red.
  * When cells carry labels (e.g. subject codes on a student profile) they are shown instead of counts.
  */
-export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis: string[]; title: string }) {
+export type MatrixPick = { tov: string | null; grade: string };
+
+export function GradeMatrix({ cells, axis, title, onPick, picked }: {
+  cells: MatrixCell[]; axis: string[]; title: string;
+  /** When given, each non-empty cell is a button that reports its TOV and PSPM grade (TOV null = no TOV) */
+  onPick?: (p: MatrixPick) => void; picked?: MatrixPick | null;
+}) {
   const hasNoTov = cells.some((c) => !c.tov);
   const rows = [...axis, ...(hasNoTov ? [NO_TOV] : [])];
   const at = (r: string, g: string) => cells.filter((c) => (c.tov ?? NO_TOV) === r && c.grade === g);
@@ -34,6 +40,7 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
     if (d >= 1 || idx(c.tov) === 0 && d === 0) etr += c.n; // Sasaran = one grade above TOV (A stays A)
   }
   const pct = (n: number) => (withTov ? `${Math.round((100 * n) / withTov)}%` : "—");
+  const on = (r: string, g: string) => !!picked && (picked.tov ?? NO_TOV) === r && picked.grade === g;
 
   const shade = (r: string, g: string, n: number) => {
     if (!n) return undefined;
@@ -78,7 +85,12 @@ export function GradeMatrix({ cells, axis, title }: { cells: MatrixCell[]; axis:
                         return (
                           <td key={g} className={`border border-white px-0.5 py-1 ${r === g ? "outline outline-1 -outline-offset-1 outline-navy-900/30" : ""}`}
                             style={{ background: shade(r, g, n) ?? "#f6f7fb", color: strong ? "#fff" : "#1a1f3d" }}>
-                            {n ? (labels.length ? <span className="text-[9px] font-semibold leading-tight">{labels.join(" ")}</span> : n) : ""}
+                            {n ? (labels.length ? <span className="text-[9px] font-semibold leading-tight">{labels.join(" ")}</span>
+                              : onPick ? (
+                                <button type="button" onClick={() => onPick({ tov: r === NO_TOV ? null : r, grade: g })}
+                                  aria-pressed={on(r, g)} title={`Tapis senarai: TOV ${r === NO_TOV ? "tiada" : r}, PSPM ${g}`}
+                                  className={`block w-full rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 ${on(r, g) ? "ring-2 ring-kgold ring-offset-1 print:ring-0 print:ring-offset-0" : ""}`}>{n}</button>
+                              ) : n) : ""}
                           </td>
                         );
                       })}

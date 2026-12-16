@@ -62,3 +62,5 @@ Phone menu (app/Shell.tsx): bottom bar Ringkasan, TOV, Diagnostik, PSPM, Saya/Pe
 Guide videos (app/guide/page.tsx VIDEOS, components/GuideVideo.tsx): every user sees both, Panduan Pensyarah (youtu.be/ZKyZUFFBvRs) and Panduan Pengurusan (youtu.be/IvJ3H8gKJK4). Each lists its sections with start times; tapping a time plays the video from there (YouTube `start=`).
 
 PSPM reader (lib/importers/pspm.ts): accepts both header styles ("SEMESTER I SESI …" / "SEMESTER 1 SESI …", and "Aliran : M001" / "Kolej: 18 | Jurusan: M001"). W* and HQ papers are skipped (not in PNGS, not analysed); DE is stored but not counted. Class cells that are not a class code (e.g. "#N/A") give no enrolment for that semester. The stored PNGS / PNGK are the official values from the file.
+
+Prestasi saya / lecturer profile (components/LecturerMatrixList.tsx): numbers in the TOV × PSPM matrix filter the Keputusan pelajar list in the page (same semester), or open the other semester with the filter (?t=&mt=&mg=&mtov=). "Papar semua" or tapping the same number again clears it. The PDF is unaffected: the list does not print and the highlight is hidden in print.

@@ -289,6 +289,7 @@ export default async function GuidePage() {
                 <p className="mt-1"><b>Kecemerlangan:</b> JK Kecemerlangan, Ketua Unit, Ketua Jabatan, Admin dan Pengurusan melihat semua pelajar dan semua subjek.</p>
               </Term>
               <Term t="Slip pensyarah">Halaman XPRO boleh memuat turun slip pencapaian atau slip perancangan semua pensyarah bagi subjek dalam skop, satu slip setiap muka surat, untuk diedarkan. <b>Slip perancangan</b> hanya memerlukan senarai pensyarah × kelas dan TOV, jadi boleh dijana sebelum keputusan PSPM keluar (Sem II / IV boleh dipilih sebaik sahaja senarai kelasnya dimuat naik). Slip pencapaian memerlukan keputusan PSPM.</Term>
+              <Term t="Prestasi saya: matriks gred">Di Matriks gred TOV vs PSPM, tekan nombor dalam petak untuk menapis Keputusan pelajar di bawah kepada pelajar dengan TOV dan gred PSPM itu. Tekan nombor yang sama atau <b>Papar semua</b> untuk kembali kepada semua pelajar. Nombor dalam matriks semester yang lain membuka semester itu dengan tapisan yang sama. Tapisan tidak mengubah Download profil.</Term>
               <Term t="Prestasi saya: pilih sesi">Di halaman Prestasi saya (dan profil pensyarah), pilih sesi dalam senarai di atas butang semester untuk melihat prestasi dan memuat turun slip bagi sesi lain.</Term>
             </dl>
             <Eg>SM SDS, jurusan Hayat: min NG pensyarah bagi pelajar Hayat 3.98, 3.96, 3.96, 3.93, 3.90, 3.90, 3.88. Kedudukan: 1, 2, 2, 3, 4, 4, 5. Ketujuh-tujuh pensyarah menerima Sapphire (Hayat).</Eg>

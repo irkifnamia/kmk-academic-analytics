@@ -15,7 +15,8 @@ const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · 
 import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted, JumpNav, KekalBars, KekalCell, kekalText } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
 import { GradeSpread, BenchmarkBars, PrintButton } from "@/components/charts";
-import { GradeMatrix, matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
+import { matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
+import { LecturerMatrixList } from "@/components/LecturerMatrixList";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
 import { PdpSlip, buildSlips, type SlipRow, type Band, type Scale } from "@/components/PdpSlip";
 
@@ -430,16 +431,7 @@ export default async function LecturerDetail({
             <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />
           </Card>
 
-          <Card id="matriks" className="mt-6 print:mt-4" title="Matriks gred TOV vs PSPM" hint="Bilangan pelajar mengikut gred TOV (baris, di kiri) dan gred PSPM sebenar (lajur, di atas). Kiri pepenjuru = lebih baik daripada TOV.">
-            <div className="grid gap-6 md:grid-cols-2 print:grid-cols-2 print:gap-4">
-              {mx.map((cells, i) => <GradeMatrix key={i} title={termName(i + 1)} cells={cells} axis={mxAxis} />)}
-            </div>
-          </Card>
-
-          <Card id="keputusan" className="mt-6 no-print" title={`Keputusan pelajar (${students.length})`}
-            hint={`Min = min NG PSPM yang ada. TOV, sasaran dan lonjakan bagi ${termName(term)}. ${students.filter((r) => etrOk(r, term as 1 | 2) === false).length} pelajar belum capai sasaran.`}>
-            <StudentResults rows={students} session={session} term={term as 1 | 2} />
-          </Card>
+          <LecturerMatrixList mx={mx} axis={mxAxis} rows={students} session={session} term={term as 1 | 2} />
         </>
       )}
       <p className="print-only mt-6 text-[10px] text-muted">Dokumen sulit untuk kegunaan warga kerja Kolej Matrikulasi Kedah sahaja.</p>
