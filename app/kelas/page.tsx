@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser, pageSession } from "@/lib/session";
 import { classStats, rankBy, defaultMetric, sistemAverage, METRICS, fmtMetric, type Metric, type ClassStat,
-  seesSubjectProfile, subjectProfile, classJourney, studentsToWatch } from "@/lib/classPerf";
+  seesSubjectProfile, subjectProfile, classJourney, studentsToWatch, CLASS_GROUP_ORDER, groupName, groupOf, groupsIn } from "@/lib/classPerf";
 import MultiSelect from "@/components/MultiSelect";
 import { PrintButton, OneJourney, type JourneyPoint } from "@/components/charts";
 import { SISTEM_ORDER } from "@/lib/awards";
@@ -80,7 +80,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
           {view !== "kelas" && <input type="hidden" name="v" value={view} />}
           {k && view === "kelas" && <input type="hidden" name="k" value={k} />}
           {view === "prestasi" && <>{sp.m && <input type="hidden" name="m" value={sp.m} />}
-            <MultiSelect name="sis" value={sp.sis ?? ""} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} /></>}
+            <MultiSelect name="sis" value={sp.sis ?? ""} all="Semua sistem" label="Sistem" options={CLASS_GROUP_ORDER.map((x) => ({ value: x, label: groupName(x) }))} /></>}
         </Filters>
       </PageHeader>
       <div className="no-print mb-4 flex">
@@ -97,11 +97,11 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
 
   if (view === "prestasi") {
     const all = await classStats(session, term);
-    const sisPick = (sp.sis ?? "").split(",").filter((x) => SISTEM_ORDER.includes(x));
+    const sisPick = (sp.sis ?? "").split(",").filter((x) => CLASS_GROUP_ORDER.includes(x));
     const metric: Metric = sp.m && sp.m in METRICS ? (sp.m as Metric) : defaultMetric(all);
     const avail = (Object.keys(METRICS) as Metric[]).filter((m) => all.some((s) => s[m] !== null));
     const ranked = rankBy(all, metric).filter((s) => !sisPick.length || sisPick.includes(s.label));
-    const groups = SISTEM_ORDER.filter((l) => ranked.some((s) => s.label === l));
+    const groups = groupsIn(ranked.map((s) => s.label));
     const vals = (l: string) => ranked.filter((s) => s.label === l && s[metric] !== null).map((s) => s[metric] as number);
     const maxOf = (l: string) => (vals(l).length ? Math.max(...vals(l)) : 0);
     const minOf = (l: string) => (vals(l).length ? Math.min(...vals(l)) : 0);
@@ -132,8 +132,8 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
               const bar = (v: number | null) => (v === null ? null : Math.max(3, ((v - base) / ((hi - base) || 1)) * 100));
               const avgPos = avg !== null ? bar(avg) : null;
               return (
-                <Card key={l} title={`${SISTEM[l] ?? l} · ${g.length} kelas`} className="print:break-inside-auto"
-                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${SISTEM[l] ?? l}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.`}>
+                <Card key={l} title={`${groupName(l)} · ${g.length} kelas`} className="print:break-inside-auto"
+                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${groupName(l)}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.`}>
                   <div className="overflow-x-auto print:overflow-visible">
                     <table className="tbl kp-rank">
                       <thead><tr><th className="num">#</th><th>Kelas</th><th className="num">Pelajar</th><th className="min-w-40">{METRICS[metric].label}</th>
@@ -293,7 +293,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Link href={href({ k: "", s: "" })} className="text-sm text-navy-700 hover:underline">← Semua kelas</Link>
           <h2 className="text-xl font-bold text-navy-900">Kelas {k}</h2>
-          {studs[0]?.label && <span className="text-sm text-muted">{SISTEM[studs[0].label] ?? studs[0].label}</span>}
+          {groupOf(studs.map((x) => x.label)) && <span className="text-sm text-muted">{groupName(groupOf(studs.map((x) => x.label)))}</span>}
         </div>
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="stat"><p className="stat-label">Pelajar {T[1]}</p><p className="stat-value">{n1}</p></div>
@@ -304,7 +304,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
         <div className="space-y-6">
           {me && (
             <Card title={`Prestasi kelas · ${T[term as 1 | 2]}`} className="break-inside-avoid"
-              hint={`Semua subjek pelajar kelas ini. Kedudukan dalam ${SISTEM[me.label] ?? me.label} ikut ${METRICS[rm].label}.`}
+              hint={`Semua subjek pelajar kelas ini. Kedudukan antara kelas ${groupName(me.label)} ikut ${METRICS[rm].label}.`}
               action={<PrintButton label="PDF" className="no-print !min-h-9 !px-3 text-xs" />}>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Stat label="Kedudukan" value={me.rank ? `${me.rank} / ${me.of}` : "—"} sub={`${T[1]}: ${place(st1)}${st2.length ? ` · ${T[2]}: ${place(st2)}` : ""}`} />
@@ -481,7 +481,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
           k as (select c1 class from e where c1 is not null union select c2 from e where c2 is not null
                 union select class from teaching where session = $1)
      select k.class,
-            (select min(a.label) from e join aliran a on a.code = e.aliran where e.c1 = k.class or e.c2 = k.class) label,
+            (select string_agg(distinct a.label, '+' order by a.label) from e join aliran a on a.code = e.aliran where e.c1 = k.class or e.c2 = k.class) label,
             (select count(*) from e where e.c1 = k.class)::int n1,
             (select count(*) from e where e.c2 = k.class)::int n2,
             (select count(*) from e where e.c1 = k.class and e.c2 is not null and e.c2 <> k.class)::int out,
@@ -500,7 +500,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
               <tbody>{classes.map((r) => (
                 <tr key={r.class}>
                   <td>{kelasLink(r.class)}</td>
-                  <td className="whitespace-nowrap text-muted">{r.label ? SISTEM[r.label] ?? r.label : ""}</td>
+                  <td className="whitespace-nowrap text-muted">{r.label ? groupName(r.label) : ""}</td>
                   <td className="num">{r.n1}</td><td className="num">{has.e2 ? r.n2 : "—"}</td>
                   <td className="num">{r.out || <span className="text-muted">0</span>}</td><td className="num">{r.inn || <span className="text-muted">0</span>}</td>
                   <td className="num">{r.subj}</td>

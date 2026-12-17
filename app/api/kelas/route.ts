@@ -3,8 +3,7 @@ import ExcelJS from "exceljs";
 import { logForCurrent } from "@/lib/track";
 import { currentUser, pageSession } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
-import { classStats, rankBy, defaultMetric, sistemAverage, METRICS, type Metric } from "@/lib/classPerf";
-import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
+import { classStats, rankBy, defaultMetric, sistemAverage, METRICS, type Metric, CLASS_GROUP_ORDER, groupName, groupsIn } from "@/lib/classPerf";
 import { sessionSlug } from "@/lib/sessionName";
 
 /** Prestasi kelas as Excel: one sheet per sistem, ranked by the chosen figure (same as the page). Every user may download it. */
@@ -17,15 +16,15 @@ export async function GET(req: NextRequest) {
   const term = sp.t === "2" && (hasT2 || teachT2) ? 2 : sp.t === "1" ? 1 : hasT2 ? 2 : 1;
   const all = await classStats(session, term);
   const metric: Metric = sp.m && sp.m in METRICS ? (sp.m as Metric) : defaultMetric(all);
-  const pick = (sp.sis ?? "").split(",").filter((x) => SISTEM_ORDER.includes(x));
+  const pick = (sp.sis ?? "").split(",").filter((x) => CLASS_GROUP_ORDER.includes(x));
   const ranked = rankBy(all, metric).filter((s) => !pick.length || pick.includes(s.label));
   const cols = (Object.keys(METRICS) as Metric[]).filter((m) => all.some((s) => s[m] !== null));
   const pct = (m: Metric) => METRICS[m].fmt === "pct";
 
   const wb = new ExcelJS.Workbook();
-  for (const l of SISTEM_ORDER.filter((x) => ranked.some((s) => s.label === x))) {
-    const ws = wb.addWorksheet((SISTEM[l] ?? l).replace(/[|]/g, "-"));
-    ws.addRow([`Prestasi kelas ${SISTEM[l] ?? l} · Sesi ${session} · ${term === 1 ? "Sem I / III" : "Sem II / IV"} · disusun ikut ${METRICS[metric].label}`]).font = { bold: true };
+  for (const l of groupsIn(ranked.map((s) => s.label))) {
+    const ws = wb.addWorksheet(groupName(l).replace(/[|]/g, "-").replace(" & ", " + ").slice(0, 31));
+    ws.addRow([`Prestasi kelas ${groupName(l)} · Sesi ${session} · ${term === 1 ? "Sem I / III" : "Sem II / IV"} · disusun ikut ${METRICS[metric].label}`]).font = { bold: true };
     const head = ws.addRow(["Kedudukan", "Kelas", "Pelajar", ...cols.map((m) => METRICS[m].label)]);
     head.font = { bold: true };
     const g = ranked.filter((s) => s.label === l).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.class.localeCompare(b.class));

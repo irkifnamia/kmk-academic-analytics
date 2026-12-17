@@ -2,6 +2,19 @@ import "server-only";
 import { q } from "./db";
 import type { User } from "./session";
 
+/** Classes are grouped by the mix of sistem among their students (many SDS classes also hold SES 3|4 students). */
+export const CLASS_GROUP_ORDER = ["SDS-1|2", "SES-3|4", "SDS-1|2+SES-3|4", "SES-1|2"];
+const GROUP_PART: Record<string, string> = { "SDS-1|2": "SDS 1|2", "SES-1|2": "SES 1|2", "SES-3|4": "SES 3|4" };
+/** "SDS-1|2+SES-3|4" → "SDS 1|2 & SES 3|4" */
+export const groupName = (g: string) => g.split("+").map((x) => GROUP_PART[x] ?? x).join(" & ");
+/** Group key from a list of sistem labels (any order, duplicates allowed). */
+export const groupOf = (labels: (string | null | undefined)[]) => [...new Set(labels.filter(Boolean) as string[])].sort().join("+");
+/** Groups present in the stats, in the agreed order, then any unexpected mixes. */
+export const groupsIn = (labels: string[]) => {
+  const have = new Set(labels);
+  return [...CLASS_GROUP_ORDER.filter((g) => have.has(g)), ...[...have].filter((g) => !CLASS_GROUP_ORDER.includes(g)).sort()];
+};
+
 /**
  * Prestasi kelas (Kelas page): each class's performance across every subject its students take, for one semester.
  * Classes are ranked only against classes of the same sistem (SDS-1|2, SES-1|2, SES-3|4), since they sit different papers.
@@ -49,7 +62,7 @@ export async function classStats(session: string, term: number): Promise<ClassSt
     `with en as (select e.matric, e.class, a.label from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and e.term = $2),
           r as (select v.matric, v.class, v.grade, v.ng, v.tov_ng, v.etr_ng from v_result v
                 join subject s on s.code = v.subject and s.counted where v.session = $1 and v.term = $2),
-          k as (select class, mode() within group (order by label) label, count(distinct matric)::int n from en group by 1),
+          k as (select class, string_agg(distinct label, '+' order by label) label, count(distinct matric)::int n from en group by 1),
           pc as (select class, avg(ng) ng, avg(ng - tov_ng) filter (where tov_ng is not null) lj,
                         count(*) filter (where etr_ng is not null and ng >= etr_ng)::float / nullif(count(*) filter (where etr_ng is not null), 0) capai
                  from r group by 1),
