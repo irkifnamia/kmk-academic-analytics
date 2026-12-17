@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type Opt = { value: string; label: string };
 
@@ -22,7 +23,7 @@ export default function MultiSelect({ name, options, value, all, label, auto = t
   const close = () => {
     setOpen(false);
     const v = encode(selRef.current);
-    if (input.current) input.current.value = v;
+    if (input.current) input.current.value = v;   // also set now: the redraw with the new value comes after this submit
     if (auto && v !== sent.current) { sent.current = v; input.current?.form?.requestSubmit(); }
   };
   const closeRef = useRef(close); closeRef.current = close;
@@ -34,14 +35,22 @@ export default function MultiSelect({ name, options, value, all, label, auto = t
       if (!panel.current?.contains(t) && !btn.current?.contains(t)) closeRef.current();
     };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
-    const away = (e: Event) => { if (!panel.current?.contains(e.target as Node)) closeRef.current(); };
+    // Scrolling or a resize (a phone's address bar sliding away counts as one) must not close the list:
+    // it follows its button instead, and closes only once the button has left the screen
+    const follow = (e: Event) => {
+      if (panel.current?.contains(e.target as Node)) return;
+      const r = btn.current?.getBoundingClientRect();
+      if (!r || r.bottom < 0 || r.top > window.innerHeight) return closeRef.current();
+      setPos((p) => (p ? { ...p, top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - p.width - 8)) } : p));
+    };
     document.addEventListener("mousedown", outside); document.addEventListener("touchstart", outside);
-    document.addEventListener("keydown", key); window.addEventListener("scroll", away, true); window.addEventListener("resize", away);
+    document.addEventListener("keydown", key); window.addEventListener("scroll", follow, true); window.addEventListener("resize", follow);
     return () => {
       document.removeEventListener("mousedown", outside); document.removeEventListener("touchstart", outside);
-      document.removeEventListener("keydown", key); window.removeEventListener("scroll", away, true); window.removeEventListener("resize", away);
+      document.removeEventListener("keydown", key); window.removeEventListener("scroll", follow, true); window.removeEventListener("resize", follow);
     };
   }, [open]);
+
 
   const toggle = () => {
     if (open) return close();
@@ -55,13 +64,15 @@ export default function MultiSelect({ name, options, value, all, label, auto = t
 
   return (
     <span className={`relative shrink-0 ${className}`} onChange={(e) => e.stopPropagation()}>
-      <input ref={input} type="hidden" name={name} defaultValue={encode(initial)} />
+      {/* Controlled: an uncontrolled hidden input is reset to its first value by React on every redraw, which lost the ticks */}
+      <input ref={input} type="hidden" name={name} value={encode(sel)} readOnly />
       <button ref={btn} type="button" onClick={toggle} aria-haspopup="listbox" aria-expanded={open} aria-label={label}
         className={`input flex w-full items-center justify-between gap-2 text-left ${none ? "" : "!border-navy-600 font-medium text-navy-900"}`}>
         <span className="truncate">{text}</span>
         <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-muted" fill="currentColor" aria-hidden><path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
       </button>
-      {open && pos && (
+      {/* Drawn on top of the page (portal): on phones the filter row scrolls sideways and clips anything inside it */}
+      {open && pos && createPortal(
         <div ref={panel} role="listbox" aria-multiselectable style={{ position: "fixed", top: pos.top, left: pos.left, width: pos.width }}
           className="z-50 rounded-xl border border-line bg-white p-2 text-sm shadow-lg">
           <div className="mb-1 flex items-center justify-between gap-2 border-b border-line px-1 pb-1.5">
@@ -80,7 +91,8 @@ export default function MultiSelect({ name, options, value, all, label, auto = t
           <div className="mt-1 border-t border-line pt-1.5 text-right">
             <button type="button" className="btn !min-h-8 py-1 text-xs" onClick={close}>{auto ? "Guna" : "Siap"}</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   );
