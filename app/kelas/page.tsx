@@ -133,7 +133,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
               const avgPos = avg !== null ? bar(avg) : null;
               return (
                 <Card key={l} title={`${groupName(l)} · ${g.length} kelas`} className="print:break-inside-auto"
-                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${groupName(l)}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.`}>
+                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${groupName(l)}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.${l.includes("+") ? " Semua pelajar kelas dikira." : ` Kelas campuran turut disenaraikan, dikira dengan pelajar ${groupName(l)} sahaja.`}`}>
                   <div className="overflow-x-auto print:overflow-visible">
                     <table className="tbl kp-rank">
                       <thead><tr><th className="num">#</th><th>Kelas</th><th className="num">Pelajar</th><th className="min-w-40">{METRICS[metric].label}</th>
@@ -276,8 +276,11 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
     ]);
     const statsT = term === 2 ? st2 : st1;
     const rm = defaultMetric(statsT);
-    const me = rankBy(statsT, rm).find((x) => x.class === k);
-    const place = (stats: ClassStat[]) => { const m = defaultMetric(stats); const r = rankBy(stats, m).find((x) => x.class === k); return r?.rank ? `${r.rank} / ${r.of}` : "—"; };
+    const rankedT = rankBy(statsT, rm);
+    const me = rankedT.find((x) => x.class === k && x.whole);
+    // a mixed class also sits in each of its sistem's tables, counting only that sistem's students
+    const parts = rankedT.filter((x) => x.class === k && !x.whole).sort((a, b) => CLASS_GROUP_ORDER.indexOf(a.label) - CLASS_GROUP_ORDER.indexOf(b.label));
+    const place = (stats: ClassStat[]) => { const m = defaultMetric(stats); const r = rankBy(stats, m).find((x) => x.class === k && x.whole); return r?.rank ? `${r.rank} / ${r.of}` : "—"; };
     const profile = canProfile ? await subjectProfile(session, term, k) : [];
     const jPoints: JourneyPoint[] = [
       { label: "TOV", ng: journey.tov, grade: null, mark: null, kind: "tov" },
@@ -312,6 +315,12 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
                 <Stat label="% capai sasaran" value={fmtMetric("capai", me.capai)} sub={`Purata KMK ${fmtMetric("capai", sistemAverage(statsT, me.label, "capai"))}`} />
                 <Stat label="% lulus semua" value={fmtMetric("lulus", me.lulus)} sub={`Semua A: ${fmtMetric("alla", me.alla)}`} />
               </div>
+              {parts.length > 0 && (
+                <p className="mt-3 text-xs text-muted">
+                  Kelas ini juga disenaraikan dalam jadual setiap sistem, dikira dengan pelajar sistem itu sahaja:{" "}
+                  {parts.map((x, i) => <span key={x.label}>{i > 0 && " · "}<b className="text-navy-900">{groupName(x.label)}</b> ({x.n} pelajar): {x.rank ? `${x.rank} / ${x.of}` : "—"}, {METRICS[rm].label} {fmtMetric(rm, x[rm])}</span>)}
+                </p>
+              )}
               {jPoints.some((x) => x.ng !== null) && (
                 <div className="mt-5">
                   <p className="mb-1 text-sm font-semibold text-navy-900">Perjalanan kelas</p>

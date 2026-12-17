@@ -22,6 +22,8 @@ export const groupsIn = (labels: string[]) => {
  */
 export type ClassStat = {
   class: string; label: string; n: number;
+  /** true for the row covering all the class's students (its own sistem, or the combined table for a mixed class) */
+  whole: boolean;
   pngs: number | null; p35: number | null; p40: number | null; npngs: number;
   lulus: number | null; capai: number | null; ng: number | null; lj: number | null; alla: number | null; nres: number;
   tov: number | null; d1: number | null; d2: number | null; d3: number | null;
@@ -60,25 +62,33 @@ const PASS = `('A','A-','B+','B','B-','C+','C')`;
 export async function classStats(session: string, term: number): Promise<ClassStat[]> {
   const rows = await q<Record<string, unknown>>(
     `with en as (select e.matric, e.class, a.label from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and e.term = $2),
-          r as (select v.matric, v.class, v.grade, v.ng, v.tov_ng, v.etr_ng from v_result v
-                join subject s on s.code = v.subject and s.counted where v.session = $1 and v.term = $2),
-          k as (select class, string_agg(distinct label, '+' order by label) label, count(distinct matric)::int n from en group by 1),
-          pc as (select class, avg(ng) ng, avg(ng - tov_ng) filter (where tov_ng is not null) lj,
+          mix as (select class, string_agg(distinct label, '+' order by label) mk, count(distinct label) nl from en group by 1),
+          -- every class sits in one table per sistem of its students (only those students),
+          -- and a mixed class also in the combined table (all its students)
+          g as (select class, matric, label grp from en
+                union all select en.class, en.matric, mix.mk from en join mix using (class) where mix.nl > 1),
+          r as (select g.grp, v.matric, v.class, v.grade, v.ng, v.tov_ng, v.etr_ng from v_result v
+                join subject s on s.code = v.subject and s.counted
+                join g on g.class = v.class and g.matric = v.matric where v.session = $1 and v.term = $2),
+          k as (select g.class, g.grp, count(distinct g.matric)::int n, bool_or(g.grp = mix.mk) whole from g join mix using (class) group by 1, 2),
+          pc as (select class, grp, avg(ng) ng, avg(ng - tov_ng) filter (where tov_ng is not null) lj,
                         count(*) filter (where etr_ng is not null and ng >= etr_ng)::float / nullif(count(*) filter (where etr_ng is not null), 0) capai
-                 from r group by 1),
-          ps as (select class, matric, bool_and(grade in ${PASS}) lulus, bool_and(grade = 'A') alla from r group by 1, 2),
-          pp as (select class, avg(lulus::int) lulus, avg(alla::int) alla, count(*)::int nres from ps group by 1),
-          pg as (select en.class, avg(st.pngs) pngs, avg((st.pngs >= 3.5)::int) p35, avg((st.pngs >= 4)::int) p40, count(st.pngs)::int npngs
-                 from en join student_term st on st.session = $1 and st.term = $2 and st.matric = en.matric where st.pngs is not null group by 1),
-          dg as (select class, avg(mark) filter (where test = 1) d1, avg(mark) filter (where test = 2) d2, avg(mark) filter (where test = 3) d3
-                 from v_diag where session = $1 and term = $2 group by 1),
-          tv as (select class, avg(tov_ng) tov from v_roster where session = $1 and term = $2 group by 1)
-     select k.class, k.label, k.n, pg.pngs, pg.p35, pg.p40, coalesce(pg.npngs, 0) npngs, pp.lulus, pc.capai, pc.ng, pc.lj, pp.alla,
+                 from r group by 1, 2),
+          ps as (select class, grp, matric, bool_and(grade in ${PASS}) lulus, bool_and(grade = 'A') alla from r group by 1, 2, 3),
+          pp as (select class, grp, avg(lulus::int) lulus, avg(alla::int) alla, count(*)::int nres from ps group by 1, 2),
+          pg as (select g.class, g.grp, avg(st.pngs) pngs, avg((st.pngs >= 3.5)::int) p35, avg((st.pngs >= 4)::int) p40, count(st.pngs)::int npngs
+                 from g join student_term st on st.session = $1 and st.term = $2 and st.matric = g.matric where st.pngs is not null group by 1, 2),
+          dg as (select g.class, g.grp, avg(d.mark) filter (where d.test = 1) d1, avg(d.mark) filter (where d.test = 2) d2, avg(d.mark) filter (where d.test = 3) d3
+                 from v_diag d join g on g.class = d.class and g.matric = d.matric where d.session = $1 and d.term = $2 group by 1, 2),
+          tv as (select g.class, g.grp, avg(t.tov_ng) tov from v_roster t join g on g.class = t.class and g.matric = t.matric
+                 where t.session = $1 and t.term = $2 group by 1, 2)
+     select k.class, k.grp label, k.n, k.whole, pg.pngs, pg.p35, pg.p40, coalesce(pg.npngs, 0) npngs, pp.lulus, pc.capai, pc.ng, pc.lj, pp.alla,
             coalesce(pp.nres, 0) nres, tv.tov, dg.d1, dg.d2, dg.d3
-     from k left join pc using (class) left join pp using (class) left join pg using (class) left join dg using (class) left join tv using (class)
-     order by k.class`, [session, term]);
+     from k left join pc using (class, grp) left join pp using (class, grp) left join pg using (class, grp)
+            left join dg using (class, grp) left join tv using (class, grp)
+     order by k.class, k.grp`, [session, term]);
   return rows.map((r) => ({
-    class: String(r.class), label: String(r.label), n: Number(r.n), npngs: Number(r.npngs), nres: Number(r.nres),
+    class: String(r.class), label: String(r.label), whole: Boolean(r.whole), n: Number(r.n), npngs: Number(r.npngs), nres: Number(r.nres),
     pngs: num(r.pngs), p35: num(r.p35), p40: num(r.p40), lulus: num(r.lulus), capai: num(r.capai), ng: num(r.ng), lj: num(r.lj),
     alla: num(r.alla), tov: num(r.tov), d1: num(r.d1), d2: num(r.d2), d3: num(r.d3),
   }));
@@ -91,10 +101,12 @@ export function rankBy(stats: ClassStat[], m: Metric): ClassStat[] {
   const out: ClassStat[] = [];
   for (const g of groups.values()) {
     const has = g.filter((s) => s[m] !== null).sort((a, b) => (b[m] as number) - (a[m] as number));
+    let last = 0;
     has.forEach((s, i) => {
       const prev = has[i - 1];
-      const r = prev && Math.round((prev[m] as number) * 1e4) === Math.round((s[m] as number) * 1e4) ? prev.rank! : i + 1;
-      out.push({ ...s, rank: r, of: has.length });
+      // equal values (to 4 d.p.) share the place of the first of them
+      last = prev && Math.round((prev[m] as number) * 1e4) === Math.round((s[m] as number) * 1e4) ? last : i + 1;
+      out.push({ ...s, rank: last, of: has.length });
     });
     for (const s of g.filter((x) => x[m] === null)) out.push({ ...s, rank: null, of: has.length });
   }
