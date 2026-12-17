@@ -6,11 +6,12 @@ import { sessionMeta } from "@/lib/meta";
 import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, fmt, kekalText, KekalCell } from "@/components/ui";
 import { pick, picks, anyOf, named } from "@/lib/multi";
 import { BenchmarkBars, LonjakanKekal } from "@/components/charts";
+import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import RankTabs from "@/components/RankTabs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pensyarah" };
-type Search = { session?: string; t?: string; unit?: string | string[]; sub?: string | string[] };
+type Search = { session?: string; t?: string; unit?: string | string[]; sub?: string | string[]; sis?: string | string[]; jur?: string | string[] };
 
 type Bench = { kmk_ng: string | null; bmkpm: string | null; ng_b: string | null; lj_kmk: string | null };
 
@@ -34,9 +35,20 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
      where l.session = $1 and ($2::int = 0 or l.term = $2::int) and ${anyOf("st.unit", "$3")} and ${scope.sql} order by 1`,
     [session, term, unit, ...scope.params])).map((r) => r.subject);
   const sub = pick(sp.sub, subjects);
-  // Lecturer results for this page, narrowed to the chosen subjects; the subject choice is the last parameter
-  const SUB = `$${4 + scope.params.length}`;
-  const LR = `lr as (select * from v_lecturer where session = $1 and ($2::int = 0 or term = $2::int) and ${anyOf("subject", SUB)})`;
+  // Sistem and jurusan of the students taught (a lecturer teaching several is counted with the chosen students only)
+  const groups = await q<{ aliran_label: string; jurusan: string | null }>(
+    `select distinct l.aliran_label, l.jurusan from v_lecturer l join staff st on st.id = l.staff_id
+     where l.session = $1 and ($2::int = 0 or l.term = $2::int) and ${anyOf("st.unit", "$3")} and ${scope.sql}`,
+    [session, term, unit, ...scope.params]);
+  const sistems = SISTEM_ORDER.filter((x) => groups.some((g) => g.aliran_label === x));
+  const sis = pick(sp.sis, sistems);
+  const jurusans = [...JURUSAN_ORDER, ...[...new Set(groups.map((g) => g.jurusan).filter(Boolean) as string[])].filter((j) => !JURUSAN_ORDER.includes(j)).sort()]
+    .filter((j) => groups.some((g) => g.jurusan === j && (!sis || picks(sis).includes(g.aliran_label))));
+  const jr = pick(sp.jur, jurusans);
+  // Lecturer results for this page, narrowed to the chosen subjects, sistem and jurusan (the last three parameters)
+  const SUB = `$${4 + scope.params.length}`, SIS = `$${5 + scope.params.length}`, JUR = `$${6 + scope.params.length}`;
+  const LR = `lr as (select * from v_lecturer where session = $1 and ($2::int = 0 or term = $2::int) and ${anyOf("subject", SUB)}
+              and ${anyOf("aliran_label", SIS)} and ${anyOf("jurusan", JUR)})`;
 
   const unitRowsP = q<{ unit: string; lecturers: number; n: number; ng: string; pct_etr: string; score: string; beza: string; tova: number; kekal: number } & Bench>(
     `with ${LR}
@@ -48,7 +60,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by st.unit order by st.unit`, [session, term, unit, ...scope.params, sub]);
+     group by st.unit order by st.unit`, [session, term, unit, ...scope.params, sub, sis, jr]);
 
   const rowsP = q<{
     code: string; name: string; unit: string; role: Role; subjects: string; classes: number; n: number;
@@ -67,7 +79,7 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params, sub]);
+     group by st.id order by avg(lr.beza) desc nulls last`, [session, term, unit, ...scope.params, sub, sis, jr]);
 
   const subRowsP = q<{ subject: string; unit: string | null; lecturers: number; n: number; ng: string; score: string } & Bench>(
     `with ${LR}
@@ -78,13 +90,14 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
        on km.session = lr.session and km.term = lr.term and km.subject = lr.subject and km.aliran_label = lr.aliran_label
      left join benchmark bm on bm.session = lr.session and bm.term = lr.term and bm.subject = lr.subject and bm.aliran_label = lr.aliran_label
      where ${scope.sql} and ${anyOf("st.unit", "$3")}
-     group by lr.subject order by min(st.unit), lr.subject`, [session, term, unit, ...scope.params, sub]);
+     group by lr.subject order by min(st.unit), lr.subject`, [session, term, unit, ...scope.params, sub, sis, jr]);
 
   const kmkP = q<{ pct_kekal: string | null }>(
-    `select 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal from v_result where session = $1 and term = $2 and ${anyOf("subject", "$3")}`, [session, term, sub]);
+    `select 100.0 * avg((grade = 'A')::int) filter (where tov_grade = 'A') pct_kekal from v_result where session = $1 and term = $2 and ${anyOf("subject", "$3")}
+     and ${anyOf("aliran_label", "$4")} and ${anyOf("jurusan", "$5")}`, [session, term, sub, sis, jr]);
   const [unitRows, subRows, rows, [kmk]] = await Promise.all([unitRowsP, subRowsP, rowsP, kmkP]);
   const tovaAll = rows.reduce((a, r) => a + r.tova, 0), kekalAll = rows.reduce((a, r) => a + r.kekal, 0);
-  const qs = (p: Partial<Search>) => new URLSearchParams(Object.entries({ session, t: String(term), unit, sub, ...p } as Record<string, string>).filter(([, v]) => v)).toString();
+  const qs = (p: Partial<Search>) => new URLSearchParams(Object.entries({ session, t: String(term), unit, sub, sis, jur: jr, ...p } as Record<string, string>).filter(([, v]) => v)).toString();
 
   const up = rows.filter((r) => fmt.dir(r.beza) === "pos").length, down = rows.filter((r) => fmt.dir(r.beza) === "neg").length;
 
@@ -103,6 +116,12 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
           )}
           {subjects.length > 1 && (
             <MultiSelect name="sub" value={sub} all="Semua subjek" label="Subjek" options={subjects.map((x) => ({ value: x, label: x }))} />
+          )}
+          {sistems.length > 1 && (
+            <MultiSelect name="sis" value={sis} all="Semua sistem" label="Sistem" options={sistems.map((x) => ({ value: x, label: SISTEM[x] ?? x }))} />
+          )}
+          {jurusans.length > 1 && (
+            <MultiSelect name="jur" value={jr} all="Semua jurusan" label="Jurusan" options={jurusans.map((j) => ({ value: j, label: jur(j) }))} />
           )}
         </Filters>
       </PageHeader>
