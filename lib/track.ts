@@ -13,7 +13,7 @@ export function pageName(path: string): string {
     [/^\/unit\/cetak$/, "Cetak unit"], [/^\/unit$/, "Unit"],
     [/^\/lecturers\/[^/]+\/slip$/, "Slip pensyarah"], [/^\/lecturers\/[^/]+$/, "Profil pensyarah"], [/^\/lecturers$/, "Pensyarah"],
     [/^\/students\/list$/, "Senarai pelajar"], [/^\/students\/[^/]+$/, "Profil pelajar"], [/^\/students$/, "Pelajar"],
-    [/^\/diagnostic$/, "Diagnostik"], [/^\/trends$/, "Trend"],
+    [/^\/diagnostic$/, "Diagnostik"], [/^\/trends$/, "Trend"], [/^\/tanya$/, "Tanya data"],
     [/^\/xpro\/slip$/, "XPRO: slip"], [/^\/xpro$/, "XPRO"],
     [/^\/sijil\/senarai$/, "Sijil: senarai penerima"], [/^\/sijil$/, "Sijil"],
     [/^\/kecemerlangan\/cetak$/, "Kecemerlangan: cetak"], [/^\/kecemerlangan$/, "Kecemerlangan"],

@@ -9,11 +9,16 @@ work="$(mktemp -d)"; mkdir -p "$work/lib"
 for f in students unit excellence awards multi committees sessionName trend; do
   grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards|multi)"#from "./\1.ts"#' > "$work/lib/$f.ts"
 done
+mkdir -p "$work/lib/tanya"
+for f in check tables; do
+  sed -E 's#from "\.\./(session|students|db)"#from "../\1.ts"#; s#from "\./check"#from "./check.ts"#' "$repo/lib/tanya/$f.ts" > "$work/lib/tanya/$f.ts"
+done
 cp "$here/stubs/db.ts" "$here/stubs/session.ts" "$work/lib/"
-cp "$here/test.ts" "$work/test.ts"
+cp "$here/test.ts" "$here/tanya-test.ts" "$work/"
 for s in "$repo/db/schema.sql" "$repo/db/seed.sql" "$here/data.sql" "$repo/db/migrations/2026-12-12-demo-session.sql"; do psql -q -v ON_ERROR_STOP=1 -f "$s" >/dev/null; done
 # Running the rename a second time must change nothing.
 psql -q -v ON_ERROR_STOP=1 -f "$repo/db/migrations/2026-12-12-demo-session.sql" >/dev/null 2>&1
+node "$work/tanya-test.ts"
 node "$work/test.ts"
 # Demo matric numbers: every demo student moves to "D-..." with all their rows; nothing is left under the old numbers.
 before="$(psql -tAc "select (select count(*) from result where session like '% (demo)') || '/' || (select count(*) from spm_result) || '/' || (select count(*) from student_term)")"

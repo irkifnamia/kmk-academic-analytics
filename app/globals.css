@@ -189,3 +189,7 @@ html.print-sim main:has(.cert) { width: 210mm !important; max-width: none !impor
 .side-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
 .side-scroll::-webkit-scrollbar { width: 6px; }
 .side-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .25); border-radius: 3px; }
+
+/* Tanya data: "Simpan PDF" on a report prints the report only */
+@media print { html.print-laporan .tanya-jawapan { display: none !important; } }
+html.print-sim.print-laporan .tanya-jawapan { display: none !important; }

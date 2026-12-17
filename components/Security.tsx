@@ -6,6 +6,7 @@ const POINTS: [string, React.ReactNode][] = [
   ["Skop data", <>Ketua Jabatan melihat unit dalam jabatannya, Ketua Unit melihat unitnya, dan pensyarah melihat nama dan keputusan pelajar dalam kelas sendiri. Dalam kedudukan dan carta, pensyarah lain dipaparkan sebagai P1, P2 dan seterusnya, dan kumpulan kurang daripada 5 pelajar disembunyikan.</>],
   ["Rekod penggunaan", <>Log masuk, halaman yang dibuka, muat turun dan muat naik direkodkan bersama masa dan jenis peranti, untuk tujuan pemantauan. Rekod ini hanya boleh dilihat oleh admin dan dipadam selepas 12 bulan.</>],
   ["Data dan sambungan", <>No. KP tidak disimpan dalam bentuk asal. Semua sambungan ke laman ini disulitkan (HTTPS), dan pangkalan data hanya boleh dicapai oleh pelayan aplikasi.</>],
+  ["Tanya data (AI)", <>Hanya soalan anda dan senarai lajur dihantar kepada AI (Claude, Anthropic), tanpa nama, no. matrik atau keputusan pelajar. Pertanyaan yang ditulis oleh AI hanya boleh membaca data, ikut skop peranan anda. Laporan AI ditulis daripada jumlah dan peratus sahaja.</>],
   ["Tanggungjawab anda", <>Jangan kongsi kata laluan. Log keluar selepas menggunakan komputer bersama. Fail PDF dan Excel yang dimuat turun mengandungi data pelajar: simpan dengan selamat dan gunakan untuk urusan rasmi sahaja.</>],
 ];
 

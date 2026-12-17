@@ -18,6 +18,7 @@ const SECTIONS = [
   ["diagnostik", "Diagnostik"],
   ["unit", "Halaman unit"], ["jk", "XPRO dan Kecemerlangan"],
   ["sistem", "Sistem dan semester"],
+  ["tanya", "Tanya data"],
   ["paparan", "Siapa nampak apa"],
   ["keselamatan", "Keselamatan dan privasi"],
   ["muatnaik", "Muat naik data"],
@@ -308,6 +309,17 @@ export default async function GuidePage() {
               <Term t="Prestasi kelas">Tab <b>Prestasi kelas</b> di halaman Kelas menyusun semua kelas mengikut prestasi merentas <b>semua subjek</b> (berbeza dengan halaman Unit yang menilai satu subjek). Terdapat empat jadual: <b>SDS 1|2</b>, <b>SES 3|4</b>, <b>SDS 1|2 &amp; SES 3|4</b> dan <b>SES 1|2</b>. Setiap kelas disenaraikan dalam jadual bagi setiap sistem pelajarnya, dikira dengan pelajar sistem itu sahaja. Kelas campuran (contohnya K1T1: 7 pelajar SDS 1|2 dan 15 pelajar SES 3|4) muncul dalam tiga jadual: SDS 1|2 (7 pelajar SDS sahaja), SES 3|4 (15 pelajar SES sahaja) dan SDS 1|2 &amp; SES 3|4 (semua 22 pelajar, dibandingkan dengan kelas campuran lain). Jadual tanpa kelas tidak dipaparkan. Nilai seri berkongsi kedudukan. Susunan asal ialah <b>Min PNGS</b>; pilih ukuran lain di <b>Susun ikut</b>: % PNGS ≥ 3.50, % PNGS 4.00, % lulus semua subjek, % capai sasaran (pelajar × subjek), Min NG, Lonjakan, % semua A, Min markah D1 / D2 / D3 atau Min NG TOV. Sebelum PSPM keluar, kedudukan menggunakan Diagnostik terkini, kemudian TOV. Bar biru: sama atau melepasi purata KMK kumpulan itu; merah: di bawah; garis kuning: purata KMK. Subjek W, HQ dan DE tidak dikira. Muat turun <b>Excel</b> (satu helaian setiap kumpulan) atau <b>PDF</b> (landskap). Semua pengguna boleh melihat dan memuat turun kedudukan ini.</Term>
               <Term t="Prestasi sebuah kelas">Tekan kelas untuk kad <b>Prestasi kelas</b>: kedudukan seluruh kelas dalam jadualnya bagi Sem I / III dan Sem II / IV (kelas campuran: juga kedudukan dalam jadual setiap sistem), Min PNGS, % capai sasaran dan % lulus semua berbanding purata KMK, serta carta <b>Perjalanan kelas</b> (Min NG TOV → D1 → D2 → D3 → PSPM, dengan garis min sasaran). <b>Profil subjek</b> membandingkan min NG kelas bagi setiap subjek dengan min KMK bagi subjek dan sistem yang sama (hijau: sama atau melepasi; merah: di bawah), dengan % capai sasaran, lonjakan dan pensyarah. Profil subjek hanya dipaparkan kepada Pengurusan, Ketua Jabatan, Ketua Unit, Admin dan pensyarah yang mengajar kelas itu, kerana ia mendedahkan prestasi pensyarah. <b>Pelajar perlu perhatian</b> menyenaraikan pelajar kelas itu yang belum capai sasaran dalam dua subjek atau lebih.</Term>
               <Term t="Perubahan kelas">Tab <b>Perubahan kelas</b> di halaman Kelas: pelajar yang bertukar kelas antara Sem I dan Sem II, kelas × subjek yang bertukar pensyarah antara semester, dan <b>pindaan dalam semester</b> (kelas pelajar atau pensyarah kelas yang diubah selepas senarai asal dimuat naik), dengan tarikh dan sumber. Keputusan setiap semester dikira mengikut kelas pelajar dalam semester itu. Untuk pelajar yang bertukar kelas selepas Sem I, isi lajur <b>KELAS (SEM II)</b> dalam fail Pelajar.</Term>
+            </dl>
+          </Sec>
+
+          <Sec id="tanya" title="Tanya data">
+            <dl>
+              <Term t="Tujuan">Tanya soalan tentang data dalam bahasa Melayu, contohnya &ldquo;Peratus lulus setiap subjek PSPM 1 sesi ini&rdquo;. AI menulis pertanyaan pangkalan data, KAAS menjalankannya dan memaparkan jadual serta carta (bar, garis atau pai, dipilih oleh AI). Buka <b>Lihat pertanyaan yang dijalankan</b> untuk melihat SQL yang digunakan.</Term>
+              <Term t="Siapa nampak apa">Sama seperti halaman lain: keputusan pelajar terbuka kepada semua pengguna, data pensyarah ikut peranan anda (pensyarah: diri sendiri, Ketua Unit: unitnya, Ketua Jabatan: jabatannya, Admin dan Pengurusan: semua, Akses Pelajar: tiada). Pertanyaan hanya boleh membaca data, tidak boleh mengubah atau memadam apa-apa.</Term>
+              <Term t="Privasi">Hanya soalan anda dan senarai lajur dihantar kepada AI (Claude, Anthropic), bersama senarai kod subjek, unit dan sesi. Nama pelajar, no. matrik dan keputusan tidak dihantar. Jangan taip nama atau no. matrik dalam soalan; soalan yang mengandunginya ditolak.</Term>
+              <Term t="Muat turun">Setiap jawapan boleh dimuat turun sebagai <b>Excel</b> (sehingga 20,000 baris) atau dicetak sebagai PDF. Muat turun tidak menggunakan AI.</Term>
+              <Term t="Laporan">Tekan <b>Tulis laporan</b> untuk laporan ringkas dalam bahasa Melayu (ringkasan, dapatan dan cadangan). AI hanya melihat jumlah dan peratus, jadi laporan hanya ditawarkan bagi jawapan berbentuk jumlah (paling banyak 200 baris), bukan senarai nama. Simpan sebagai <b>Word</b> (.doc) atau <b>PDF</b>. Semak angka dalam laporan dengan jadual sebelum digunakan.</Term>
+              <Term t="Had">Setiap pengguna boleh bertanya dan menulis laporan sehingga had harian (asal 50 sehari, waktu Malaysia). Jawapan dipaparkan sehingga 1,000 baris. AI boleh tersilap: semak jawapan penting dengan halaman berkaitan.</Term>
             </dl>
           </Sec>
 

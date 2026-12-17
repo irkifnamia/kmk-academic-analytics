@@ -369,12 +369,14 @@ export function trackPdf() {
   } catch { /* ignore */ }
 }
 
-function printSized() {
+/** Save the page as PDF: lay it out at A4 width, then open the print dialog. extra: a class set on <html> while printing (e.g. to print one part only). */
+export function printSized(extra?: string) {
   trackPdf();
   const html = document.documentElement;
   html.classList.add("print-sim");
+  if (extra) html.classList.add(extra);
   window.dispatchEvent(new Event("resize"));
-  const done = () => { html.classList.remove("print-sim"); window.removeEventListener("afterprint", done); };
+  const done = () => { html.classList.remove("print-sim"); if (extra) html.classList.remove(extra); window.removeEventListener("afterprint", done); };
   window.addEventListener("afterprint", done);
   // print() blocks until the dialog closes in most browsers; restore the layout then too, in case afterprint never fires
   setTimeout(() => { window.print(); setTimeout(done, 300); }, 1300);
@@ -382,7 +384,7 @@ function printSized() {
 
 export function PrintButton({ label = "Simpan PDF", className = "", ghost = false, bare = false }: { label?: string; className?: string; ghost?: boolean; bare?: boolean }) {
   return (
-    <button type="button" onClick={printSized} className={`${bare ? "" : ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
+    <button type="button" onClick={() => printSized()} className={`${bare ? "" : ghost ? "btn-ghost" : "btn"} no-print ${className}`}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" />
       </svg>

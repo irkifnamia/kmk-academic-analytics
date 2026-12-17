@@ -62,6 +62,7 @@ const I = {
   tov: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
   usage: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   kelas: "M3 5h18v14H3zM3 10h18M9 10v9M15 10v9",
+  ask: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8.5 11h.01M12 11h.01M15.5 11h.01",
   guide: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M9 7h6M9 11h6",
 };
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
@@ -88,6 +89,7 @@ export default function Shell({ user, children }: { user: U | null; children: Re
     { href: "/kelas", label: "Kelas", icon: I.kelas },
     { href: "/diagnostic", label: "Diagnostik", icon: I.diag },
     { href: "/trends", label: "Trend", icon: I.trend },
+    { href: "/tanya", label: "Tanya data", short: "Tanya", icon: I.ask },
     ...(user.xpro ? [{ href: "/xpro", label: "XPRO", icon: I.award }] : []),
     ...(user.kecemerlangan ? [{ href: "/kecemerlangan", label: "Kecemerlangan", icon: I.star }] : []),
     ...(user.sijil ? [{ href: "/sijil", label: "Sijil", icon: I.cert }] : []),
