@@ -76,7 +76,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   const [everyone, subjectRows, director] = await Promise.all([
     lecturerAwards(session, term, undefined, null),
     q<{ code: string; unit: string | null }>(`select code, unit from subject`),
-    q<{ name: string }>(`select name from staff where active and jawatan = 'Timbalan Pengarah' order by id limit 1`),
+    q<{ name: string; gelaran: string | null }>(`select name, gelaran from staff where active and jawatan = 'Timbalan Pengarah' order by id limit 1`),
   ]);
   const unitOf = new Map(subjectRows.map((s) => [s.code, s.unit]));
   // "Matematik (SM)": unit name, then the subject code.
@@ -120,7 +120,8 @@ export default async function XproCertificates({ searchParams }: { searchParams:
 
   const exam = term === 1 ? "PSPM Semester I / III" : "PSPM Semester II / IV";
   const examShort = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
-  const signer = director[0]?.name ?? "";
+  // Signer line as on the college's letters: "(NAMA PENUH, P.K.T)" in capitals, the title (gelaran, set on the Pengguna page) a little smaller.
+  const signer = director[0] ? { name: director[0].name.toUpperCase(), gelaran: director[0].gelaran?.trim().toUpperCase() || "" } : null;
   const qs = (p: Partial<Search>) => new URLSearchParams(Object.fromEntries(Object.entries({ session, t: String(term), sis, sub, jur: jr, code, ...p }).filter(([, v]) => v)) as Record<string, string>).toString();
   const link = (p: Partial<Search>) => `/sijil?${qs(p)}`;
   const scope = [sub ? `Subjek ${named(sub)}` : "", sis ? named(sis, (x) => SISTEM[x]) : "", jr ? `Jurusan ${named(jr, jur)}` : ""].filter(Boolean).join(" · ");
@@ -168,7 +169,7 @@ export default async function XproCertificates({ searchParams }: { searchParams:
   );
 }
 
-function Certificate({ c, session, exam, signer }: { c: Cert; session: string; exam: string; signer: string }) {
+function Certificate({ c, session, exam, signer }: { c: Cert; session: string; exam: string; signer: { name: string; gelaran: string } | null }) {
   // Spacing tightens as the award list grows so the signature stays inside the frame. Since the split into two sijil
   // the most lines on one sijil is 4 (Emas / Opal / Amethyst) or 5 (Sapphire), so the full spacing is used; the tiers stay as a safety net.
   const n = c.lines.length;
@@ -218,7 +219,9 @@ function Certificate({ c, session, exam, signer }: { c: Cert; session: string; e
         <div style={{ marginTop: "auto", width: "80mm", textAlign: "center", fontSize: "9.5pt", color: "#3c4383" }}>
           <div style={{ height: sp(22, 16, 14) }} />
           <div style={{ borderTop: "0.3mm solid #1b2266" }} />
-          <p style={{ marginTop: "2mm", fontSize: "11pt", fontWeight: 700, color: "#1b2266" }}>{signer || "\u00a0"}</p>
+          <p style={{ marginTop: "2mm", fontSize: "11pt", fontWeight: 700, color: "#1b2266", whiteSpace: "nowrap", marginInline: "-10mm" }}>
+            {signer ? <>({signer.name}{signer.gelaran && <>, <span style={{ fontSize: "8.5pt" }}>{signer.gelaran}</span></>})</> : "\u00a0"}
+          </p>
           <p>Timbalan Pengarah</p>
           <p>Kolej Matrikulasi Kedah</p>
         </div>

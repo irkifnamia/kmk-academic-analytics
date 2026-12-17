@@ -29,6 +29,8 @@ async function save(formData: FormData) {
   await freePost(pr.jawatan, id);
   await q(`update staff set role = $2, unit = $3, jawatan = $4 where id = $1`,
     [id, pr.role, String(formData.get("unit") || "") || null, pr.jawatan]);
+  // Gelaran (e.g. P.K.T): printed after the name where this person signs the sijil. The box shows for Pengarah and Timbalan Pengarah.
+  if (formData.has("gelaran")) await q(`update staff set gelaran = $2 where id = $1`, [id, String(formData.get("gelaran")).trim().toUpperCase() || null]);
   dataChanged();
   revalidatePath("/admin/users");
 }
@@ -87,8 +89,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const me = await requireUser(["admin"]);
   const { s = "", e, ok, code } = await searchParams;
   const units = (await q<{ code: string }>(`select code from unit order by code`)).map((u) => u.code);
-  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean; committees: string[]; jawatan: string | null }>(
-    `select id, code, name, role, unit, active, password_is_initial, committees, jawatan from staff
+  const users = await q<{ id: number; code: string; name: string; role: Role; unit: string | null; active: boolean; password_is_initial: boolean; committees: string[]; jawatan: string | null; gelaran: string | null }>(
+    `select id, code, name, role, unit, active, password_is_initial, committees, jawatan, gelaran from staff
      where ($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or unit ilike '%' || $1 || '%')
      order by array_position(array['admin','management','ketua_jabatan','ketua_unit','lecturer'], role), unit nulls first, name`, [s]);
 
@@ -113,7 +115,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       <div>
         <h1 className="page-title">Pengguna</h1><Orbit />
         <p className="mt-1 text-sm text-muted">
-          Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, Timbalan Pengarah). Pilih Pengarah atau Timbalan Pengarah dalam Peranan; setiap jawatan dipegang seorang sahaja, dan sijil ditandatangani oleh Timbalan Pengarah.
+          Akaun dicipta melalui muat naik <i>Pensyarah</i> di halaman Data, atau satu-satu di sini (cth. Pengarah, Timbalan Pengarah). Pilih Pengarah atau Timbalan Pengarah dalam Peranan; setiap jawatan dipegang seorang sahaja, dan sijil ditandatangani oleh Timbalan Pengarah. Gelaran (cth. P.K.T) diisi dalam kotak Gelaran di sebelah Unit dan dicetak selepas nama pada sijil.
           Pengurusan melihat semua; Ketua Jabatan melihat unit dalam jabatannya; Ketua Unit melihat unitnya; Pensyarah melihat kelas sendiri; Akses Pelajar melihat semua data dan profil pelajar sahaja, tanpa data pensyarah. Tekan ikon mata di lajur Paparan untuk melihat laman tepat seperti pengguna itu.
         </p>
       </div>
@@ -157,6 +159,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                   <form action={save} className="flex flex-nowrap items-center gap-2">
                     <input type="hidden" name="id" value={u.id} />
                     <RoleSelect value={u.role} jawatan={u.jawatan} compact /><UnitSelect value={u.unit} compact />
+                    {u.jawatan && <input name="gelaran" defaultValue={u.gelaran ?? ""} placeholder="Gelaran" aria-label="Gelaran (cth. P.K.T)" title="Gelaran selepas nama pada sijil, cth. P.K.T"
+                      className="input min-h-8 w-20 shrink-0 px-2 py-1 text-xs uppercase" />}
                     <button className="btn-ghost min-h-8 px-2 py-1 text-xs">Simpan</button>
                   </form>
                 </td>

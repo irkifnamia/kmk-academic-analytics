@@ -310,6 +310,8 @@ create index if not exists v_diag_sts on v_diag (session, term, subject, aliran_
 alter table staff add column if not exists committees text[] not null default '{}';
 -- Post held by a Pengurusan account: 'Pengarah' or 'Timbalan Pengarah' (sijil are signed by the Timbalan Pengarah)
 alter table staff add column if not exists jawatan text;
+-- Title printed after the signer's name on the sijil, e.g. "P.K.T" prints as "(NAMA, P.K.T)"
+alter table staff add column if not exists gelaran text;
 -- Akses Pelajar: student results and profiles only (HEP, Peperiksaan, KJPP), no lecturer data
 alter table staff drop constraint if exists staff_role_check;
 alter table staff add constraint staff_role_check check (role in ('admin','management','ketua_jabatan','ketua_unit','lecturer','akses_pelajar'));
