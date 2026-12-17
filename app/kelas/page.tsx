@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { requireUser, pageSession } from "@/lib/session";
+import { classStats, rankBy, defaultMetric, sistemAverage, METRICS, fmtMetric, type Metric, type ClassStat,
+  seesSubjectProfile, subjectProfile, classJourney, studentsToWatch } from "@/lib/classPerf";
+import MultiSelect from "@/components/MultiSelect";
+import { PrintButton, OneJourney, type JourneyPoint } from "@/components/charts";
+import { SISTEM_ORDER } from "@/lib/awards";
 import { q } from "@/lib/db";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
-import { PageHeader, Card, Empty, Filters, Go } from "@/components/ui";
+import { PageHeader, Card, Empty, Filters, Go, Stat, PrintHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kelas" };
@@ -13,7 +18,7 @@ export const metadata = { title: "Kelas" };
  * No results are shown, so every user sees every class. The Perubahan view lists class changes between semesters
  * (read from enrolment and teaching) and within a semester (class_log, written by uploads and corrections).
  */
-type Search = { session?: string; s?: string; k?: string; v?: string };
+type Search = { session?: string; s?: string; k?: string; v?: string; t?: string; m?: string; sis?: string };
 type Stu = { matric: string; name: string; c1: string | null; c2: string | null; label: string | null; aliran: string | null };
 type Log = { id: string; term: number; kind: string; matric: string | null; name: string | null; class: string; subject: string | null; old_value: string | null; new_value: string | null; changed_at: string; source: string | null };
 
@@ -21,11 +26,13 @@ const T = { 1: "Sem I / III", 2: "Sem II / IV" } as const;
 const LIMIT = 60;
 
 export default async function KelasPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requireUser();
+  const user = await requireUser();
   const sp = await searchParams;
   const session = await pageSession(sp.session);
-  const { sessions } = await sessionMeta(session);
-  const view = sp.v === "perubahan" ? "perubahan" : "kelas";
+  const { sessions, hasT2, teachT2 } = await sessionMeta(session);
+  const view = sp.v === "perubahan" ? "perubahan" : sp.v === "prestasi" ? "prestasi" : "kelas";
+  // Semester for results: the one asked for, else Sem II / IV once its results are in, else Sem I / III
+  const term = sp.t === "2" && (hasT2 || teachT2) ? 2 : sp.t === "1" ? 1 : hasT2 ? 2 : 1;
   const search = (sp.s ?? "").trim().toUpperCase().slice(0, 60);
 
   const [[has], staffRows] = await Promise.all([
@@ -42,7 +49,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
   const k = (sp.k ?? "").trim().toUpperCase() || ((await classExists(search)) ? search : "");
 
   const href = (x: Partial<Search>) => {
-    const p = new URLSearchParams({ session, ...(view === "perubahan" ? { v: "perubahan" } : {}) });
+    const p = new URLSearchParams({ session, ...(view !== "kelas" ? { v: view } : {}), ...(sp.t ? { t: sp.t } : {}) });
     for (const [key, val] of Object.entries(x)) { if (val) p.set(key, val); else p.delete(key); }
     return `/kelas?${p}`;
   };
@@ -61,23 +68,104 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
 
   const header = (
     <>
-      <PageHeader title="Kelas" sub="Kelas setiap pelajar dan pensyarah setiap subjek bagi Sem I dan Sem II, termasuk rekod pertukaran kelas. Tiada keputusan dipaparkan, jadi semua pengguna boleh melihat halaman ini.">
+      <PrintHeader title="Kelas" sub={`Sesi ${session} · ${view === "prestasi" || k ? T[term as 1 | 2] : ""}`} />
+      <PageHeader title="Kelas" sub="Kelas setiap pelajar dan pensyarah setiap subjek bagi Sem I dan Sem II, rekod pertukaran kelas, dan prestasi setiap kelas merentas semua subjek.">
         <Filters>
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
-          {view === "perubahan" && <input type="hidden" name="v" value="perubahan" />}
+          {(view === "prestasi" || k) && (
+            <select name="t" defaultValue={String(term)} className="input">
+              <option value="1">{T[1]}</option>{(hasT2 || teachT2) && <option value="2">{T[2]}</option>}
+            </select>
+          )}
+          {view !== "kelas" && <input type="hidden" name="v" value={view} />}
+          {k && view === "kelas" && <input type="hidden" name="k" value={k} />}
+          {view === "prestasi" && <>{sp.m && <input type="hidden" name="m" value={sp.m} />}
+            <MultiSelect name="sis" value={sp.sis ?? ""} all="Semua sistem" label="Sistem" options={SISTEM_ORDER.map((x) => ({ value: x, label: SISTEM[x] }))} /></>}
         </Filters>
       </PageHeader>
-      <div className="mb-4 flex">
-        <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm" aria-label="Paparan">
-          {(["kelas", "perubahan"] as const).map((x) => (
-            <Link key={x} href={`/kelas?session=${encodeURIComponent(session)}${x === "perubahan" ? "&v=perubahan" : ""}`} scroll={false}
-              className={`whitespace-nowrap rounded-lg px-4 py-1.5 text-center font-medium ${view === x ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>
-              {x === "kelas" ? "Cari kelas" : "Perubahan kelas"}</Link>
+      <div className="no-print mb-4 flex">
+        <div className="grid grid-cols-3 rounded-xl border border-line bg-white p-1 text-sm" aria-label="Paparan">
+          {(["kelas", "prestasi", "perubahan"] as const).map((x) => (
+            <Link key={x} href={`/kelas?session=${encodeURIComponent(session)}${x !== "kelas" ? `&v=${x}` : ""}`} scroll={false}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-center font-medium sm:px-4 ${view === x ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>
+              {x === "kelas" ? "Cari kelas" : x === "prestasi" ? "Prestasi kelas" : "Perubahan kelas"}</Link>
           ))}
         </div>
       </div>
     </>
   );
+
+  if (view === "prestasi") {
+    const all = await classStats(session, term);
+    const sisPick = (sp.sis ?? "").split(",").filter((x) => SISTEM_ORDER.includes(x));
+    const metric: Metric = sp.m && sp.m in METRICS ? (sp.m as Metric) : defaultMetric(all);
+    const avail = (Object.keys(METRICS) as Metric[]).filter((m) => all.some((s) => s[m] !== null));
+    const ranked = rankBy(all, metric).filter((s) => !sisPick.length || sisPick.includes(s.label));
+    const groups = SISTEM_ORDER.filter((l) => ranked.some((s) => s.label === l));
+    const vals = (l: string) => ranked.filter((s) => s.label === l && s[metric] !== null).map((s) => s[metric] as number);
+    const maxOf = (l: string) => (vals(l).length ? Math.max(...vals(l)) : 0);
+    const minOf = (l: string) => (vals(l).length ? Math.min(...vals(l)) : 0);
+    const mHref = (m: Metric) => href({ m, k: "", s: "", ...(sp.sis ? { sis: sp.sis } : {}) });
+    const dl = `/api/kelas?${new URLSearchParams({ session, t: String(term), m: metric, ...(sp.sis ? { sis: sp.sis } : {}) })}`;
+    const cols: Metric[] = ["pngs", "p35", "p40", "lulus", "capai", "ng", "lj", "alla", "tov", "d1", "d2", "d3"].filter((m) => avail.includes(m as Metric)) as Metric[];
+    return (
+      <>
+        {header}
+        <div className="no-print mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted">Susun ikut</span>
+          {avail.map((m) => (
+            <Link key={m} href={mHref(m)} scroll={false} className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${m === metric ? "bg-navy-900 text-white" : "bg-white text-muted ring-1 ring-line hover:text-navy-900"}`}>{METRICS[m].label}</Link>
+          ))}
+          <span className="ml-auto flex gap-2">
+            <a href={dl + "&format=xlsx"} className="btn !min-h-9 !px-3 text-xs">Excel</a>
+            <PrintButton label="PDF" className="!min-h-9 !px-3 text-xs" />
+          </span>
+          <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } .kp-rank { width: 100%; } .kp-rank th, .kp-rank td { padding: 3px 5px !important; font-size: 9.5px !important; line-height: 1.25; white-space: nowrap; } .kp-rank thead { display: table-header-group; } .kp-rank tr { break-inside: avoid; } }`}</style>
+        </div>
+        {!ranked.length ? <Card><Empty>Tiada kelas untuk sesi dan semester ini.</Empty></Card> : (
+          <div className="space-y-6">
+            {groups.map((l) => {
+              const g = ranked.filter((s) => s.label === l).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.class.localeCompare(b.class));
+              const avg = sistemAverage(all, l, metric); const hi = Math.max(maxOf(l), avg ?? -1e9), lo = Math.min(minOf(l), avg ?? 1e9);
+              // Bars start a little below the lowest class so differences between classes are visible
+              const base = lo - (hi - lo) * 0.25;
+              const bar = (v: number | null) => (v === null ? null : Math.max(3, ((v - base) / ((hi - base) || 1)) * 100));
+              const avgPos = avg !== null ? bar(avg) : null;
+              return (
+                <Card key={l} title={`${SISTEM[l] ?? l} · ${g.length} kelas`} className="print:break-inside-auto"
+                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${SISTEM[l] ?? l}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.`}>
+                  <div className="overflow-x-auto print:overflow-visible">
+                    <table className="tbl kp-rank">
+                      <thead><tr><th className="num">#</th><th>Kelas</th><th className="num">Pelajar</th><th className="min-w-40">{METRICS[metric].label}</th>
+                        {cols.filter((c) => c !== metric).map((c) => <th key={c} className="num whitespace-nowrap">{METRICS[c].label}</th>)}</tr></thead>
+                      <tbody>{g.map((s) => (
+                        <tr key={s.class}>
+                          <td className="num font-semibold text-navy-900">{s.rank ?? "—"}</td>
+                          <td><Link href={href({ v: "", k: s.class, s: "", t: String(term) })} className="font-semibold text-navy-700 hover:underline">{s.class}</Link></td>
+                          <td className="num text-muted">{s.n}</td>
+                          <td>
+                            <div className="flex items-center gap-2">
+                              <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-navy-900">{fmtMetric(metric, s[metric])}</span>
+                              <span className="relative h-2.5 flex-1 rounded-full bg-navy-50">
+                                {bar(s[metric]) !== null && <span className={`absolute inset-y-0 left-0 rounded-full ${avg !== null && (s[metric] as number) >= avg ? "bg-navy-600" : "bg-[#e0242b]"}`} style={{ width: `${bar(s[metric])}%` }} />}
+                                {avgPos !== null && <span className="absolute -inset-y-1 w-0.5 bg-kgold" style={{ left: `${avgPos}%` }} title={`Purata KMK ${fmtMetric(metric, avg)}`} />}
+                              </span>
+                            </div>
+                          </td>
+                          {cols.filter((c) => c !== metric).map((c) => <td key={c} className="num tabular-nums">{fmtMetric(c, s[c])}</td>)}
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-[11px] text-muted">Bar biru: sama atau melepasi purata KMK · merah: di bawah purata · garis kuning: purata KMK. Bar bermula sedikit di bawah kelas terendah supaya beza antara kelas jelas.</p>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (view === "perubahan") {
     const [stuMoves, teachMoves, logs] = await Promise.all([
@@ -181,6 +269,21 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
               order by s.name`, [session, k]),
       q<{ n: number }>(`select count(*)::int n from class_log where session = $1 and (class = $2 or old_value = $2)`, [session, k]),
     ]);
+    // Performance of this class this semester (all subjects), ranked within its sistem, and both semesters' places
+    const [st1, st2, journey, watch, canProfile] = await Promise.all([
+      classStats(session, 1), (hasT2 || teachT2) ? classStats(session, 2) : Promise.resolve([] as ClassStat[]),
+      classJourney(session, term, k), studentsToWatch(session, term, k), seesSubjectProfile(user, session, k),
+    ]);
+    const statsT = term === 2 ? st2 : st1;
+    const rm = defaultMetric(statsT);
+    const me = rankBy(statsT, rm).find((x) => x.class === k);
+    const place = (stats: ClassStat[]) => { const m = defaultMetric(stats); const r = rankBy(stats, m).find((x) => x.class === k); return r?.rank ? `${r.rank} / ${r.of}` : "—"; };
+    const profile = canProfile ? await subjectProfile(session, term, k) : [];
+    const jPoints: JourneyPoint[] = [
+      { label: "TOV", ng: journey.tov, grade: null, mark: null, kind: "tov" },
+      ...(["d1", "d2", "d3"] as const).filter((d) => journey[d] !== null).map((d) => ({ label: d.toUpperCase(), ng: journey[d], grade: null, mark: null, kind: "diag" as const })),
+      ...(journey.pspm !== null ? [{ label: "PSPM", ng: journey.pspm, grade: null, mark: null, kind: "pspm" as const }] : []),
+    ];
     const n1 = studs.filter((r) => r.c1 === k).length, n2 = studs.filter((r) => r.c2 === k).length;
     const out = studs.filter((r) => r.c1 === k && moved(r.c1, r.c2)).length, inn = studs.filter((r) => r.c2 === k && moved(r.c1, r.c2)).length;
     return (
@@ -199,6 +302,60 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
           <div className="stat"><p className="stat-label">Masuk dari kelas lain</p><p className="stat-value">{inn}</p><p className="stat-sub">untuk Sem II</p></div>
         </div>
         <div className="space-y-6">
+          {me && (
+            <Card title={`Prestasi kelas · ${T[term as 1 | 2]}`} className="break-inside-avoid"
+              hint={`Semua subjek pelajar kelas ini. Kedudukan dalam ${SISTEM[me.label] ?? me.label} ikut ${METRICS[rm].label}.`}
+              action={<PrintButton label="PDF" className="no-print !min-h-9 !px-3 text-xs" />}>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Stat label="Kedudukan" value={me.rank ? `${me.rank} / ${me.of}` : "—"} sub={`${T[1]}: ${place(st1)}${st2.length ? ` · ${T[2]}: ${place(st2)}` : ""}`} />
+                <Stat label="Min PNGS" value={fmtMetric("pngs", me.pngs)} sub={`Purata KMK ${fmtMetric("pngs", sistemAverage(statsT, me.label, "pngs"))}`} />
+                <Stat label="% capai sasaran" value={fmtMetric("capai", me.capai)} sub={`Purata KMK ${fmtMetric("capai", sistemAverage(statsT, me.label, "capai"))}`} />
+                <Stat label="% lulus semua" value={fmtMetric("lulus", me.lulus)} sub={`Semua A: ${fmtMetric("alla", me.alla)}`} />
+              </div>
+              {jPoints.some((x) => x.ng !== null) && (
+                <div className="mt-5">
+                  <p className="mb-1 text-sm font-semibold text-navy-900">Perjalanan kelas</p>
+                  <OneJourney s={{ subject: k, points: jPoints, etr1: journey.etr, etr2: null, etr1Grade: journey.etr?.toFixed(2) ?? null, etr2Grade: null, split: null, end1: jPoints.at(-1)!.label }} height={200} />
+                  <p className="text-[11px] text-muted">Min NG kelas bagi semua subjek: TOV, Diagnostik (gred ditukar kepada NG) dan PSPM. Garis putus-putus: min sasaran.</p>
+                </div>
+              )}
+            </Card>
+          )}
+          {canProfile && profile.length > 0 && (
+            <Card title="Profil subjek" className="break-inside-avoid"
+              hint="Min NG kelas bagi setiap subjek berbanding min KMK bagi subjek dan sistem yang sama. Hijau: sama atau melepasi min KMK; merah: di bawah.">
+              <div className="overflow-x-auto">
+                <table className="tbl print-compact">
+                  <thead><tr><th>Subjek</th><th>Pensyarah</th><th className="num">Pelajar</th><th className="num">Min NG kelas</th><th className="num">Min NG KMK</th><th className="num">Beza</th><th className="num">% capai sasaran</th><th className="num">Lonjakan</th></tr></thead>
+                  <tbody>{profile.map((r) => {
+                    const d = r.ng !== null && r.kmk !== null ? Math.round(r.ng * 100) - Math.round(r.kmk * 100) : null;
+                    return (
+                      <tr key={r.subject}>
+                        <td className={`font-semibold ${d === null ? "text-navy-900" : d >= 0 ? "text-[#15803d]" : "text-[#b51c22]"}`}>{r.subject}</td>
+                        <td>{staffList(r.staff)}</td><td className="num text-muted">{r.n}</td>
+                        <td className="num font-semibold tabular-nums">{fmtMetric("ng", r.ng)}</td><td className="num tabular-nums text-muted">{fmtMetric("ng", r.kmk)}</td>
+                        <td className={`num tabular-nums font-semibold ${d === null ? "" : d >= 0 ? "text-[#15803d]" : "text-[#b51c22]"}`}>{d === null ? "—" : `${d > 0 ? "+" : d < 0 ? "−" : "±"}${(Math.abs(d) / 100).toFixed(2)}`}</td>
+                        <td className="num tabular-nums">{fmtMetric("capai", r.capai)}</td><td className="num tabular-nums">{fmtMetric("lj", r.lj)}</td>
+                      </tr>
+                    );
+                  })}</tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+          {watch.length > 0 && (
+            <Card title={`Pelajar perlu perhatian (${watch.length})`} className="break-inside-avoid" hint={`Pelajar kelas ini yang belum capai sasaran dalam dua subjek atau lebih, ${T[term as 1 | 2]}.`}>
+              <div className="overflow-x-auto">
+                <table className="tbl print-compact">
+                  <thead><tr><th>Nama</th><th>No. matrik</th><th className="num">Subjek bawah sasaran</th><th>Gred</th></tr></thead>
+                  <tbody>{watch.map((r) => (
+                    <tr key={r.matric}><td>{studentName(r.matric, r.name)}</td><td className="text-xs tabular-nums text-muted">{r.matric}</td>
+                      <td className="num font-semibold text-[#b51c22]">{r.n}</td><td className="text-sm">{r.subjects}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </Card>
+          )}
           <Card title="Pensyarah" hint="Pensyarah setiap subjek kelas ini.">
             {!teach.length ? <Empty>Tiada pensyarah direkodkan untuk kelas ini.</Empty> : (
               <div className="overflow-x-auto">

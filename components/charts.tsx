@@ -488,7 +488,7 @@ export function JourneyPicker({ all, labels, subjects }: {
   );
 }
 
-function OneJourney({ s, height = 240 }: { s: JourneySubject; height?: number }) {
+export function OneJourney({ s, height = 240 }: { s: JourneySubject; height?: number }) {
   const vals = s.points.map((p) => p.ng).filter((v): v is number => v !== null);
   const lo = Math.min(1.5, ...vals.map((v) => Math.floor((v - 0.2) * 2) / 2));
   const ticks = [0, 1, 1.67, 2, 2.33, 2.67, 3, 3.33, 3.67, 4].filter((t) => t >= lo);
