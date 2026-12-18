@@ -14,7 +14,8 @@ const SHORT: Record<string, string> = { "SDS-1|2": "SDS", "SES-1|2": "SES 1|2", 
 const rowLabel = (c: { class: string; aliran_label: string }) => `${c.class} · ${SHORT[c.aliran_label] ?? c.aliran_label}`.replace(/ /g, "\u00a0"); // no-break spaces: chart labels stay on one line
 import { Card, PrintHeader, Stat, Empty, fmt, Go, Restricted, JumpNav, KekalBars, KekalCell, kekalText } from "@/components/ui";
 import { STAFF_SCOPE_TEXT } from "@/lib/scopeText";
-import { GradeSpread, BenchmarkBars, PrintButton } from "@/components/charts";
+import { GradeSpread, BenchmarkBars, PrintButton, ClassJourneys, type ClassJourneySem, type JourneyPoint } from "@/components/charts";
+import { lecturerClassJourneys } from "@/lib/journey";
 import { matrixAxis, type MatrixCell } from "@/components/GradeMatrix";
 import { LecturerMatrixList } from "@/components/LecturerMatrixList";
 import { StudentResults, etrOk, type StudentRow } from "@/components/StudentResults";
@@ -151,7 +152,8 @@ export default async function LecturerDetail({
      select term, aliran_label, tov_grade tov, grade, count(*)::int n from lr
      where staff_id = $3 and grade is not null group by 1, 2, 3, 4`, [session, 0, me.id]);
 
-  const [summary, classesAll, [cmp], studentsAll, matrixAll, slipAll, bands, scale, awardsAll] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP, lecturerAwards(session, term, me.id)]);
+  const [summary, classesAll, [cmp], studentsAll, matrixAll, slipAll, bands, scale, awardsAll, journeyAll] = await Promise.all([summaryP, classesP, cmpP, studentsP, matrixP, slipP, bandsP, scaleP, lecturerAwards(session, term, me.id),
+    lecturerClassJourneys(user, session, me.id)]);
   const awards = awardsAll.filter(hasAward);
   // System filter (SDS / SES / Keseluruhan) applied to everything below the name card
   const sysOf = (label: string) => (label.startsWith("SDS") ? "SDS" : "SES");
@@ -173,6 +175,29 @@ export default async function LecturerDetail({
     return [...m.values()];
   });
   const mxAxis = matrixAxis(mx);
+  // Perjalanan gred per kelas: both semesters whatever PSPM semester is picked; follows the sistem filter
+  const journeyRows = journeyAll.filter((r) => inSys(r.aliran_label));
+  const journeySems: ClassJourneySem[] = ([1, 2] as const).map((t) => {
+    const rows = journeyRows.filter((r) => r.term === t);
+    const [a, b] = t === 1 ? ["I", "III"] : ["II", "IV"];
+    const has34 = rows.some((r) => r.aliran_label === "SES-3|4"), hasOther = rows.some((r) => r.aliran_label !== "SES-3|4");
+    const steps = ([["TOV", "tov", "tov"], ["D1", "d1", "diag"], ["D2", "d2", "diag"], ["D3", "d3", "diag"], ["PSPM", "pspm", "pspm"]] as const)
+      .filter(([, k]) => k !== "d3" || rows.some((r) => r.d3.n > 0));   // D3 only when a class has D3 marks this semester
+    return {
+      title: `Semester ${has34 && hasOther ? `${a} / ${b}` : has34 ? b : a}`,
+      labels: steps.map(([l]) => l),
+      classes: rows.map((r) => ({
+        key: `${r.class}|${r.subject}|${r.aliran_label}`, label: `${r.class} · ${r.subject} · ${SHORT[r.aliran_label] ?? r.aliran_label}`, n: r.n, etr: r.etr,
+        points: steps.map(([label, k, kind]): JourneyPoint => ({ label, ng: r[k].ng, grade: null, mark: null, kind, n: r[k].n, of: r.n })),
+      })),
+    };
+  });
+  const journeyCard = journeyRows.length > 0 && (
+    <Card id="perjalanan" className="mt-6 print:mt-4 print:break-inside-auto" title="Perjalanan gred"
+      hint="Min NG setiap kelas dari TOV ke D1, D2, D3 dan PSPM, bagi kedua-dua semester (tidak berubah dengan pilihan PSPM semester di atas).">
+      <ClassJourneys sems={journeySems} />
+    </Card>
+  );
   const termName = (t: number) => (t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV");
   const cur = summary.filter((s) => s.term === term);
   const curN = cur.reduce((a, s) => a + s.n, 0);
@@ -241,7 +266,7 @@ export default async function LecturerDetail({
         <PrintButton ghost label="Download profil" className="col-span-2 min-h-9 px-2 py-1.5 text-[13px] leading-tight sm:whitespace-nowrap sm:px-3 sm:text-sm" />
       </div>
 
-      {!cur.length ? <div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div> : (
+      {!cur.length ? <><div className="mt-6"><Empty>Tiada keputusan bagi kelas pensyarah ini untuk {termName(term)}.</Empty></div>{journeyCard}</> : (
         <>
           <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5 print:mt-4 print:grid-cols-5">
             {(() => {
@@ -300,7 +325,7 @@ export default async function LecturerDetail({
           })()}
 
           <JumpNav items={[
-            { id: "carta", label: "Prestasi" }, { id: "kelas", label: "Kelas" }, { id: "sasaran", label: "TOV vs sasaran" },
+            { id: "carta", label: "Prestasi" }, { id: "kelas", label: "Kelas" }, ...(journeyCard ? [{ id: "perjalanan", label: "Perjalanan gred" }] : []), { id: "sasaran", label: "TOV vs sasaran" },
             { id: "matriks", label: "Matriks gred" }, { id: "keputusan", label: "Keputusan pelajar" },
           ]} />
           <div id="carta" className="grid scroll-mt-16 gap-6 lg:grid-cols-2 print:mt-4 print:grid-cols-2 print:gap-4">
@@ -426,6 +451,8 @@ export default async function LecturerDetail({
               </div>
             )}
           </Card>
+
+          {journeyCard}
 
           <Card id="sasaran" className="mt-6 print:mt-4 print:break-inside-auto" title="TOV vs SASARAN vs PSPM">
             <PdpSlip slips={buildSlips(slip, bands, scale, term)} semester={termName(term)} />

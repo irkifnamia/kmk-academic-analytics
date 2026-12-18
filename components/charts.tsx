@@ -442,7 +442,8 @@ export function LonjakanKekal({ points, xRef, yRef, xLabel = "Lonjakan min (NG P
   );
 }
 
-export type JourneyPoint = { label: string; ng: number | null; grade: string | null; mark: number | null; kind: "tov" | "diag" | "pspm" };
+/** n / of: class averages (Perjalanan gred per kelas): how many of the class's students the mean counts. */
+export type JourneyPoint = { label: string; ng: number | null; grade: string | null; mark: number | null; kind: "tov" | "diag" | "pspm"; n?: number; of?: number };
 export type JourneySubject = { subject: string; points: JourneyPoint[]; etr1: number | null; etr2: number | null; etr1Grade: string | null; etr2Grade: string | null; split: string | null; end1: string };
 
 /**
@@ -513,7 +514,9 @@ export function OneJourney({ s, height = 240 }: { s: JourneySubject; height?: nu
           return (
             <div style={{ ...tooltipStyle, background: "#fff", padding: "6px 10px" }}>
               <p className="font-semibold text-navy-900">{p.label}</p>
-              <p className="text-muted">{p.grade ?? "—"}{p.ng !== null ? ` · ${p.ng.toFixed(2)}` : ""}{p.mark !== null ? ` · markah ${p.mark}%` : ""}</p>
+              {p.n !== undefined
+                ? <p className="text-muted">{p.ng !== null ? `Min NG ${p.ng.toFixed(2)} · ${p.n}/${p.of} pelajar` : "Belum ada"}</p>
+                : <p className="text-muted">{p.grade ?? "—"}{p.ng !== null ? ` · ${p.ng.toFixed(2)}` : ""}{p.mark !== null ? ` · markah ${p.mark}%` : ""}</p>}
             </div>
           );
         }} />
@@ -526,5 +529,74 @@ export function OneJourney({ s, height = 240 }: { s: JourneySubject; height?: nu
           }} />
       </LineChart>
     </ResponsiveContainer>
+  );
+}
+
+const CLASS_COLORS = ["#3b47b0", "#c99000", "#e0242b", "#1b2266", "#2a9d8f", "#8f5bd6", "#6e79cc", "#d9730d"];
+
+/** One semester, every class: one line per class over TOV, D1–D3 and PSPM (class mean NG). */
+function ClassLines({ labels, rows }: { labels: string[]; rows: { key: string; label: string; points: JourneyPoint[] }[] }) {
+  const data = labels.map((l, i) => ({ label: l, ...Object.fromEntries(rows.map((r) => [r.key, r.points[i]?.ng ?? null])) }));
+  const vals = rows.flatMap((r) => r.points.map((p) => p.ng)).filter((v): v is number => v !== null);
+  const lo = Math.min(1.5, ...vals.map((v) => Math.floor((v - 0.2) * 2) / 2));
+  return (
+    <ResponsiveContainer width="100%" height={230}>
+      <LineChart data={data} margin={{ left: -12, right: 24, top: 12, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} padding={{ left: 16, right: 16 }} interval={0} />
+        <YAxis domain={[lo, 4]} ticks={[0, 1, 1.67, 2, 2.33, 2.67, 3, 3.33, 3.67, 4].filter((t) => t >= lo)} tick={tick} axisLine={false} tickLine={false} tickFormatter={(v) => Number(v).toFixed(2)} />
+        <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v === null || v === undefined ? "—" : Number(v).toFixed(2), rows.find((r) => r.key === n)?.label ?? n]} />
+        {rows.map((r, i) => (
+          <Line key={r.key} dataKey={r.key} name={r.key} stroke={CLASS_COLORS[i % CLASS_COLORS.length]} strokeWidth={2} connectNulls
+            dot={{ r: 3.5, fill: CLASS_COLORS[i % CLASS_COLORS.length], stroke: "#fff", strokeWidth: 1.5 }} isAnimationActive={motionOK()} animationDuration={dur()} />
+        ))}
+        <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11, color: INK, paddingBottom: 8 }} iconType="circle" iconSize={8}
+          formatter={(v) => rows.find((r) => r.key === v)?.label ?? v} />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+export type ClassJourneySem = {
+  title: string; labels: string[];
+  classes: { key: string; label: string; n: number; etr: number | null; points: JourneyPoint[] }[];
+};
+
+/**
+ * Lecturer profile: Perjalanan gred per kelas, one set per semester. Each set: every class together
+ * (when there is more than one), then each class with its mean sasaran, two per row on a wide screen and in print.
+ */
+export function ClassJourneys({ sems }: { sems: ClassJourneySem[] }) {
+  return (
+    <div className="space-y-6">
+      {sems.map((s) => (
+        <section key={s.title}>
+          <h3 className="text-sm font-bold text-navy-900">{s.title}</h3>
+          {!s.classes.length ? <p className="mt-1 text-sm text-muted">Tiada kelas bagi semester ini.</p> : (
+            <>
+              {s.classes.length > 1 && (
+                <div className="mt-2 break-inside-avoid">
+                  <ClassLines labels={s.labels} rows={s.classes} />
+                  <p className="mt-1 text-[11px] text-muted">Semua kelas: min NG setiap langkah.</p>
+                </div>
+              )}
+              <div className="mt-3 grid gap-x-4 gap-y-4 sm:grid-cols-2 print:grid-cols-2 print:gap-y-3">
+                {s.classes.map((c) => (
+                  <div key={c.key} className="break-inside-avoid">
+                    <p className="text-xs font-semibold text-navy-900">{c.label} <span className="font-normal text-muted">· {c.n} pelajar</span></p>
+                    <OneJourney height={180} s={{ subject: c.label, points: c.points, etr1: c.etr, etr2: null, etr1Grade: c.etr === null ? null : `min ${c.etr.toFixed(2)}`,
+                      etr2Grade: null, split: null, end1: c.points.at(-1)!.label }} />
+                    <p className="mt-0.5 flex flex-wrap gap-x-2.5 text-[11px] tabular-nums text-muted">
+                      {c.points.map((p) => <span key={p.label}>{p.label} <b className="text-navy-900">{p.ng === null ? "—" : p.ng.toFixed(2)}</b></span>)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      ))}
+      <p className="text-[11px] text-muted">Min NG pelajar kelas yang ada gred bagi setiap langkah: TOV, Diagnostik (gred ditukar kepada NG) dan PSPM. Garis putus-putus: min sasaran. Tanda — bermaksud belum ada markah atau gred.</p>
+    </div>
   );
 }

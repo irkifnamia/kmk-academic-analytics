@@ -8,6 +8,7 @@ import type { User, Role } from "./lib/session.ts";
 import { execFileSync } from "node:child_process";
 import { loadTrend, trendChoices } from "./lib/trend.ts";
 import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
+import { lecturerClassJourneys } from "./lib/journey.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
 const S = "2026/2027 (demo)";
@@ -210,6 +211,21 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   check("trend: across sessions follows subjek", [...new Set((await T({ sub: "SK" })).across.map((r) => r.subject))], ["SK"]);
   check("trend: unit and subjek choices from the session", (await trendChoices(S)).map((c) => c.subject), ["DM", "SB", "SK", "SM", "SP"]);
   check("trend: a session with no data gives no choices", (await trendChoices("2025/2026")).length, 0);
+}
+
+// Perjalanan gred per kelas (lecturer profile): class mean NG per step, both semesters, within the viewer's resultScope
+{
+  const j = await lecturerClassJourneys(U.ADM, S, 4);   // SKA teaches SK in class A and class B, both semesters
+  const key = (r: (typeof j)[number]) => `${r.term}|${r.class}|${r.subject}`;
+  check("journey: SKA has SK A and B in both semesters", j.map(key), ["1|A|SK", "1|B|SK", "2|A|SK", "2|B|SK"]);
+  const a1 = j.find((r) => key(r) === "1|A|SK")!, b1 = j.find((r) => key(r) === "1|B|SK")!, b2 = j.find((r) => key(r) === "2|B|SK")!;
+  check("journey: class A PSPM I mean of A, A, A", [a1.pspm.ng?.toFixed(2), a1.pspm.n, a1.n], ["4.00", 3, 3]);
+  check("journey: class B D1 counts the one mark only", [b1.d1.n, b1.d2.n, b1.d2.ng], [1, 0, null]);
+  check("journey: class B Sem II TOV is the PSPM I mean", b2.tov.ng?.toFixed(2), b1.pspm.ng?.toFixed(2));
+  check("journey: sasaran only from students with a TOV", b1.etr === null || b1.tov.n > 0, true);
+  // Follows resultScope; today every signed-in user sees every result (lib/students.ts), so another lecturer's view is the same
+  check("journey: follows resultScope (all results open today)", (await lecturerClassJourneys(U.SMA, S, 4)).map(key), j.map(key));
+  check("journey: a lecturer with no classes has none", (await lecturerClassJourneys(U.ADM, S, 1)).length, 0);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty
