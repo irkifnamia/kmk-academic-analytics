@@ -25,6 +25,12 @@ const SECTIONS = [
 ] as const;
 
 type Group = { class: string; aliran: string; label: string };
+/** Min PNG and interpretasi for one set of students (SES, SDS or all of them). */
+export type MinPart = {
+  key: "SES" | "SDS" | "KESELURUHAN"; n: number;
+  mTov: number | null; mEtr: number | null; mAct: number | null; lonjak: number | null;
+  iTov: string; iEtr: string; iAct: string; band: Band | null;
+};
 export type SlipData = {
   subject: string; paper: string; unit: string; n: number; semesters: number[];
   /** Students with no TOV yet (not counted in TOV or SASARAN), and where their TOV should come from */
@@ -37,6 +43,8 @@ export type SlipData = {
   max: number; lo: number; hi: number;
   mTov: number | null; mEtr: number | null; mAct: number | null; lonjak: number | null;
   iTov: string; iEtr: string; iAct: string; band: Band | null;
+  /** Interpretasi tables in slip order: SES, SDS, KESELURUHAN. A subject with one sistem only has just KESELURUHAN. */
+  parts: MinPart[];
 };
 
 /** Everything the slip shows, per subject. SES 3|4 classes sit in semester term + 2. */
@@ -63,10 +71,18 @@ export function buildSlips(rows: SlipRow[], bands: Band[], scale: Scale[], term:
     }));
     const all = tables.flatMap((t) => t.rows.flatMap((r) => Object.values(r.counts)));
     const present = GRADES.map((g, i) => (tables.some((t) => t.rows.some((r) => r.counts[g])) ? i : -1)).filter((i) => i >= 0);
-    const withTov = rs.filter((r) => r.tov_ng !== null && r.ng !== null);
-    const a = avg(withTov.map((r) => r.ng)), t = avg(withTov.map((r) => r.tov_ng));
-    const lonjak = a !== null && t !== null ? a - t : null;
-    const mTov = avg(rs.map((r) => r.tov_ng)), mEtr = avg(rs.map((r) => r.etr_ng)), mAct = avg(rs.map((r) => r.ng));
+    // Min PNG, interpretasi and lonjakan of a set of students (lonjakan only over students with both TOV and PSPM)
+    const minOf = (key: MinPart["key"], xs: SlipRow[]): MinPart => {
+      const withTov = xs.filter((r) => r.tov_ng !== null && r.ng !== null);
+      const a = avg(withTov.map((r) => r.ng)), t = avg(withTov.map((r) => r.tov_ng));
+      const lonjak = a !== null && t !== null ? a - t : null;
+      const mTov = avg(xs.map((r) => r.tov_ng)), mEtr = avg(xs.map((r) => r.etr_ng)), mAct = avg(xs.map((r) => r.ng));
+      return { key, n: xs.length, mTov, mEtr, mAct, lonjak, iTov: interp(mTov), iEtr: interp(mEtr), iAct: interp(mAct), band: bandOf(lonjak) };
+    };
+    const ses = rs.filter((r) => r.aliran_label.startsWith("SES")), sds = rs.filter((r) => r.aliran_label.startsWith("SDS"));
+    const whole = minOf("KESELURUHAN", rs);
+    const parts = ses.length && sds.length ? [minOf("SES", ses), minOf("SDS", sds), whole] : [whole];
+    const { mTov, mEtr, mAct, lonjak } = whole;
     return {
       subject, paper: rs.find((r) => r.paper)?.paper ?? subject, unit: rs.find((r) => r.unit)?.unit ?? "", n: rs.length,
       noTov: rs.filter((r) => r.tov_grade === null).length,
@@ -77,7 +93,7 @@ export function buildSlips(rows: SlipRow[], bands: Band[], scale: Scale[], term:
         return sds && ses ? "Sistem Dua & Empat Semester" : ses ? "Sistem Empat Semester" : "Sistem Dua Semester";
       })(),
       groups, tables, max: Math.max(1, ...all), lo: Math.min(...present), hi: Math.max(...present),
-      mTov, mEtr, mAct, lonjak, iTov: interp(mTov), iEtr: interp(mEtr), iAct: interp(mAct), band: bandOf(lonjak),
+      mTov, mEtr, mAct, lonjak, iTov: whole.iTov, iEtr: whole.iEtr, iAct: whole.iAct, band: whole.band, parts,
     };
   });
 }
@@ -130,26 +146,31 @@ export function PdpSlip({ slips, semester }: { slips: SlipData[]; semester: stri
                 </div>
               ))}
             </div>
-            <table className="slip mt-4 w-full text-center text-xs">
-              <thead>
-                <tr><th rowSpan={2} className="text-left">Min<span className="hidden sm:inline print:inline"> keseluruhan</span></th><th>TOV</th><th>Sasaran</th>
-                  <th><span className="sm:hidden print:hidden">Capai</span><span className="hidden sm:inline print:inline">Pencapaian</span></th>
-                  <th><span className="sm:hidden print:hidden">Lonjak</span><span className="hidden sm:inline print:inline">Lonjakan</span></th></tr>
-                <tr className="text-[10px]"><th>Min PNG</th><th>Min PNG</th><th>Min PNG</th><th>Band</th></tr>
-              </thead>
-              <tbody>
-                <tr className="text-sm font-bold text-navy-900 tabular-nums">
-                  <td className="text-left text-xs font-normal text-muted">Nilai</td>
-                  <td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td><td>{f2(d.mAct)}</td>
-                  <td>{d.band?.code ?? "—"} <span className="block text-xs font-normal text-muted sm:inline print:inline">({d.lonjak === null ? "—" : `${d.lonjak >= 0 ? "+" : "−"}${Math.abs(d.lonjak).toFixed(2)}`})</span></td>
-                </tr>
-                <tr className="font-semibold">
-                  <td className="text-left text-xs font-normal text-muted">Interpretasi</td>
-                  <td>{d.iTov}</td><td>{d.iEtr}</td><td>{d.iAct}</td>
-                  <td className={d.band && d.band.min_score >= 0.33 ? "text-navy-700" : d.band && d.band.min_score < 0 ? "text-kred-700" : ""}>{d.band?.label ?? "—"}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div className="mt-4 space-y-3">
+              {d.parts.map((m) => (
+                <table key={m.key} className="slip w-full text-center text-xs">
+                  <thead>
+                    <tr><th rowSpan={2} className="text-left">Min{m.key === "KESELURUHAN" ? <span className="hidden sm:inline print:inline"> keseluruhan</span> : ` ${m.key}`}
+                      {d.parts.length > 1 && <span className="block text-[10px] font-normal text-muted">{m.n} pelajar</span>}</th><th>TOV</th><th>Sasaran</th>
+                      <th><span className="sm:hidden print:hidden">Capai</span><span className="hidden sm:inline print:inline">Pencapaian</span></th>
+                      <th><span className="sm:hidden print:hidden">Lonjak</span><span className="hidden sm:inline print:inline">Lonjakan</span></th></tr>
+                    <tr className="text-[10px]"><th>Min PNG</th><th>Min PNG</th><th>Min PNG</th><th>Band</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr className="text-sm font-bold text-navy-900 tabular-nums">
+                      <td className="text-left text-xs font-normal text-muted">Nilai</td>
+                      <td>{f2(m.mTov)}</td><td>{f2(m.mEtr)}</td><td>{f2(m.mAct)}</td>
+                      <td>{m.band?.code ?? "—"} <span className="block text-xs font-normal text-muted sm:inline print:inline">({m.lonjak === null ? "—" : `${m.lonjak >= 0 ? "+" : "−"}${Math.abs(m.lonjak).toFixed(2)}`})</span></td>
+                    </tr>
+                    <tr className="font-semibold">
+                      <td className="text-left text-xs font-normal text-muted">Interpretasi</td>
+                      <td>{m.iTov}</td><td>{m.iEtr}</td><td>{m.iAct}</td>
+                      <td className={m.band && m.band.min_score >= 0.33 ? "text-navy-700" : m.band && m.band.min_score < 0 ? "text-kred-700" : ""}>{m.band?.label ?? "—"}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              ))}
+            </div>
           </div>
         );
       })}
@@ -173,7 +194,7 @@ export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: Sli
       </div>
     );
   return (
-    <article className={`official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0 ${d.groups.length > 4 ? "slip-dense" : ""}`}>
+    <article className={`official-slip mx-auto max-w-[190mm] bg-white px-6 py-8 text-black sm:px-10 print:max-w-none print:p-0 ${d.groups.length > 4 || d.parts.length > 1 ? "slip-dense" : ""}`}>
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/kmk-logo.png" alt="Logo Kolej Matrikulasi Kedah" width={64} height={64} loading="eager" className="mx-auto h-16 w-16" />
@@ -213,25 +234,31 @@ export function OfficialSlip({ d, name, session, kind = "pencapaian" }: { d: Sli
         <p className="mt-3 text-xs">Nota: {d.noTov} daripada {d.n} pelajar belum ada TOV{src} dan tidak dikira dalam TOV dan SASARAN{plan ? "" : " serta lonjakan"}.</p>
       )}
 
-      {plan ? (
-        <table className="official mt-8 w-full text-center text-sm">
-          <tbody>
-            <tr><td rowSpan={3} className="w-[34%]">MIN KESELURUHAN</td><td>TOV</td><td>SASARAN</td></tr>
-            <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td></tr>
-            <tr className="font-bold"><td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td></tr>
-            <tr><td>INTERPRETASI</td><td className="font-bold">{d.iTov}</td><td className="font-bold">{d.iEtr}</td></tr>
-          </tbody>
-        </table>
-      ) : (
-      <table className="official mt-8 w-full text-center text-sm">
-        <tbody>
-          <tr><td rowSpan={3} className="w-[22%]">MIN KESELURUHAN</td><td>TOV</td><td>SASARAN</td><td>PENCAPAIAN</td><td>LONJAKAN</td></tr>
-          <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td><td>MIN PNG</td><td>Gred</td></tr>
-          <tr className="font-bold"><td>{f2(d.mTov)}</td><td>{f2(d.mEtr)}</td><td>{f2(d.mAct)}</td><td>{d.band?.code ?? "—"}</td></tr>
-          <tr><td>INTERPRETASI</td><td className="font-bold">{d.iTov}</td><td className="font-bold">{d.iEtr}</td><td className="font-bold">{d.iAct}</td><td className="font-bold">{d.band?.label ?? "—"}</td></tr>
-        </tbody>
-      </table>
-      )}
+      {/* Interpretasi: SES, SDS and KESELURUHAN when the subject has both sistem, else KESELURUHAN only */}
+      <div className="slip-min mt-8 space-y-3">
+        {d.parts.map((m) => {
+          const label = `MIN ${m.key}`;
+          return plan ? (
+            <table key={m.key} className="official w-full text-center text-sm">
+              <tbody>
+                <tr><td rowSpan={3} className="w-[34%]">{label}{d.parts.length > 1 && <span className="block text-xs">({m.n} pelajar)</span>}</td><td>TOV</td><td>SASARAN</td></tr>
+                <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td></tr>
+                <tr className="font-bold"><td>{f2(m.mTov)}</td><td>{f2(m.mEtr)}</td></tr>
+                <tr><td>INTERPRETASI</td><td className="font-bold">{m.iTov}</td><td className="font-bold">{m.iEtr}</td></tr>
+              </tbody>
+            </table>
+          ) : (
+            <table key={m.key} className="official w-full text-center text-sm">
+              <tbody>
+                <tr><td rowSpan={3} className="w-[22%]">{label}{d.parts.length > 1 && <span className="block text-xs">({m.n} pelajar)</span>}</td><td>TOV</td><td>SASARAN</td><td>PENCAPAIAN</td><td>LONJAKAN</td></tr>
+                <tr className="font-bold"><td>MIN PNG</td><td>MIN PNG</td><td>MIN PNG</td><td>Gred</td></tr>
+                <tr className="font-bold"><td>{f2(m.mTov)}</td><td>{f2(m.mEtr)}</td><td>{f2(m.mAct)}</td><td>{m.band?.code ?? "—"}</td></tr>
+                <tr><td>INTERPRETASI</td><td className="font-bold">{m.iTov}</td><td className="font-bold">{m.iEtr}</td><td className="font-bold">{m.iAct}</td><td className="font-bold">{m.band?.label ?? "—"}</td></tr>
+              </tbody>
+            </table>
+          );
+        })}
+      </div>
     </article>
   );
 }
