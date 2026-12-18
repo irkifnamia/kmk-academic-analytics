@@ -15,7 +15,7 @@ const sign = (v: number | null) => (v === null ? "—" : Math.round(v * 100) ===
 const n2 = (v: number | null) => (v === null ? "—" : v.toFixed(2));
 
 /**
- * JK XPRO checking table: every lecturer in scope with the figures behind each award, sortable,
+ * JK XPRO checking table: every lecturer in scope with the figures behind each award, sortable (default: lecturer name),
  * and the classes that make up each row on tap.
  */
 export function XproCheck({ rows, kinds, names, colors }: { rows: CheckRow[]; kinds: string[]; names: Record<string, string>; colors: Record<string, string> }) {
@@ -29,13 +29,18 @@ export function XproCheck({ rows, kinds, names, colors }: { rows: CheckRow[]; ki
     { id: "lj", label: "Lonjakan", num: true, get: (r) => r.lonjakan },
     { id: "rank", label: "Kedudukan (jurusan)", get: (r) => r.rank },
   ];
-  const [sort, setSort] = useState<{ id: string; dir: 1 | -1 }>({ id: "sub", dir: 1 });
+  // Opens by lecturer full name (A to Z), then subject and sistem; Pensyarah and Subjek each break ties with the other.
+  const [sort, setSort] = useState<{ id: string; dir: 1 | -1 }>({ id: "who", dir: 1 });
   const [open, setOpen] = useState<Set<string>>(new Set());
   const sorted = useMemo(() => {
     const c = cols.find((x) => x.id === sort.id)!;
+    const byName = (a: CheckRow, b: CheckRow) => a.name.localeCompare(b.name, "ms", { sensitivity: "base" }) || a.code.localeCompare(b.code);
+    const bySub = (a: CheckRow, b: CheckRow) => a.subject.localeCompare(b.subject) || a.sistemOrder - b.sistemOrder;
     return [...rows].sort((a, b) => {
+      if (sort.id === "who") return (byName(a, b) || bySub(a, b)) * sort.dir;
+      if (sort.id === "sub") return (bySub(a, b) || byName(a, b)) * sort.dir;
       const x = c.get(a), y = c.get(b);
-      if (x === y) return a.subject.localeCompare(b.subject) || a.sistemOrder - b.sistemOrder || a.rank - b.rank;
+      if (x === y) return bySub(a, b) || a.rank - b.rank || byName(a, b);
       if (x === null) return 1; if (y === null) return -1;
       return (x < y ? -1 : 1) * sort.dir;
     });
@@ -46,7 +51,7 @@ export function XproCheck({ rows, kinds, names, colors }: { rows: CheckRow[]; ki
     <th key={c.id} className={c.num ? "num" : c.id === "who" ? "sticky left-0 z-[1] bg-[#f5f6fb] text-left" : "text-left"}>
       <button type="button" onClick={() => setSort((s) => ({ id: c.id, dir: s.id === c.id ? (s.dir === 1 ? -1 : 1) : c.num && c.id !== "rank" ? -1 : 1 }))}
         className="inline-flex items-center gap-1 whitespace-nowrap hover:text-navy-900" aria-label={`Susun ikut ${c.label}`}>
-        {c.label}<span className="text-[10px]">{sort.id === c.id ? (sort.dir === 1 ? "▲" : "▼") : ""}</span>
+        {c.label}<span className={`text-[10px] ${sort.id === c.id ? "" : "text-muted opacity-60"}`}>{sort.id === c.id ? (sort.dir === 1 ? "▲" : "▼") : "↕"}</span>
       </button>
     </th>
   );

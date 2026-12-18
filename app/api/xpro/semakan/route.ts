@@ -32,6 +32,9 @@ export async function GET(req: NextRequest) {
     { header: "Lonjakan", key: "lj", width: 9 }, { header: "Band", key: "band", width: 6 }, { header: "Kedudukan Sapphire (jurusan)", key: "rank", width: 30 },
     ...kinds.map((k) => ({ header: AWARD_NAME[k], key: k, width: k === "sapphire" ? 26 : 10 })),
   ];
+  // Same order as the table opens in: lecturer full name, then subject and sistem.
+  const byName = (a: { name: string; code: string }, b: { name: string; code: string }) => a.name.localeCompare(b.name, "ms", { sensitivity: "base" }) || a.code.localeCompare(b.code);
+  rows.sort((a, b) => byName(a, b) || a.subject.localeCompare(b.subject) || SISTEM_ORDER.indexOf(a.aliran_label) - SISTEM_ORDER.indexOf(b.aliran_label));
   for (const r of rows) {
     ws.addRow({
       code: r.code, name: r.name, unit: r.unit, subject: r.subject, sistem: SISTEM[r.aliran_label], n: r.n,
