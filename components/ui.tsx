@@ -164,20 +164,18 @@ export const fmt = {
   },
 };
 
-/** Kekal A for a card or a table cell: a % only from 5 TOV A students, otherwise the count. */
+/** Kekal A for a card or a table cell: a % whenever there is at least one TOV A student. */
 export function kekalText(kekal: number | null | undefined, tova: number | null | undefined) {
   if (!tova) return "—";
-  return tova >= 5 ? `${Math.round((100 * Number(kekal)) / tova)}%` : `${kekal}/${tova}`;
+  return `${Math.round((100 * Number(kekal)) / tova)}%`;
 }
 export function KekalCell({ kekal, tova }: { kekal: number; tova: number }) {
   if (!tova) return <span className="text-muted">—</span>;
-  return tova >= 5
-    ? <span className="whitespace-nowrap"><b>{Math.round((100 * kekal) / tova)}%</b> <span className="text-xs text-muted">{kekal}/{tova}</span></span>
-    : <span className="whitespace-nowrap">{kekal}/{tova}</span>;
+  return <span className="whitespace-nowrap"><b>{Math.round((100 * kekal) / tova)}%</b> <span className="text-xs text-muted">{kekal}/{tova}</span></span>;
 }
 
 /**
- * Kekal A per row as plain bars (prints exactly as on screen). Rows with fewer than 5 TOV A students show the count only.
+ * Kekal A per row as plain bars (prints exactly as on screen), with the % and the count. Rows with no TOV A student say so.
  * The thin mark on each bar is the KMK % for the same subject and programme.
  */
 export function KekalBars({ rows }: { rows: { label: string; kekal: number; tova: number; kmk: number | null; strong?: boolean }[] }) {
@@ -189,7 +187,7 @@ export function KekalBars({ rows }: { rows: { label: string; kekal: number; tova
       </div>
       <div className="space-y-2">
         {rows.map((r) => {
-          const pct = r.tova >= 5 ? (100 * r.kekal) / r.tova : null;
+          const pct = r.tova > 0 ? (100 * r.kekal) / r.tova : null;
           return (
             <div key={r.label} className="grid grid-cols-[132px_1fr_4.5rem] items-center gap-2 text-xs">
               <span className={`truncate text-right ${r.strong ? "font-bold text-navy-900" : "text-muted"}`} title={r.label}>{r.label}</span>

@@ -395,7 +395,7 @@ export function PrintButton({ label = "Simpan PDF", className = "", ghost = fals
 
 export type LKPoint = { key: string; label: string; sub: string; x: number; y: number; mine?: boolean };
 /**
- * Lonjakan (across) against % Kekal A (up), one dot per lecturer × subject with at least 5 TOV A students.
+ * Lonjakan (across) against % Kekal A (up), one dot per lecturer × subject with at least one TOV A student.
  * Dashed lines are the KMK means, splitting the plane into four groups.
  */
 export function LonjakanKekal({ points, xRef, yRef, xLabel = "Lonjakan min (NG PSPM − NG TOV)", refNote = "Garis putus = min KMK" }: {

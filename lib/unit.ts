@@ -52,9 +52,8 @@ const WHERE = `v.session = $1 and v.term = $2 and v.unit = $3 and ${anyOf("v.ali
 const args = (s: Scope) => [s.session, s.term, s.unit, s.sis, s.sub, s.jur];
 const BM = `left join benchmark bm on bm.session = v.session and bm.term = v.term and bm.aliran_label = v.aliran_label and bm.subject = v.subject`;
 
-/** Kekal A: students who started at TOV A and kept A in the exam. A % is only meaningful from 5 TOV A students. */
+/** Kekal A: students who started at TOV A and kept A in the exam. A % is shown for any group with at least one TOV A student. */
 export const KEKAL = `count(*) filter (where v.tov_grade = 'A')::int tova, count(*) filter (where v.tov_grade = 'A' and v.grade = 'A')::int kekal`;
-export const KEKAL_MIN = 5;
 export type Kekal = { tova: number; kekal: number };
 
 export type Measures = Kekal & {
@@ -121,8 +120,7 @@ export async function loadUnit(s: Scope, user: User) {
     // Lecturers' PSPM results pooled over every class they teach in the selection (podium: names shown to celebrate)
     q<PodiumRow>(
       `select st.id, st.code, st.name, count(*)::int n, round(avg(v.ng), 2) ng, round(avg(v.score), 2) score,
-              case when count(*) filter (where v.tov_grade = 'A') >= ${KEKAL_MIN}
-                   then round(100.0 * avg((v.grade = 'A')::int) filter (where v.tov_grade = 'A'), 1) end kekal
+              round(100.0 * avg((v.grade = 'A')::int) filter (where v.tov_grade = 'A'), 1) kekal
        from v_result v
        join teaching tc on tc.session = v.session and tc.term = v.term and tc.class = v.class and tc.subject = v.subject
        join staff st on st.id = tc.staff_id and st.active

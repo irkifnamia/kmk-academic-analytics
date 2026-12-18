@@ -350,7 +350,7 @@ export default async function LecturerDetail({
                   })()] : []),
                 ]} />
             </Card>
-            <Card title="Kekal A" hint="Pelajar TOV A yang kekal A dalam PSPM. Peratus hanya bagi kelas dengan sekurang-kurangnya 5 pelajar TOV A.">
+            <Card title="Kekal A" hint="Pelajar TOV A yang kekal A dalam PSPM, dalam peratus dan bilangan bagi setiap kelas.">
               <KekalBars rows={[
                 ...classes.map((c) => ({ label: `${c.class} · ${c.subject} · ${SHORT[c.aliran_label] ?? c.aliran_label}`, kekal: c.kekal, tova: c.tova,
                   kmk: c.kmk_kekal === null ? null : Number(c.kmk_kekal) })),
@@ -409,7 +409,7 @@ export default async function LecturerDetail({
                       <p className="text-sm font-bold tabular-nums text-navy-900">{fmt.sign(c.score)}</p>
                       <p className={`text-[10px] font-semibold tabular-nums ${fmt.tone(c.beza) || "text-muted"}`}>{fmt.sign(c.beza)} vs KMK</p>
                     </div>
-                    <div className="col-span-4 rounded-lg bg-paper py-1 text-[11px] text-muted">Kekal A <b className="text-navy-900">{kekalText(c.kekal, c.tova)}</b>{c.tova >= 5 ? ` (${c.kekal}/${c.tova})` : ""}</div>
+                    <div className="col-span-4 rounded-lg bg-paper py-1 text-[11px] text-muted">Kekal A <b className="text-navy-900">{kekalText(c.kekal, c.tova)}</b>{c.tova > 0 ? ` (${c.kekal}/${c.tova})` : ""}</div>
                   </div>
                 </Link>
               ))}

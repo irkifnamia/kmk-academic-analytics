@@ -201,12 +201,12 @@ export default async function LecturersPage({ searchParams }: { searchParams: Pr
           })()}
 
           {(() => {
-            const pts = rows.filter((r) => r.tova >= 5 && r.beza !== null).map((r) => ({
+            const pts = rows.filter((r) => r.tova > 0 && r.beza !== null).map((r) => ({
               key: r.code, label: `${r.code} · ${r.name}`, sub: `${r.subjects} · ${r.kekal}/${r.tova} kekal A`, x: Number(r.beza), y: (100 * r.kekal) / r.tova,
             }));
             return pts.length > 1 && (
               <Card className="mt-6" title="Lonjakan dan Kekal A"
-                hint="Setiap titik ialah seorang pensyarah (sekurang-kurangnya 5 pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.">
+                hint="Setiap titik ialah seorang pensyarah yang mempunyai pelajar TOV A. Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.">
                 <LonjakanKekal points={pts} xRef={0} yRef={kmk?.pct_kekal == null ? null : Number(kmk.pct_kekal)}
                   xLabel="Beza lonjakan (berbanding KMK, subjek dan program sama)" refNote="Garis putus = KMK" />
               </Card>

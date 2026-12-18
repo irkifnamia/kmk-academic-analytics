@@ -198,8 +198,8 @@ export default async function GuidePage() {
             <p>Pelajar yang bermula dengan TOV A sudah berada di gred tertinggi, jadi lonjakan terbaik mereka ialah 0. Kelas atau pensyarah dengan ramai pelajar TOV A akan kelihatan mempunyai lonjakan rendah walaupun semua pelajar itu kekal A. <b>Kekal A</b> menilai tugas sebenar bagi pelajar ini: mengekalkan A mereka.</p>
             <Formula>% Kekal A = bilangan pelajar TOV A yang mendapat A dalam PSPM ÷ bilangan pelajar TOV A × 100</Formula>
             <dl className="space-y-2">
-              <Term t="Bilangan sahaja">Peratus hanya dipaparkan apabila terdapat sekurang-kurangnya 5 pelajar TOV A. Jika kurang, hanya bilangan dipaparkan (contohnya 3/4), supaya 1 daripada 1 tidak kelihatan seperti 100%.</Term>
-              <Term t="Podium Kekal A">Di halaman Unit, pensyarah dengan % Kekal A tertinggi (sekurang-kurangnya 5 pelajar TOV A). Ramai pensyarah sering seri pada 100%, jadi nama dipaparkan dalam grid dengan bilangan pensyarah di atas kad.</Term>
+              <Term t="Peratus dan bilangan">Peratus dipaparkan bagi setiap kelas atau pensyarah yang mempunyai sekurang-kurangnya seorang pelajar TOV A, bersama bilangannya (contohnya 50% 1/2). Kelas tanpa pelajar TOV A ditandakan &quot;tiada TOV A&quot;. Bagi kumpulan kecil, rujuk bilangan juga kerana 1 daripada 1 sudah menjadi 100%.</Term>
+              <Term t="Podium Kekal A">Di halaman Unit, pensyarah dengan % Kekal A tertinggi (semua pensyarah yang mempunyai pelajar TOV A). Ramai pensyarah sering seri pada 100%, jadi nama dipaparkan dalam grid dengan bilangan pensyarah di atas kad.</Term>
               <Term t="Carta lonjakan dan Kekal A">Setiap titik ialah seorang pensyarah. Garis putus ialah min KMK. Kanan atas: lonjakan dan Kekal A tinggi. Kiri atas: lonjakan rendah tetapi berjaya mengekalkan A, biasanya kelas dengan ramai pelajar TOV A.</Term>
             </dl>
             <Eg>Kelas dengan 30 pelajar, 24 daripadanya TOV A. 22 daripada 24 mendapat A dalam PSPM. Kekal A = 22/24 = 92%, walaupun lonjakan min kelas hanya +0.05.</Eg>

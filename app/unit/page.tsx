@@ -97,7 +97,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
   // Same P1, P2 … numbering as the PSPM lecturer table
   let hid = 0;
   const pName = new Map(lp.map((r) => [r.subject + r.id, r.visible ? `${r.code} · ${r.name}` : `P${++hid}`]));
-  const lkPoints = lp.filter((r) => r.tova >= 5 && r.score !== null).map((r) => ({
+  const lkPoints = lp.filter((r) => r.tova > 0 && r.score !== null).map((r) => ({
     key: r.subject + r.id, label: pName.get(r.subject + r.id)!, sub: `${r.subject} · ${r.classes} kelas · ${r.kekal}/${r.tova} kekal A`,
     x: Number(r.score), y: (100 * r.kekal) / r.tova, mine: r.id === user.id,
   }));
@@ -165,7 +165,7 @@ export default async function UnitPage({ searchParams }: { searchParams: Promise
 
           {lkPoints.length > 0 && (
             <Card title="Lonjakan dan Kekal A pensyarah" className="mt-6"
-              hint={`Setiap titik ialah seorang pensyarah bagi satu subjek (sekurang-kurangnya ${5} pelajar TOV A). Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.${lecNote}`}>
+              hint={`Setiap titik ialah seorang pensyarah bagi satu subjek yang mempunyai pelajar TOV A. Lonjakan rendah tidak semestinya lemah jika Kekal A tinggi.${lecNote}`}>
               <LonjakanKekal points={lkPoints} xRef={hasP && kmk.score !== null ? Number(kmk.score) : null} yRef={hasP && kmk.pct_kekal !== null ? Number(kmk.pct_kekal) : null} />
             </Card>
           )}
