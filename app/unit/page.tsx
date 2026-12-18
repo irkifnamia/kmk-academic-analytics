@@ -432,6 +432,8 @@ const PODIUM_BAR_MAX = 2;
  * Top three lecturers (by PSPM min NG, lonjakan or Kekal A). Names shown to celebrate.
  * Drawn as a podium (2nd · 1st · 3rd) while each place holds at most PODIUM_BAR_MAX names; when ties crowd a place
  * (common for Kekal A, where many lecturers reach 100%), each place becomes a row with its names in a grid.
+ * In that layout each place folds (native <details>, so it works by tap and keyboard): the row with badge, value and
+ * count stays visible; a place with more than PODIUM_BAR_MAX names starts folded, smaller places start open.
  * The count of lecturers on the podium sits at the top of the card.
  */
 function Podium({ title, scope, places, fmtv, hasP }: {
@@ -451,20 +453,24 @@ function Podium({ title, scope, places, fmtv, hasP }: {
     <Card title={title} hint={<>Tahniah! <b className="font-semibold text-navy-900">{scope}</b></>}
       action={show ? <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-900"><span className="tabular-nums">{total}</span> pensyarah</span> : undefined}>
       {!show ? <p className="text-sm text-muted">Podium dipaparkan selepas keputusan PSPM keluar.</p> : crowded ? (
-        <div className="@container space-y-4">
+        <div className="@container space-y-3">
           {places.map((pl) => {
             const st = PLACE[pl.place as 1 | 2 | 3];
             return (
-              <div key={pl.place}>
-                <div className="mb-2.5 flex items-center gap-2">
-                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${st.base}`} aria-label={`Tempat ${st.label}`}>{pl.place}</span>
+              <details key={pl.place} className="group" open={pl.who.length <= PODIUM_BAR_MAX || undefined}>
+                <summary className="-mx-1.5 flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-paper focus-visible:outline-2 focus-visible:outline-navy-700 [&::-webkit-details-marker]:hidden">
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${st.base}`}><span className="sr-only">Tempat {st.label}: </span>{pl.place}</span>
                   <span className="text-lg font-bold tabular-nums text-navy-900">{fmtv(pl.value)}</span>
                   <span className="text-xs text-muted"><span className="tabular-nums">{pl.who.length}</span> pensyarah</span>
-                </div>
-                <div className="grid grid-cols-3 gap-x-2 gap-y-3 @sm:grid-cols-4 @xl:grid-cols-5 @2xl:grid-cols-6">
+                  <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-medium text-navy-700">
+                    <span className="group-open:hidden">Lihat nama</span><span className="hidden group-open:inline">Tutup</span>
+                    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 transition-transform group-open:rotate-180"><path fill="currentColor" d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4Z" /></svg>
+                  </span>
+                </summary>
+                <div className="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-3 @sm:grid-cols-4 @xl:grid-cols-5 @2xl:grid-cols-6">
                   {pl.who.map((w) => person(w, st.ring))}
                 </div>
-              </div>
+              </details>
             );
           })}
         </div>
