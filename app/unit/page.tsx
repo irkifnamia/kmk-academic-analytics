@@ -433,7 +433,7 @@ const PODIUM_BAR_MAX = 2;
  * Drawn as a podium (2nd · 1st · 3rd) while each place holds at most PODIUM_BAR_MAX names; when ties crowd a place
  * (common for Kekal A, where many lecturers reach 100%), each place becomes a row with its names in a grid.
  * In that layout each place folds (native <details>, so it works by tap and keyboard): the row with badge, value and
- * count stays visible; a place with more than PODIUM_BAR_MAX names starts folded, smaller places start open.
+ * count stays visible; every place starts folded.
  * The count of lecturers on the podium sits at the top of the card.
  */
 function Podium({ title, scope, places, fmtv, hasP }: {
@@ -457,7 +457,7 @@ function Podium({ title, scope, places, fmtv, hasP }: {
           {places.map((pl) => {
             const st = PLACE[pl.place as 1 | 2 | 3];
             return (
-              <details key={pl.place} className="group" open={pl.who.length <= PODIUM_BAR_MAX || undefined}>
+              <details key={pl.place} className="group">
                 <summary className="-mx-1.5 flex cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-paper focus-visible:outline-2 focus-visible:outline-navy-700 [&::-webkit-details-marker]:hidden">
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${st.base}`}><span className="sr-only">Tempat {st.label}: </span>{pl.place}</span>
                   <span className="text-lg font-bold tabular-nums text-navy-900">{fmtv(pl.value)}</span>
