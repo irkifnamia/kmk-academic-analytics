@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { requireUser, pageSession } from "@/lib/session";
 import { classStats, rankBy, defaultMetric, sistemAverage, METRICS, fmtMetric, type Metric, type ClassStat,
-  seesSubjectProfile, subjectProfile, classJourney, studentsToWatch, CLASS_GROUP_ORDER, groupName, groupOf, groupsIn } from "@/lib/classPerf";
+  seesSubjectProfile, subjectProfile, classJourney, studentsToWatch, CLASS_GROUP_ORDER, groupName, groupOf, groupsIn,
+  prestasiSubjects, sessionJurusan } from "@/lib/classPerf";
+import { pick, picks } from "@/lib/multi";
+import { JURUSAN_ORDER, jur } from "@/lib/awards";
 import MultiSelect from "@/components/MultiSelect";
 import { PrintButton, OneJourney, type JourneyPoint } from "@/components/charts";
 import { SISTEM_ORDER } from "@/lib/awards";
@@ -18,8 +21,8 @@ export const metadata = { title: "Kelas" };
  * No results are shown, so every user sees every class. The Perubahan view lists class changes between semesters
  * (read from enrolment and teaching) and within a semester (class_log, written by uploads and corrections).
  */
-type Search = { session?: string; s?: string; k?: string; v?: string; t?: string; m?: string; sis?: string };
-type Stu = { matric: string; name: string; c1: string | null; c2: string | null; label: string | null; aliran: string | null };
+type Search = { session?: string; s?: string; k?: string; v?: string; t?: string; m?: string; sis?: string; sub?: string; jur?: string };
+type Stu = { matric: string; name: string; c1: string | null; c2: string | null; label: string | null; aliran: string | null; jurusan?: string | null };
 type Log = { id: string; term: number; kind: string; matric: string | null; name: string | null; class: string; subject: string | null; old_value: string | null; new_value: string | null; changed_at: string; source: string | null };
 
 const T = { 1: "Sem I / III", 2: "Sem II / IV" } as const;
@@ -48,8 +51,24 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
     !!c && (await q<{ x: number }>(`select 1 x from enrolment where session = $1 and class = $2 union select 1 from teaching where session = $1 and class = $2 limit 1`, [session, c])).length > 0;
   const k = (sp.k ?? "").trim().toUpperCase() || ((await classExists(search)) ? search : "");
 
+  // Filters (Prestasi kelas and Cari kelas): Subjek, Sistem (class groups), Jurusan, Semester.
+  // Prestasi kelas: subjects the user may see per class (prestasiSubjects); Cari kelas shows no results, so every subject taught.
+  const filtered = view === "prestasi" || (view === "kelas" && !k);
+  const [subjOpts, jurHere] = view === "perubahan" ? [[], []] : await Promise.all([
+    view === "prestasi" ? prestasiSubjects(user, session)
+      : q<{ subject: string }>(`select distinct subject from teaching where session = $1 order by 1`, [session]).then((r) => r.map((x) => x.subject)),
+    sessionJurusan(session),
+  ]);
+  const jurOpts = [...JURUSAN_ORDER.filter((j) => jurHere.includes(j)), ...jurHere.filter((j) => !JURUSAN_ORDER.includes(j)).sort()];
+  const fSub = pick(sp.sub, subjOpts), fSis = pick(sp.sis, CLASS_GROUP_ORDER), fJur = pick(sp.jur, jurOpts);
+  const subP = picks(fSub), sisP = picks(fSis), jurP = picks(fJur);
+  // Semester on Cari kelas: empty = both semesters side by side
+  const sem = sp.t === "1" ? 1 : sp.t === "2" && (hasT2 || teachT2 || has.e2 || has.t2) ? 2 : 0;
+  const hasSem2 = hasT2 || teachT2 || has.e2 || has.t2;
+
   const href = (x: Partial<Search>) => {
-    const p = new URLSearchParams({ session, ...(view !== "kelas" ? { v: view } : {}), ...(sp.t ? { t: sp.t } : {}) });
+    const p = new URLSearchParams({ session, ...(view !== "kelas" ? { v: view } : {}), ...(sp.t ? { t: sp.t } : {}),
+      ...(fSub ? { sub: fSub } : {}), ...(fSis ? { sis: fSis } : {}), ...(fJur ? { jur: fJur } : {}) });
     for (const [key, val] of Object.entries(x)) { if (val) p.set(key, val); else p.delete(key); }
     return `/kelas?${p}`;
   };
@@ -72,15 +91,28 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Kelas" sub="Kelas setiap pelajar dan pensyarah setiap subjek bagi Sem I dan Sem II, rekod pertukaran kelas, dan prestasi setiap kelas merentas semua subjek.">
         <Filters>
           <select name="session" defaultValue={session} className="input">{sessions.map((s) => <option key={s}>{s}</option>)}</select>
+          {view !== "kelas" && <input type="hidden" name="v" value={view} />}
+          {k && view === "kelas" && <>
+            <input type="hidden" name="k" value={k} />
+            {fSub && <input type="hidden" name="sub" value={fSub} />}{fSis && <input type="hidden" name="sis" value={fSis} />}{fJur && <input type="hidden" name="jur" value={fJur} />}
+          </>}
+          {view === "kelas" && !k && search && <input type="hidden" name="s" value={search} />}
+          {view === "prestasi" && sp.m && <input type="hidden" name="m" value={sp.m} />}
+          {filtered && <>
+            {subjOpts.length > 0 && <MultiSelect name="sub" value={fSub} all="Semua subjek" label="Subjek" options={subjOpts.map((x) => ({ value: x, label: x }))} />}
+            <MultiSelect name="sis" value={fSis} all="Semua sistem" label="Sistem" options={CLASS_GROUP_ORDER.map((x) => ({ value: x, label: groupName(x) }))} />
+            <MultiSelect name="jur" value={fJur} all="Semua jurusan" label="Jurusan" options={jurOpts.map((x) => ({ value: x, label: jur(x) }))} />
+          </>}
           {(view === "prestasi" || k) && (
-            <select name="t" defaultValue={String(term)} className="input">
+            <select name="t" defaultValue={String(term)} className="input" aria-label="Semester">
               <option value="1">{T[1]}</option>{(hasT2 || teachT2) && <option value="2">{T[2]}</option>}
             </select>
           )}
-          {view !== "kelas" && <input type="hidden" name="v" value={view} />}
-          {k && view === "kelas" && <input type="hidden" name="k" value={k} />}
-          {view === "prestasi" && <>{sp.m && <input type="hidden" name="m" value={sp.m} />}
-            <MultiSelect name="sis" value={sp.sis ?? ""} all="Semua sistem" label="Sistem" options={CLASS_GROUP_ORDER.map((x) => ({ value: x, label: groupName(x) }))} /></>}
+          {view === "kelas" && !k && (
+            <select name="t" defaultValue={sem ? String(sem) : ""} className="input" aria-label="Semester">
+              <option value="">Semua semester</option><option value="1">{T[1]}</option>{hasSem2 && <option value="2">{T[2]}</option>}
+            </select>
+          )}
         </Filters>
       </PageHeader>
       <div className="no-print mb-4 flex">
@@ -96,17 +128,18 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
   );
 
   if (view === "prestasi") {
-    const all = await classStats(session, term);
-    const sisPick = (sp.sis ?? "").split(",").filter((x) => CLASS_GROUP_ORDER.includes(x));
-    const metric: Metric = sp.m && sp.m in METRICS ? (sp.m as Metric) : defaultMetric(all);
+    const all = await classStats(session, term, { subs: subP, jurs: jurP });
     const avail = (Object.keys(METRICS) as Metric[]).filter((m) => all.some((s) => s[m] !== null));
-    const ranked = rankBy(all, metric).filter((s) => !sisPick.length || sisPick.includes(s.label));
+    const metric: Metric = sp.m && sp.m in METRICS && avail.includes(sp.m as Metric) ? (sp.m as Metric) : defaultMetric(all);
+    const ranked = rankBy(all, metric).filter((s) => !sisP.length || sisP.includes(s.label));
+    // With a subject or jurusan chosen, ranks and averages cover only that choice
+    const avgName = subP.length || jurP.length ? "Purata pilihan" : "Purata KMK";
     const groups = groupsIn(ranked.map((s) => s.label));
     const vals = (l: string) => ranked.filter((s) => s.label === l && s[metric] !== null).map((s) => s[metric] as number);
     const maxOf = (l: string) => (vals(l).length ? Math.max(...vals(l)) : 0);
     const minOf = (l: string) => (vals(l).length ? Math.min(...vals(l)) : 0);
-    const mHref = (m: Metric) => href({ m, k: "", s: "", ...(sp.sis ? { sis: sp.sis } : {}) });
-    const dl = `/api/kelas?${new URLSearchParams({ session, t: String(term), m: metric, ...(sp.sis ? { sis: sp.sis } : {}) })}`;
+    const mHref = (m: Metric) => href({ m, k: "", s: "" });
+    const dl = `/api/kelas?${new URLSearchParams({ session, t: String(term), m: metric, ...(fSis ? { sis: fSis } : {}), ...(fSub ? { sub: fSub } : {}), ...(fJur ? { jur: fJur } : {}) })}`;
     const cols: Metric[] = ["pngs", "p35", "p40", "lulus", "capai", "ng", "lj", "alla", "tov", "d1", "d2", "d3"].filter((m) => avail.includes(m as Metric)) as Metric[];
     return (
       <>
@@ -122,7 +155,14 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
           </span>
           <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } .kp-rank { width: 100%; } .kp-rank th, .kp-rank td { padding: 3px 5px !important; font-size: 9.5px !important; line-height: 1.25; white-space: nowrap; } .kp-rank thead { display: table-header-group; } .kp-rank tr { break-inside: avoid; } }`}</style>
         </div>
-        {!ranked.length ? <Card><Empty>Tiada kelas untuk sesi dan semester ini.</Empty></Card> : (
+        {(subP.length > 0 || jurP.length > 0) && (
+          <p className="mb-4 text-xs text-muted">
+            Ditapis: {[subP.length ? `subjek ${subP.join(", ")}` : "", jurP.length ? `jurusan ${jurP.map(jur).join(", ")}` : ""].filter(Boolean).join(" · ")}.
+            {" "}Kedudukan dan purata dikira dengan {subP.length ? "subjek" : "pelajar"} pilihan sahaja.
+            {subP.length > 0 && " PNGS merangkumi semua subjek, jadi ukuran PNGS tidak dipaparkan."}
+          </p>
+        )}
+        {!ranked.length ? <Card><Empty>Tiada kelas untuk {subP.length || sisP.length || jurP.length ? "pilihan penapis ini" : "sesi dan semester ini"}.</Empty></Card> : (
           <div className="space-y-6">
             {groups.map((l) => {
               const g = ranked.filter((s) => s.label === l).sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.class.localeCompare(b.class));
@@ -133,7 +173,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
               const avgPos = avg !== null ? bar(avg) : null;
               return (
                 <Card key={l} title={`${groupName(l)} · ${g.length} kelas`} className="print:break-inside-auto"
-                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. Purata KMK ${groupName(l)}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.${l.includes("+") ? " Semua pelajar kelas dikira." : ` Kelas campuran turut disenaraikan, dikira dengan pelajar ${groupName(l)} sahaja.`}`}>
+                  hint={`Disusun ikut ${METRICS[metric].label}, ${T[term as 1 | 2]}. ${avgName} ${groupName(l)}: ${fmtMetric(metric, avg)}. Kelas dengan nilai sama berkongsi kedudukan.${l.includes("+") ? " Semua pelajar kelas dikira." : ` Kelas campuran turut disenaraikan, dikira dengan pelajar ${groupName(l)} sahaja.`}`}>
                   <div className="overflow-x-auto print:overflow-visible">
                     <table className="tbl kp-rank">
                       <thead><tr><th className="num">#</th><th>Kelas</th><th className="num">Pelajar</th><th className="min-w-40">{METRICS[metric].label}</th>
@@ -148,7 +188,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
                               <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-navy-900">{fmtMetric(metric, s[metric])}</span>
                               <span className="relative h-2.5 flex-1 rounded-full bg-navy-50">
                                 {bar(s[metric]) !== null && <span className={`absolute inset-y-0 left-0 rounded-full ${avg !== null && (s[metric] as number) >= avg ? "bg-navy-600" : "bg-[#e0242b]"}`} style={{ width: `${bar(s[metric])}%` }} />}
-                                {avgPos !== null && <span className="absolute -inset-y-1 w-0.5 bg-kgold" style={{ left: `${avgPos}%` }} title={`Purata KMK ${fmtMetric(metric, avg)}`} />}
+                                {avgPos !== null && <span className="absolute -inset-y-1 w-0.5 bg-kgold" style={{ left: `${avgPos}%` }} title={`${avgName} ${fmtMetric(metric, avg)}`} />}
                               </span>
                             </div>
                           </td>
@@ -157,7 +197,7 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
                       ))}</tbody>
                     </table>
                   </div>
-                  <p className="mt-2 text-[11px] text-muted">Bar biru: sama atau melepasi purata KMK · merah: di bawah purata · garis kuning: purata KMK. Bar bermula sedikit di bawah kelas terendah supaya beza antara kelas jelas.</p>
+                  <p className="mt-2 text-[11px] text-muted">Bar biru: sama atau melepasi {avgName.toLowerCase()} · merah: di bawah purata · garis kuning: {avgName.toLowerCase()}. Bar bermula sedikit di bawah kelas terendah supaya beza antara kelas jelas.</p>
                 </Card>
               );
             })}
@@ -245,6 +285,8 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
   const searchBox = (
     <form className="mb-6 flex gap-2">
       <input type="hidden" name="session" value={session} />
+      {fSub && <input type="hidden" name="sub" value={fSub} />}{fSis && <input type="hidden" name="sis" value={fSis} />}
+      {fJur && <input type="hidden" name="jur" value={fJur} />}{sem > 0 && <input type="hidden" name="t" value={String(sem)} />}
       <div className="relative flex-1">
         <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input name="s" defaultValue={search || k} placeholder="Kelas, nama atau no. matrik pelajar, kod atau nama pensyarah, atau subjek" className="input pl-9" />
@@ -401,28 +443,96 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
     );
   }
 
+  // Every class, with how many students each semester
+  const classes = await q<{ class: string; label: string | null; n1: number; n2: number; out: number; inn: number; subj: number;
+                            jurs: string | null; s1: string | null; s2: string | null; tt1: boolean; tt2: boolean }>(
+    `with e as (select e1.matric, e1.class c1, e2.class c2, e1.aliran from enrolment e1
+                left join enrolment e2 on e2.session = e1.session and e2.term = 2 and e2.matric = e1.matric
+                where e1.session = $1 and e1.term = 1
+                union all
+                select e2.matric, null, e2.class, e2.aliran from enrolment e2
+                where e2.session = $1 and e2.term = 2 and not exists (select 1 from enrolment x where x.session = $1 and x.term = 1 and x.matric = e2.matric)),
+          k as (select c1 class from e where c1 is not null union select c2 from e where c2 is not null
+                union select class from teaching where session = $1)
+     select k.class,
+            (select string_agg(distinct a.label, '+' order by a.label) from e join aliran a on a.code = e.aliran where e.c1 = k.class or e.c2 = k.class) label,
+            (select count(*) from e where e.c1 = k.class)::int n1,
+            (select count(*) from e where e.c2 = k.class)::int n2,
+            (select count(*) from e where e.c1 = k.class and e.c2 is not null and e.c2 <> k.class)::int out,
+            (select count(*) from e where e.c2 = k.class and e.c1 is not null and e.c1 <> k.class)::int inn,
+            (select count(distinct subject) from teaching t where t.session = $1 and t.class = k.class)::int subj,
+            (select string_agg(distinct a.jurusan, ',') from e join aliran a on a.code = e.aliran where e.c1 = k.class or e.c2 = k.class) jurs,
+            (select string_agg(distinct subject, ',') from teaching t where t.session = $1 and t.class = k.class and t.term = 1) s1,
+            (select string_agg(distinct subject, ',') from teaching t where t.session = $1 and t.class = k.class and t.term = 2) s2,
+            exists (select 1 from teaching t where t.session = $1 and t.class = k.class and t.term = 1) tt1,
+            exists (select 1 from teaching t where t.session = $1 and t.class = k.class and t.term = 2) tt2
+     from k order by k.class`, [session]);
+  // Which classes pass the filters (Subjek, Sistem, Jurusan, Semester). Search results use the same test.
+  const meta = new Map(classes.map((r) => [r.class, r]));
+  const anyFilter = subP.length > 0 || sisP.length > 0 || jurP.length > 0 || sem > 0;
+  const list = (v: string | null) => (v ? v.split(",") : []);
+  const inTerm = (r: (typeof classes)[number], t: number) => (t === 1 ? r.n1 > 0 || r.tt1 : r.n2 > 0 || r.tt2);
+  /** useSub: false where the subject is checked on its own (a lecturer's subject × class list). */
+  const classOk = (c: string | null, useSub = true) => {
+    if (!c) return false;
+    if (!anyFilter) return true;
+    const r = meta.get(c);
+    if (!r) return false;
+    if (sisP.length && !sisP.includes(r.label ?? "")) return false;
+    if (jurP.length && !list(r.jurs).some((j) => jurP.includes(j))) return false;
+    if (sem && !inTerm(r, sem)) return false;
+    const subs = sem === 1 ? list(r.s1) : sem === 2 ? list(r.s2) : [...list(r.s1), ...list(r.s2)];
+    if (useSub && subP.length && !subs.some((x) => subP.includes(x))) return false;
+    return true;
+  };
+  const filterNote = anyFilter
+    ? [subP.length ? `subjek ${subP.join(", ")}` : "", sisP.length ? `sistem ${sisP.map(groupName).join(", ")}` : "",
+       jurP.length ? `jurusan ${jurP.map(jur).join(", ")}` : "", sem ? T[sem as 1 | 2] : ""].filter(Boolean).join(" · ")
+    : "";
+
+
   // Search: students, lecturers and subjects
   if (search) {
     const like = `%${search}%`;
-    const [studs, staff, subj] = await Promise.all([
-      q<Stu>(`select s.matric, s.name, e1.class c1, e2.class c2, a.label, coalesce(e1.aliran, e2.aliran) aliran
+    const [studsAll, staffAll, subjAll] = await Promise.all([
+      q<Stu>(`select s.matric, s.name, e1.class c1, e2.class c2, a.label, coalesce(e1.aliran, e2.aliran) aliran, a.jurusan
               from student s
               left join enrolment e1 on e1.session = $1 and e1.term = 1 and e1.matric = s.matric
               left join enrolment e2 on e2.session = $1 and e2.term = 2 and e2.matric = s.matric
               left join aliran a on a.code = coalesce(e1.aliran, e2.aliran)
               where (e1.matric is not null or e2.matric is not null) and (s.matric ilike $2 || '%' or s.name ilike $3)
-              order by s.name limit ${LIMIT}`, [session, search, like]),
+              order by s.name limit ${anyFilter ? 3000 : LIMIT}`, [session, search, like]),
       q<{ code: string; name: string; unit: string | null; t1: string | null; t2: string | null }>(
         `select s.code, s.name, s.unit,
                 string_agg(t.subject || ' ' || t.class, ', ' order by t.subject, t.class) filter (where t.term = 1) t1,
                 string_agg(t.subject || ' ' || t.class, ', ' order by t.subject, t.class) filter (where t.term = 2) t2
          from staff s join teaching t on t.staff_id = s.id and t.session = $1
-         where upper(s.code) = $2 or s.name ilike $3 group by s.code, s.name, s.unit order by s.name limit ${LIMIT}`, [session, search, like]),
+         where upper(s.code) = $2 or s.name ilike $3 group by s.code, s.name, s.unit order by s.name limit ${anyFilter ? 1000 : LIMIT}`, [session, search, like]),
       q<{ class: string; l1: string | null; l2: string | null }>(
         `select t.class, string_agg(s.code, ', ' order by s.code) filter (where t.term = 1) l1,
                 string_agg(s.code, ', ' order by s.code) filter (where t.term = 2) l2
          from teaching t join staff s on s.id = t.staff_id where t.session = $1 and upper(t.subject) = $2 group by 1 order by 1`, [session, search]),
     ]);
+    // Filters: a student by their own sistem and jurusan and their class(es) in the semester chosen;
+    // a lecturer's subject × class list and a subject's classes by the class filters
+    const studs = studsAll.filter((r) => {
+      const cs = sem === 1 ? [r.c1] : sem === 2 ? [r.c2] : [r.c1, r.c2];
+      if (!cs.some(Boolean)) return false;
+      if (sisP.length && !sisP.some((g) => g.split("+").includes(r.label ?? ""))) return false;
+      if (jurP.length && !jurP.includes(r.jurusan ?? "")) return false;
+      if (subP.length) {
+        const pairs: [string | null, 1 | 2][] = sem === 1 ? [[r.c1, 1]] : sem === 2 ? [[r.c2, 2]] : [[r.c1, 1], [r.c2, 2]];
+        if (!pairs.some(([c, t]) => { const m = c ? meta.get(c) : undefined; return !!m && list(t === 1 ? m.s1 : m.s2).some((x) => subP.includes(x)); })) return false;
+      }
+      return true;
+    }).slice(0, LIMIT);
+    const keep = (v: string | null, t: number) => {
+      if (!v || (sem && sem !== t)) return null;
+      const out = v.split(", ").filter((x) => { const [sb, c] = x.split(" "); return (!subP.length || subP.includes(sb)) && classOk(c, false); });
+      return out.length ? out.join(", ") : null;
+    };
+    const staff = staffAll.map((r) => ({ ...r, t1: keep(r.t1, 1), t2: keep(r.t2, 2) })).filter((r) => !anyFilter || r.t1 || r.t2).slice(0, LIMIT);
+    const subj = subjAll.filter((r) => classOk(r.class, false));
     const classChips = (list: string | null) => list
       ? <span className="flex flex-wrap gap-1">{list.split(", ").map((x) => { const [sb, c] = x.split(" "); return (
           <Link key={x} href={href({ k: c, s: "" })} className="chip bg-white text-navy-800 ring-1 ring-line hover:bg-navy-50">{sb} {c}</Link>); })}</span>
@@ -433,7 +543,8 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
         {header}
         {searchBox}
         <div className="space-y-6">
-          {none && <Card><Empty>Tiada kelas, pelajar, pensyarah atau subjek sepadan dengan &quot;{search}&quot; dalam sesi {session}.</Empty></Card>}
+          {filterNote && <p className="text-xs text-muted">Ditapis: {filterNote}.</p>}
+          {none && <Card><Empty>Tiada kelas, pelajar, pensyarah atau subjek sepadan dengan &quot;{search}&quot; dalam sesi {session}{anyFilter ? " bagi penapis dipilih" : ""}.</Empty></Card>}
           {studs.length > 0 && (
             <Card title="Pelajar" hint={`${studs.length}${studs.length === LIMIT ? `+ (${LIMIT} pertama)` : ""} pelajar sepadan.`}>
               <div className="overflow-x-auto">
@@ -479,37 +590,22 @@ export default async function KelasPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  // Every class, with how many students each semester
-  const classes = await q<{ class: string; label: string | null; n1: number; n2: number; out: number; inn: number; subj: number }>(
-    `with e as (select e1.matric, e1.class c1, e2.class c2, e1.aliran from enrolment e1
-                left join enrolment e2 on e2.session = e1.session and e2.term = 2 and e2.matric = e1.matric
-                where e1.session = $1 and e1.term = 1
-                union all
-                select e2.matric, null, e2.class, e2.aliran from enrolment e2
-                where e2.session = $1 and e2.term = 2 and not exists (select 1 from enrolment x where x.session = $1 and x.term = 1 and x.matric = e2.matric)),
-          k as (select c1 class from e where c1 is not null union select c2 from e where c2 is not null
-                union select class from teaching where session = $1)
-     select k.class,
-            (select string_agg(distinct a.label, '+' order by a.label) from e join aliran a on a.code = e.aliran where e.c1 = k.class or e.c2 = k.class) label,
-            (select count(*) from e where e.c1 = k.class)::int n1,
-            (select count(*) from e where e.c2 = k.class)::int n2,
-            (select count(*) from e where e.c1 = k.class and e.c2 is not null and e.c2 <> k.class)::int out,
-            (select count(*) from e where e.c2 = k.class and e.c1 is not null and e.c1 <> k.class)::int inn,
-            (select count(distinct subject) from teaching t where t.session = $1 and t.class = k.class)::int subj
-     from k order by k.class`, [session]);
+  const shown = classes.filter((r) => classOk(r.class));
   return (
     <>
       {header}
       {searchBox}
-      <Card title="Semua kelas" hint={`${classes.length} kelas. Tekan kelas untuk pelajar dan pensyarahnya.`}>
-        {!classes.length ? <Empty>Tiada kelas untuk sesi ini.</Empty> : (
+      <Card title={anyFilter ? "Kelas dipilih" : "Semua kelas"}
+        hint={anyFilter ? `${shown.length} daripada ${classes.length} kelas. Ditapis: ${filterNote}. Tekan kelas untuk pelajar dan pensyarahnya.` : `${classes.length} kelas. Tekan kelas untuk pelajar dan pensyarahnya.`}>
+        {!shown.length ? <Empty>{classes.length ? "Tiada kelas bagi penapis dipilih." : "Tiada kelas untuk sesi ini."}</Empty> : (
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th>Kelas</th><th>Sistem</th><th className="num">Pelajar {T[1]}</th><th className="num">Pelajar {T[2]}</th><th className="num">Keluar</th><th className="num">Masuk</th><th className="num">Subjek</th></tr></thead>
-              <tbody>{classes.map((r) => (
+              <thead><tr><th>Kelas</th><th>Sistem</th><th>Jurusan</th><th className="num">Pelajar {T[1]}</th><th className="num">Pelajar {T[2]}</th><th className="num">Keluar</th><th className="num">Masuk</th><th className="num">Subjek</th></tr></thead>
+              <tbody>{shown.map((r) => (
                 <tr key={r.class}>
                   <td>{kelasLink(r.class)}</td>
                   <td className="whitespace-nowrap text-muted">{r.label ? groupName(r.label) : ""}</td>
+                  <td className="whitespace-nowrap text-muted">{jurOpts.filter((j) => list(r.jurs).includes(j)).map(jur).join(", ")}</td>
                   <td className="num">{r.n1}</td><td className="num">{has.e2 ? r.n2 : "—"}</td>
                   <td className="num">{r.out || <span className="text-muted">0</span>}</td><td className="num">{r.inn || <span className="text-muted">0</span>}</td>
                   <td className="num">{r.subj}</td>

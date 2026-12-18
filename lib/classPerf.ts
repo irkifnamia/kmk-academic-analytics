@@ -59,9 +59,18 @@ export function fmtMetric(m: Metric, v: number | null | undefined): string {
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const PASS = `('A','A-','B+','B','B-','C+','C')`;
 
-export async function classStats(session: string, term: number): Promise<ClassStat[]> {
+/**
+ * Optional filters for classStats. jurs: only students of these jurusan (classes are counted with those students).
+ * subs: only these subjects' results, Diagnostik and TOV; PNGS covers every subject, so the PNGS figures are left out,
+ * and only classes that take one of the subjects are kept.
+ */
+export type ClassFilter = { subs?: string[]; jurs?: string[] };
+
+export async function classStats(session: string, term: number, f: ClassFilter = {}): Promise<ClassStat[]> {
+  const subs = f.subs?.length ? f.subs : null, jurs = f.jurs?.length ? f.jurs : null;
   const rows = await q<Record<string, unknown>>(
-    `with en as (select e.matric, e.class, a.label from enrolment e join aliran a on a.code = e.aliran where e.session = $1 and e.term = $2),
+    `with en as (select e.matric, e.class, a.label from enrolment e join aliran a on a.code = e.aliran
+                 where e.session = $1 and e.term = $2 and ($3::text[] is null or a.jurusan = any($3::text[]))),
           mix as (select class, string_agg(distinct label, '+' order by label) mk, count(distinct label) nl from en group by 1),
           -- every class sits in one table per sistem of its students (only those students),
           -- and a mixed class also in the combined table (all its students)
@@ -69,7 +78,7 @@ export async function classStats(session: string, term: number): Promise<ClassSt
                 union all select en.class, en.matric, mix.mk from en join mix using (class) where mix.nl > 1),
           r as (select g.grp, v.matric, v.class, v.grade, v.ng, v.tov_ng, v.etr_ng from v_result v
                 join subject s on s.code = v.subject and s.counted
-                join g on g.class = v.class and g.matric = v.matric where v.session = $1 and v.term = $2),
+                join g on g.class = v.class and g.matric = v.matric where v.session = $1 and v.term = $2 and ($4::text[] is null or v.subject = any($4::text[]))),
           k as (select g.class, g.grp, count(distinct g.matric)::int n, bool_or(g.grp = mix.mk) whole from g join mix using (class) group by 1, 2),
           pc as (select class, grp, avg(ng) ng, avg(ng - tov_ng) filter (where tov_ng is not null) lj,
                         count(*) filter (where etr_ng is not null and ng >= etr_ng)::float / nullif(count(*) filter (where etr_ng is not null), 0) capai
@@ -77,16 +86,18 @@ export async function classStats(session: string, term: number): Promise<ClassSt
           ps as (select class, grp, matric, bool_and(grade in ${PASS}) lulus, bool_and(grade = 'A') alla from r group by 1, 2, 3),
           pp as (select class, grp, avg(lulus::int) lulus, avg(alla::int) alla, count(*)::int nres from ps group by 1, 2),
           pg as (select g.class, g.grp, avg(st.pngs) pngs, avg((st.pngs >= 3.5)::int) p35, avg((st.pngs >= 4)::int) p40, count(st.pngs)::int npngs
-                 from g join student_term st on st.session = $1 and st.term = $2 and st.matric = g.matric where st.pngs is not null group by 1, 2),
+                 from g join student_term st on st.session = $1 and st.term = $2 and st.matric = g.matric where st.pngs is not null and $4::text[] is null group by 1, 2),
           dg as (select g.class, g.grp, avg(d.mark) filter (where d.test = 1) d1, avg(d.mark) filter (where d.test = 2) d2, avg(d.mark) filter (where d.test = 3) d3
-                 from v_diag d join g on g.class = d.class and g.matric = d.matric where d.session = $1 and d.term = $2 group by 1, 2),
+                 from v_diag d join g on g.class = d.class and g.matric = d.matric where d.session = $1 and d.term = $2 and ($4::text[] is null or d.subject = any($4::text[])) group by 1, 2),
           tv as (select g.class, g.grp, avg(t.tov_ng) tov from v_roster t join g on g.class = t.class and g.matric = t.matric
-                 where t.session = $1 and t.term = $2 group by 1, 2)
+                 where t.session = $1 and t.term = $2 and ($4::text[] is null or t.subject = any($4::text[])) group by 1, 2)
      select k.class, k.grp label, k.n, k.whole, pg.pngs, pg.p35, pg.p40, coalesce(pg.npngs, 0) npngs, pp.lulus, pc.capai, pc.ng, pc.lj, pp.alla,
             coalesce(pp.nres, 0) nres, tv.tov, dg.d1, dg.d2, dg.d3
      from k left join pc using (class, grp) left join pp using (class, grp) left join pg using (class, grp)
             left join dg using (class, grp) left join tv using (class, grp)
-     order by k.class, k.grp`, [session, term]);
+     where $4::text[] is null or k.class in (select class from teaching where session = $1 and term = $2 and subject = any($4::text[])
+                                              union select class from r union select class from dg union select class from tv)
+     order by k.class, k.grp`, [session, term, jurs, subs]);
   return rows.map((r) => ({
     class: String(r.class), label: String(r.label), whole: Boolean(r.whole), n: Number(r.n), npngs: Number(r.npngs), nres: Number(r.nres),
     pngs: num(r.pngs), p35: num(r.p35), p40: num(r.p40), lulus: num(r.lulus), capai: num(r.capai), ng: num(r.ng), lj: num(r.lj),
@@ -113,9 +124,10 @@ export function rankBy(stats: ClassStat[], m: Metric): ClassStat[] {
   return out;
 }
 
-/** The best figure to rank by for a semester: PNGS once results are in, else the latest Diagnostik, else TOV. */
+/** The best figure to rank by for a semester: PNGS once results are in (Min NG when PNGS is left out, e.g. one subject), else the latest Diagnostik, else TOV. */
 export function defaultMetric(stats: ClassStat[]): Metric {
   if (stats.some((s) => s.pngs !== null)) return "pngs";
+  if (stats.some((s) => s.ng !== null)) return "ng";
   if (stats.some((s) => s.d3 !== null)) return "d3";
   if (stats.some((s) => s.d2 !== null)) return "d2";
   if (stats.some((s) => s.d1 !== null)) return "d1";
@@ -129,6 +141,25 @@ export function sistemAverage(stats: ClassStat[], label: string, m: Metric): num
   const w = (s: ClassStat) => (m.startsWith("p") || m === "pngs" ? s.npngs : s.nres) || s.n;
   const tw = g.reduce((a, s) => a + w(s), 0);
   return tw ? g.reduce((a, s) => a + (s[m] as number) * w(s), 0) / tw : null;
+}
+
+/**
+ * Subjects this user may pick in Prestasi kelas: a class's figures for one subject show how its lecturer did, so this
+ * follows the subject profile and the Unit page. Admin, management, KJ and KU: every counted subject taught that session.
+ * Lecturer: their unit's subjects (as on the Unit page) and subjects they teach. Akses Pelajar: none (no lecturer data).
+ */
+export async function prestasiSubjects(user: User, session: string): Promise<string[]> {
+  if (user.role === "akses_pelajar") return [];
+  const all = ["admin", "management", "ketua_jabatan", "ketua_unit"].includes(user.role);
+  return (await q<{ code: string }>(
+    `select s.code from subject s where s.counted and exists (select 1 from teaching t where t.session = $1 and t.subject = s.code)
+       and ($2::boolean or s.unit = $3 or exists (select 1 from teaching t where t.session = $1 and t.subject = s.code and t.staff_id = $4))
+     order by s.code`, [session, all, user.unit, user.id])).map((r) => r.code);
+}
+
+/** Jurusan with students enrolled in the session, in the usual order. */
+export async function sessionJurusan(session: string): Promise<string[]> {
+  return (await q<{ j: string }>(`select distinct a.jurusan j from enrolment e join aliran a on a.code = e.aliran where e.session = $1`, [session])).map((r) => r.j);
 }
 
 /** Who sees a class's subject profile: management, KJ, KU and admin always; a lecturer only for a class they teach. */
