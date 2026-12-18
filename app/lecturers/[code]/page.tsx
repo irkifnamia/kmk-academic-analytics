@@ -175,7 +175,7 @@ export default async function LecturerDetail({
     return [...m.values()];
   });
   const mxAxis = matrixAxis(mx);
-  // Perjalanan gred per kelas: both semesters whatever PSPM semester is picked; follows the sistem filter
+  // Perjalanan gred per kelas: both semesters whatever PSPM semester is picked; follows the sistem filter; on screen only (not in Download profil)
   const journeyRows = journeyAll.filter((r) => inSys(r.aliran_label));
   const journeySems: ClassJourneySem[] = ([1, 2] as const).map((t) => {
     const rows = journeyRows.filter((r) => r.term === t);
@@ -193,7 +193,7 @@ export default async function LecturerDetail({
     };
   });
   const journeyCard = journeyRows.length > 0 && (
-    <Card id="perjalanan" className="mt-6 print:mt-4 print:break-inside-auto" title="Perjalanan gred"
+    <Card id="perjalanan" className="mt-6 print:hidden" title="Perjalanan gred"
       hint="Min NG setiap kelas dari TOV ke D1, D2, D3 dan PSPM, bagi kedua-dua semester (tidak berubah dengan pilihan PSPM semester di atas).">
       <ClassJourneys sems={journeySems} />
     </Card>

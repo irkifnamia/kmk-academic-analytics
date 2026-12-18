@@ -564,7 +564,7 @@ export type ClassJourneySem = {
 
 /**
  * Lecturer profile: Perjalanan gred per kelas, one set per semester. Each set: every class together
- * (when there is more than one), then each class with its mean sasaran, two per row on a wide screen and in print.
+ * (when there is more than one), then each class with its mean sasaran, two per row on a wide screen.
  */
 export function ClassJourneys({ sems }: { sems: ClassJourneySem[] }) {
   return (
