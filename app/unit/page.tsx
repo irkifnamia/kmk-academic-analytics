@@ -8,7 +8,7 @@ import { SISTEM, SISTEM_ORDER, JURUSAN_ORDER, jur } from "@/lib/awards";
 import { PNGS_BINS, unrestricted } from "@/lib/students";
 import {
   unitChoices, unitSubjects, loadUnit, loadStudents, parseStudentFilter, hasStudentFilter, rankWithin, podium, GRADE_GROUPS,
-  GAB, ST_LABEL, comboOptions, type Scope, type StudentFilter, type JourneyRow, type StudentRow,
+  GAB, ST_LABEL, comboOptions, type Scope, type StudentFilter, type JourneyRow, type StudentRow, type PodiumRow,
 } from "@/lib/unit";
 import { pick, named } from "@/lib/multi";
 import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, Restricted, JumpNav, KekalCell, kekalText, fmt } from "@/components/ui";
@@ -425,26 +425,57 @@ const PLACE = {
 } as const;
 const nice = (n: string) => n.toLowerCase().replace(/(^|[\s'@/-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()).replace(/\b(Bin|Binti|A\/[lp])\b/g, (m) => m.toLowerCase());
 
-/** Top three lecturers (by PSPM min NG or lonjakan), drawn as a podium: 2nd · 1st · 3rd. Names shown to celebrate. */
+/** Most names a podium place may hold before the card switches from podium bars to a grid of places. */
+const PODIUM_BAR_MAX = 2;
+
+/**
+ * Top three lecturers (by PSPM min NG, lonjakan or Kekal A). Names shown to celebrate.
+ * Drawn as a podium (2nd · 1st · 3rd) while each place holds at most PODIUM_BAR_MAX names; when ties crowd a place
+ * (common for Kekal A, where many lecturers reach 100%), each place becomes a row with its names in a grid.
+ * The count of lecturers on the podium sits at the top of the card.
+ */
 function Podium({ title, scope, places, fmtv, hasP }: {
   title: string; scope: string; places: ReturnType<typeof podium>; fmtv: (v: number) => string; hasP: boolean;
 }) {
   const order = [2, 1, 3].map((p) => places.find((x) => x.place === p)).filter(Boolean) as typeof places;
+  const show = hasP && places.length > 0;
+  const total = places.reduce((t, pl) => t + pl.who.length, 0);
+  const crowded = places.some((pl) => pl.who.length > PODIUM_BAR_MAX);
+  const person = (w: PodiumRow, ring: string) => (
+    <div key={w.id} className="flex min-w-0 flex-col items-center text-center">
+      <span className={`grid h-11 w-11 place-items-center rounded-full bg-navy-50 text-xs font-bold text-navy-900 ring-2 ${ring}`}>{w.code}</span>
+      <span className="mt-1 line-clamp-3 text-[11px] leading-tight text-navy-900 sm:text-xs">{nice(w.name)}</span>
+    </div>
+  );
   return (
-    <Card title={title} hint={<>Tahniah! <b className="font-semibold text-navy-900">{scope}</b></>}>
-      {!hasP || !places.length ? <p className="text-sm text-muted">Podium dipaparkan selepas keputusan PSPM keluar.</p> : (
+    <Card title={title} hint={<>Tahniah! <b className="font-semibold text-navy-900">{scope}</b></>}
+      action={show ? <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold text-navy-900"><span className="tabular-nums">{total}</span> pensyarah</span> : undefined}>
+      {!show ? <p className="text-sm text-muted">Podium dipaparkan selepas keputusan PSPM keluar.</p> : crowded ? (
+        <div className="@container space-y-4">
+          {places.map((pl) => {
+            const st = PLACE[pl.place as 1 | 2 | 3];
+            return (
+              <div key={pl.place}>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${st.base}`} aria-label={`Tempat ${st.label}`}>{pl.place}</span>
+                  <span className="text-lg font-bold tabular-nums text-navy-900">{fmtv(pl.value)}</span>
+                  <span className="text-xs text-muted"><span className="tabular-nums">{pl.who.length}</span> pensyarah</span>
+                </div>
+                <div className="grid grid-cols-3 gap-x-2 gap-y-3 @sm:grid-cols-4 @xl:grid-cols-5 @2xl:grid-cols-6">
+                  {pl.who.map((w) => person(w, st.ring))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
         <div className="grid grid-cols-3 items-end gap-2 sm:gap-3">
           {order.map((pl) => {
             const st = PLACE[pl.place as 1 | 2 | 3];
             return (
               <div key={pl.place} className="flex min-w-0 flex-col items-center text-center">
                 <div className="mb-2 flex w-full flex-col items-center gap-2">
-                  {pl.who.map((w) => (
-                    <div key={w.id} className="flex w-full flex-col items-center">
-                      <span className={`grid h-11 w-11 place-items-center rounded-full bg-navy-50 text-xs font-bold text-navy-900 ring-2 ${st.ring}`}>{w.code}</span>
-                      <span className="mt-1 line-clamp-3 text-[11px] leading-tight text-navy-900 sm:text-xs">{nice(w.name)}</span>
-                    </div>
-                  ))}
+                  {pl.who.map((w) => person(w, st.ring))}
                   <span className="text-lg font-bold tabular-nums text-navy-900">{fmtv(pl.value)}</span>
                 </div>
                 <div className={`flex w-full ${st.h} items-start justify-center rounded-t-lg pt-1.5 text-sm font-bold ${st.base}`} aria-label={`Tempat ${st.label}`}>{pl.place}</div>
