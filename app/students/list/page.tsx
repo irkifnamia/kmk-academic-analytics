@@ -40,7 +40,8 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const f = {
     p: pick(sp.p, PROGS), // one or several programs (comma-separated), e.g. from the Peperiksaan histogram
     aliran: /^[A-Z]\d{3}$/.test(sp.aliran ?? "") ? sp.aliran! : "",
-    class: (sp.class ?? "").toUpperCase().slice(0, 12),
+    // one or several classes (comma-joined), e.g. from the PNGS tab on the Kecemerlangan page
+    class: pickIf((sp.class ?? "").toUpperCase(), (x) => x.length <= 12),
     sub: (sp.sub ?? "").toUpperCase().slice(0, 6),
     // one or several grades (comma-joined), e.g. A,A- from a card
     tov: pick(sp.tov, GRADES),
@@ -69,8 +70,9 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     if (st) { f.staff = st.code; staffName = st.name; } else staffDropped = sp.staff.toUpperCase();
   }
   // For a lecturer filtering by a class they do not teach this semester, say so plainly
-  const teachesClass = unrestricted(user) || !f.class ? true : (await q(
-    `select 1 from teaching where session = $1 and term = $2 and class = $3 and staff_id = $4 limit 1`, [session, t, f.class, user.id])).length > 0;
+  const teachesClass = unrestricted(user) || !f.class ? true : (await q<{ n: number }>(
+    `select count(distinct class)::int n from teaching where session = $1 and term = $2 and class = any(string_to_array($3, ',')) and staff_id = $4`,
+    [session, t, f.class, user.id]))[0].n === f.class.split(",").length;
 
   // Shared WHERE over enrolment e / aliran a for the selected semester, plus this user's student scope
   const P: unknown[] = [session, t];
@@ -86,7 +88,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   const unscoped = (sql: string) => sql.replace("__SCOPE__", "($3::int is null or true)").replace("__RSV__", "true").replace("__RSX__", "true");
   if (f.p) w.push(`a.label = any(string_to_array(${add(f.p)}, ','))`);
   if (f.aliran) w.push(`e.aliran = ${add(f.aliran)}`);
-  if (f.class) w.push(`e.class = ${add(f.class)}`);
+  if (f.class) w.push(`e.class = any(string_to_array(${add(f.class)}, ','))`);
   if (f.jur) w.push(`a.jurusan = any(string_to_array(${add(f.jur)}, ','))`);
   // Student × subject rows: a subject, or a row filter (grade, TOV, band, Sasaran) across every subject, or the TOV roster
   const rowMode = !!(f.sub || f.tov || f.grade || f.band || f.etr || f.src || f.notov);
@@ -159,7 +161,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     f.notov && { label: "Tiada TOV", drop: { notov: undefined } },
     f.p && { label: named(f.p, (x) => SHORT[x]), drop: { p: "" } },
     f.aliran && { label: `Aliran ${f.aliran}`, drop: { aliran: "" } },
-    f.class && { label: `Kelas ${f.class}`, drop: { class: "" } },
+    f.class && { label: `Kelas ${many(f.class)}`, drop: { class: "" } },
     f.staff && { label: `${f.staff} · ${staffName}`, drop: { staff: "" } },
     f.tov && { label: `TOV ${many(f.tov)}`, drop: { tov: "" } },
     f.grade && { label: `PSPM ${many(f.grade)}`, drop: { grade: "" } },
@@ -224,7 +226,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
       {isLect && (statsHidden || n < nAll || staffDropped) && (
         <ScopeNote className="mb-4">
           {!teachesClass
-            ? <>Anda tidak mengajar kelas <b>{f.class}</b>, jadi nama pelajar tidak dipaparkan.</>
+            ? <>Anda tidak mengajar kelas <b>{many(f.class)}</b>, jadi nama pelajar tidak dipaparkan.</>
             : n === 0
             ? <>Tiada pelajar anda dalam senarai ini. {statsHidden
                 ? <>Senarai ini ada {nAll === 1 ? "seorang" : "kurang daripada " + MIN_GROUP} pelajar lain di KMK, jadi jumlah dan min tidak dipaparkan supaya keputusan pelajar itu tidak dapat diteka.</>

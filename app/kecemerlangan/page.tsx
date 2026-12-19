@@ -8,10 +8,14 @@ import { pick, picks } from "@/lib/multi";
 import { GroupedBars } from "@/components/charts";
 import RankTabs from "@/components/RankTabs";
 import { PROG_COLOR, GRADE_COLOR } from "@/components/palette";
+import { PageTabs } from "@/components/PageTabs";
+import { PngsTab } from "@/components/PngsTab";
+import { loadPngsTab } from "@/lib/pngsTab";
+import { listHref, type ListFilter } from "@/lib/links";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kecemerlangan" };
-type Search = { tab?: string; session?: string; t?: string; sis?: string; prog?: string; combo?: string; cls?: string; basis?: string; nmsub?: string; jab?: string; unit?: string; jur?: string };
+type Search = { view?: string; tab?: string; session?: string; t?: string; sis?: string; prog?: string; combo?: string; cls?: string; basis?: string; nmsub?: string; jab?: string; unit?: string; jur?: string };
 
 const LIGHT = new Set(["B", "B-", "B+"]);
 const SHOW = 300;
@@ -73,8 +77,10 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
 
   const sp = await searchParams;
   const session = await pageSession(sp.session);
-  const { sessions, hasT2 } = await sessionMeta(session);
+  const { sessions, hasT2, hasStudentT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
+  // Two tabs: Gabungan gred (first, the page's own analysis) and PNGS (as on the PSPM page). "tab" is taken by the student list below.
+  const view = sp.view === "pngs" ? "pngs" : "gabungan";
   const f: Filter = parseFilter(sp as Record<string, string | string[] | undefined>);
   const [all, viewer, seen] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan"), seenResults(session, term, user)]);
   const choices = await unitChoices(viewer);
@@ -95,8 +101,8 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const named = namedList(list, f, seen);
   const nearNamed = namedNear(nearShown, seen);
 
-  const qs = (p: Partial<Filter & { t: string; session: string; tab: string }>, hash = "") => {
-    const v = { session, t: String(term), ...f, ...p } as Record<string, string>;
+  const qs = (p: Partial<Filter & { t: string; session: string; tab: string; view: string }>, hash = "") => {
+    const v = { session, t: String(term), ...f, view: view === "pngs" ? "pngs" : "", ...p } as Record<string, string>;
     return `?${new URLSearchParams(Object.fromEntries(Object.entries(v).filter(([, x]) => x))).toString()}${hash}`;
   };
   const dl = (list: "all" | "near") => (fmt: string) => fmt === "pdf"
@@ -131,6 +137,15 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const basisLabel = f.basis === "tov" ? "TOV" : "PSPM";
   const exam = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
 
+  // PNGS tab: the same students as the Gabungan gred tab (this page's filters and the viewer's scope), figures as on the PSPM page
+  const stTerm = hasStudentT2 ? term : 1;
+  const sem = term === 1 ? "Sem I / III" : "Sem II / IV";
+  const pngsSem = term === 1 || !hasStudentT2 ? "Sem I / III" : "Sem II / IV";
+  const pngs = view === "pngs" && base.length
+    ? await loadPngsTab((t) => `st.session = $1 and ${t} and st.matric = any($2::text[])`, [session, base.map((p) => p.matric)], stTerm) : null;
+  // "Lihat pelajar" opens the student list with the same filters (the list keeps the viewer's own scope)
+  const pngsList: ListFilter = { session, t: stTerm, p: f.sis || (f.prog ? sistems.join(",") : ""), jur: f.jur, unit: units?.join(","), class: f.cls };
+
   return (
     <>
       <PageHeader title="Kecemerlangan"
@@ -147,11 +162,21 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           <MultiSelect name="jur" value={f.jur} all="Semua jurusan" label="Jurusan" options={jurusans.map((j) => ({ value: j, label: j }))} />
           <MultiSelect name="cls" value={f.cls} all="Semua kelas" label="Kelas" options={classes.map((c) => ({ value: c, label: c }))} />
           <input type="hidden" name="basis" value={f.basis} />
+          {view === "pngs" && <input type="hidden" name="view" value="pngs" />}
         </Filters>
       </PageHeader>
 
       {!base.length ? <Empty>Tiada keputusan PSPM untuk pilihan ini.</Empty> : (
         <>
+          <PageTabs label="Pilih analisis Kecemerlangan" on={view} tabs={[
+            { id: "gabungan", label: "Gabungan gred", href: qs({ view: "" }) },
+            { id: "pngs", label: "PNGS", href: qs({ view: "pngs" }) },
+          ]} />
+          {view === "pngs" ? (pngs && (
+            <PngsTab data={pngs} pngsSem={pngsSem} sem={sem} list={pngsList}
+              binHref={(bin) => listHref({ ...pngsList, bin })}
+              aliranHref={(aliran, below) => listHref({ ...pngsList, aliran, below })} />
+          )) : (<>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Pelajar" value={base.length} sub={`${combos.length} gabungan gred`} />
             <Stat label="4A" value={n4A} sub={`${fmt.pct((100 * n4A) / base.length)} pelajar`} />
@@ -241,6 +266,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
               </>) },
             ]} />
           </Card>
+          </>)}
         </>
       )}
     </>

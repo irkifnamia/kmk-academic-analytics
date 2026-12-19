@@ -10,6 +10,7 @@ import { loadTrend, trendChoices } from "./lib/trend.ts";
 import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
 import { lecturerClassJourneys } from "./lib/journey.ts";
 import { clampRange, pngsParam, rangeLabel, inRange, summarise, atLeast, buckets, type PngsRow } from "./lib/pngs.ts";
+import { loadPngsTab } from "./lib/pngsTab.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
 const S = "2026/2027 (demo)";
@@ -259,6 +260,19 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   check("pngs: matches SQL on test data", [atLeast(rows, 0).total, atLeast(rows, 4).n, atLeast(rows, 3.5).n, mid.n, summarise(rows, 3.7, 3.7).n, mid.mean === null ? null : mid.mean.toFixed(4)],
     [d.total, d.a4, d.a35, d.mid, d.one, d.mean === null ? null : Number(d.mean).toFixed(4)]);
   check("pngs: test data has students in range", d.total > 0 && d.mid > 0, true);
+
+  // PNGS tab (PSPM and Kecemerlangan pages share lib/pngsTab.ts): PSPM's filter, and Kecemerlangan's student list
+  const ws = (t: string) => `st.session = $1 and $2::int > 0 and ${t} and ('' = '' or true)`;
+  const all = await loadPngsTab(ws, [S, 1], 1);
+  check("pngsTab: PSPM rows match the Analisis PNGS query", atLeast(all.rows, 0).total, d.total);
+  check("pngsTab: Taburan PNGS counts every student with PNGS", all.binTotal, d.total);
+  check("pngsTab: aliran table counts every student", all.byAliran.reduce((a, r) => a + r.n, 0), d.total);
+  const kp = applyFilter(await loadPupils(S, 1), parseExcel({}), null).base;
+  const sub = kp.slice(0, Math.max(1, kp.length - 1));
+  const kt = await loadPngsTab((t) => `st.session = $1 and ${t} and st.matric = any($2::text[])`, [S, sub.map((p) => p.matric)], 1);
+  check("pngsTab: Kecemerlangan counts only its own students", [atLeast(kt.rows, 0).total, atLeast(kt.rows, 4).n],
+    [sub.filter((p) => p.pngs !== null).length, sub.filter((p) => p.pngs !== null && Number(p.pngs) >= 4).length]);
+  check("pngsTab: Kecemerlangan aliran table and bins agree", [kt.binTotal, kt.byAliran.reduce((a, r) => a + r.n, 0)], [atLeast(kt.rows, 0).total, sub.length]);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty
