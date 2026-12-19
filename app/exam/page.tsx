@@ -10,6 +10,8 @@ import { PageHeader, Stat, Card, Empty, Filters, MultiSelect, fmt, Go, kekalText
 import { pick, anyOf } from "@/lib/multi";
 import { GradeSpread, BandSpread, Histogram } from "@/components/charts";
 import { GradeStatus, ViewToggle } from "@/components/GradeStatus";
+import { PngsRange } from "@/components/PngsRange";
+import { atLeast, type PngsRow } from "@/lib/pngs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "PSPM" };
@@ -71,7 +73,7 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
     return <>{head}<GradeStatus kind="pspm" user={user} session={session} term={t} sis={sis} jur={jr} unit={unit}
       cls={sp.class ?? ""} sub={sp.sub ?? ""} href={qs} /></>;
 
-  const [[k], subjects, dist, byAliran, myUnits] = await Promise.all([
+  const [[k], subjects, dist, byAliran, myUnits, pngsRaw] = await Promise.all([
     q<Record<string, string>>(
       `select count(*) n, count(distinct matric) students, avg(ng) ng, 100.0 * avg((grade = 'A')::int) pct_a,
               100.0 * avg((ng >= 3.67)::int) pct_am, 100.0 * avg((ng >= 2)::int) pct_pass, avg(score) score,
@@ -104,6 +106,10 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
        ${FROM_ST} where ${WS.replace("st.term = $2", "$2::int > 0")}
        group by e.aliran, a.jurusan, a.label having count(*) filter (where st.term = ${stTerm}) > 0 order by e.aliran`, base),
     unitChoices(user),
+    // Analisis PNGS: students per PNGS value and aliran (no names), same students as Taburan PNGS
+    q<{ pngs: string; aliran: string; label: string; jurusan: string; n: number }>(
+      `select st.pngs, e.aliran, a.label, a.jurusan, count(*)::int n ${FROM_ST}
+       where ${WS.replace("st.term = $2", `$2::int > 0 and st.term = ${stTerm}`)} and st.pngs is not null group by 1, 2, 3, 4`, base),
   ]);
 
   const unitOf = (sub: string) => subjects.find((s) => s.subject === sub)?.unit;
@@ -111,6 +117,11 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
   const binTotal = bins.reduce((a, b) => a + b.n, 0);
   const lbl = (s: { subject: string; aliran_label: string }) => `${s.subject} ${SISTEM[s.aliran_label] ?? s.aliran_label}`;
   const sem = t === 1 ? "Sem I / III" : "Sem II / IV";
+  const pngsSem = t === 1 || !hasStudentT2 ? "Sem I / III" : "Sem II / IV";
+  const pngsRows: PngsRow[] = pngsRaw.map((r) => ({ pngs: Number(r.pngs), aliran: r.aliran, jurusan: r.jurusan, sistem: SISTEM[r.label] ?? r.label, jurName: jur(r.jurusan), n: r.n }));
+  const p4 = atLeast(pngsRows, 4), p35 = atLeast(pngsRows, 3.5);
+  // PNGS figures open the student list with this page's filters (PNGS keeps students who take one of the unit's subjects)
+  const pngsList = { session, t: stTerm, p: sis, jur: jr, unit };
   // "Lihat pelajar": the students behind a figure, with this page's filters
   const pl = (x: Parameters<typeof listHref>[0]) => listHref({ session, t, p: sis, jur: jr, unit, ...x });
 
@@ -166,6 +177,16 @@ export default async function PspmPage({ searchParams }: { searchParams: Promise
             </Card>
             <Card title="Taburan PNGS" hint={`PNGS ${t === 1 || !hasStudentT2 ? "Sem I / III" : "Sem II / IV"}, ${binTotal} pelajar. Merah = di bawah ${RISK.toFixed(2)}. Tekan bar untuk senarai pelajar.`}>
               <Histogram bins={bins} hrefs={bins.map((_, i) => listHref({ session, t: stTerm, p: sis, bin: i }))} />
+            </Card>
+          </div>
+
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[15rem_1fr]">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+              <Stat label="PNGS 4.00" value={p4.n} sub={`${fmt.pct(p4.pct)} daripada ${p4.total} pelajar · ${pngsSem}`} href={p4.n ? listHref({ ...pngsList, pmin: "4.00" }) : undefined} />
+              <Stat label="PNGS 3.50 ke atas" value={p35.n} sub={`${fmt.pct(p35.pct)} daripada ${p35.total} pelajar · ${pngsSem}`} href={p35.n ? listHref({ ...pngsList, pmin: "3.50" }) : undefined} />
+            </div>
+            <Card title="Analisis PNGS" hint={`PNGS ${pngsSem}. Seret dua pemegang (atau pilih julat cepat, atau taip nilai) untuk memilih julat PNGS; kedua-dua hujung dikira, jadi 3.50–4.00 termasuk 4.00. Bar biru = pelajar dalam julat. Tekan bilangan untuk senarai pelajar.`}>
+              {pngsRows.length ? <PngsRange rows={pngsRows} list={pngsList} /> : <p className="hint">Tiada PNGS untuk pilihan ini.</p>}
             </Card>
           </div>
 

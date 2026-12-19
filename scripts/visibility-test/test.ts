@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { loadTrend, trendChoices } from "./lib/trend.ts";
 import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
 import { lecturerClassJourneys } from "./lib/journey.ts";
+import { clampRange, pngsParam, rangeLabel, inRange, summarise, atLeast, buckets, type PngsRow } from "./lib/pngs.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
 const S = "2026/2027 (demo)";
@@ -226,6 +227,38 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   // Follows resultScope; today every signed-in user sees every result (lib/students.ts), so another lecturer's view is the same
   check("journey: follows resultScope (all results open today)", (await lecturerClassJourneys(U.SMA, S, 4)).map(key), j.map(key));
   check("journey: a lecturer with no classes has none", (await lecturerClassJourneys(U.ADM, S, 1)).length, 0);
+}
+
+// Analisis PNGS (PSPM page): range helpers, and counts that match SQL on the same students
+{
+  check("pngs: range clamps to 0.00-4.00 and puts the low end first", [clampRange(4.2, -1), clampRange(3.7, 3.5), clampRange(3.456, 4)], [[0, 4], [3.5, 3.7], [3.46, 4]]);
+  check("pngs: URL values", [pngsParam("3.5"), pngsParam("4.00"), pngsParam("0"), pngsParam("abc"), pngsParam("5"), pngsParam("-1"), pngsParam(""), pngsParam(undefined)],
+    [3.5, 4, 0, null, null, null, null, null]);
+  check("pngs: labels", [rangeLabel(4, 4), rangeLabel(3.5, 4), rangeLabel(3.5, null), rangeLabel(4, null), rangeLabel(null, 2.99), rangeLabel(null, null)],
+    ["4.00", "3.50–4.00", "≥ 3.50", "4.00", "≤ 2.99", ""]);
+  check("pngs: both ends included", [inRange(3.5, 3.5, 4), inRange(4, 3.5, 4), inRange(3.49, 3.5, 4), inRange(4, 4, 4), inRange(3.99, 4, 4), inRange(3.8, 3.5, 3.79)], [true, true, false, true, false, false]);
+  const mkRow = (pngs: number, aliran: string, n = 1): PngsRow => ({ pngs, aliran, jurusan: "J", sistem: "S", jurName: "J", n });
+  const toy = [mkRow(4, "M002", 3), mkRow(3.5, "M001", 2), mkRow(3.49, "M001"), mkRow(2.1, "M002", 4)];
+  const t1 = summarise(toy, 3.5, 4);
+  check("pngs: toy range 3.50-4.00", [t1.total, t1.n, t1.mean?.toFixed(2), t1.groups.map((g) => `${g.aliran}:${g.n}/${g.total}`)], [10, 5, "3.80", ["M001:2/3", "M002:3/7"]]);
+  check("pngs: toy cards", [atLeast(toy, 4).n, atLeast(toy, 3.5).n, atLeast(toy, 3.5).pct], [3, 5, 50]);
+  const bk = buckets(toy, 3.5, 4);
+  check("pngs: buckets (81, 4.00 last, 3.49 in 3.45-3.49)", [bk.length, bk[80].inside, bk[69].outside, bk[70].inside, bk[42].outside], [81, 3, 1, 2, 4]);
+  check("pngs: empty", [summarise([], 0, 4).pct, summarise([], 0, 4).mean], [null, null]);
+
+  const FROM = `from student_term st join enrolment e on e.session = st.session and e.term = st.term and e.matric = st.matric join aliran a on a.code = e.aliran
+    where st.session = $1 and st.term = 1 and st.pngs is not null`;
+  const raw = await q<{ pngs: string; aliran: string; label: string; jurusan: string; n: number }>(
+    `select st.pngs, e.aliran, a.label, a.jurusan, count(*)::int n ${FROM} group by 1, 2, 3, 4`, [S]);
+  const rows: PngsRow[] = raw.map((r) => ({ pngs: Number(r.pngs), aliran: r.aliran, jurusan: r.jurusan, sistem: r.label, jurName: r.jurusan, n: r.n }));
+  const [d] = await q<{ total: number; a4: number; a35: number; mid: number; one: number; mean: string }>(
+    `select count(*)::int total, (count(*) filter (where st.pngs >= 4))::int a4, (count(*) filter (where st.pngs >= 3.5))::int a35,
+            (count(*) filter (where st.pngs between 3.6 and 3.8))::int mid, (count(*) filter (where st.pngs = 3.7))::int one,
+            avg(st.pngs) filter (where st.pngs between 3.6 and 3.8) mean ${FROM}`, [S]);
+  const mid = summarise(rows, 3.6, 3.8);
+  check("pngs: matches SQL on test data", [atLeast(rows, 0).total, atLeast(rows, 4).n, atLeast(rows, 3.5).n, mid.n, summarise(rows, 3.7, 3.7).n, mid.mean === null ? null : mid.mean.toFixed(4)],
+    [d.total, d.a4, d.a35, d.mid, d.one, d.mean === null ? null : Number(d.mean).toFixed(4)]);
+  check("pngs: test data has students in range", d.total > 0 && d.mid > 0, true);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty

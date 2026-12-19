@@ -66,6 +66,19 @@ body { @apply bg-paper text-ink antialiased; font-feature-settings: "tnum" 1, "c
 .input { @apply min-h-10 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:border-navy-600 focus:outline-none focus:ring-2 focus:ring-navy-600/15; }
 select.input { @apply pr-8; }
 .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium; }
+/* Two-handle range slider (Analisis PNGS): two range inputs on one track; only the thumbs take the pointer */
+.range2 { position: relative; height: 1.75rem; }
+.range2-track, .range2-fill { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 9999px; pointer-events: none; }
+.range2-track { left: 0; right: 0; background: var(--color-navy-100); }
+.range2-fill { background: var(--color-navy-600); }
+.range2 input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.range2 input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+.range2 input[type="range"]::-moz-range-track { background: transparent; }
+.range2 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 20px; height: 20px; margin-top: 4px; border-radius: 9999px; background: #fff; border: 3px solid var(--color-navy-700); box-shadow: 0 1px 3px rgb(20 26 77 / .25); cursor: grab; }
+.range2 input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border-radius: 9999px; background: #fff; border: 3px solid var(--color-navy-700); box-shadow: 0 1px 3px rgb(20 26 77 / .25); cursor: grab; }
+.range2 input[type="range"]:focus-visible { outline: none; }
+.range2 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(59 71 176 / .25); }
+.range2 input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgb(59 71 176 / .25); }
 
 /* Tables */
 .tbl { @apply w-full text-sm; }

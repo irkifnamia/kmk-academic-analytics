@@ -12,6 +12,8 @@ export type ListFilter = {
   src?: "tov"; notov?: 1 | string;
   /** general mode only: PNGS bin index (see PNGS_BINS) or "below" a risk threshold */
   bin?: number | string; below?: number | string;
+  /** general mode only: PNGS range, both ends included (pmin ≤ PNGS ≤ pmax); either end may be left out */
+  pmin?: number | string; pmax?: number | string;
 };
 
 export function listHref(f: ListFilter) {

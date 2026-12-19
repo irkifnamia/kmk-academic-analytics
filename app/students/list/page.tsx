@@ -5,6 +5,7 @@ import { requireUser, pageSession, staffScope } from "@/lib/session";
 import { studentScope, resultScope, unrestricted, PNGS_BINS } from "@/lib/students";
 import { sessionMeta } from "@/lib/meta";
 import { listHref, type ListFilter } from "@/lib/links";
+import { pngsParam, rangeLabel } from "@/lib/pngs";
 import { Card, PrintHeader, Empty, ScopeNote, fmt } from "@/components/ui";
 import { PrintButton } from "@/components/charts";
 import { GRADES, BANDS } from "@/components/palette";
@@ -52,8 +53,12 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     etr: (sp.etr === "capai" || sp.etr === "belum" ? sp.etr : "") as "capai" | "belum" | "",
     bin: sp.bin !== undefined && PNGS_BINS[Number(sp.bin)] ? Number(sp.bin) : null,
     below: sp.below !== undefined && Number(sp.below) > 0 ? Math.min(4, Number(sp.below)) : null,
+    // PNGS range from Analisis PNGS and the PNGS cards on the PSPM page (both ends included)
+    pmin: pngsParam(sp.pmin),
+    pmax: pngsParam(sp.pmax),
     staff: "",
   };
+  if (f.pmin !== null && f.pmax !== null && f.pmin > f.pmax) [f.pmin, f.pmax] = [f.pmax, f.pmin];
   // The roster has TOV and target only: PSPM grade, band and Sasaran filters do not apply to the TOV list
   if (f.src) { f.grade = ""; f.band = ""; f.etr = ""; }
   // A lecturer filter only applies to lecturers this user may see by name
@@ -123,6 +128,10 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     if (f.staff) w.push(`exists (select 1 from teaching tc join staff x on x.id = tc.staff_id where tc.session = e.session and tc.term = e.term and tc.class = e.class and x.code = ${add(f.staff)})`);
     if (f.bin !== null) { const b = PNGS_BINS[f.bin]; w.push(`st.pngs >= ${add(b.lo)} and st.pngs < ${add(b.hi)}`); }
     if (f.below !== null) w.push(`st.pngs < ${add(f.below)}`);
+    if (f.pmin !== null) w.push(`st.pngs >= ${add(f.pmin)}`);
+    if (f.pmax !== null) w.push(`st.pngs <= ${add(f.pmax)}`);
+    // Unit: students who take one of that unit's subjects this semester, as PNGS on the PSPM page
+    if (f.unit) w.push(`exists (select 1 from v_result r where r.session = e.session and r.term = e.term and r.matric = e.matric and r.unit = any(string_to_array(${add(f.unit)}, ',')))`);
     const sql = `select e.matric, s.name, e.class, e.aliran, a.label, st.pngs, s1.pngs pngs1, s2.pngs pngs2, st.pngk,
               g.grades, coalesce(g.etr_ok, 0)::int etr_ok, coalesce(g.etr_n, 0)::int etr_n
        from enrolment e join aliran a on a.code = e.aliran join student s on s.matric = e.matric
@@ -140,7 +149,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
   // Title and removable filter chips
   const termName = t === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
   const base: ListFilter = { session, t, p: f.p, aliran: f.aliran, class: f.class, sub: f.sub, staff: f.staff, tov: f.tov, grade: f.grade, band: f.band, etr: f.etr || undefined,
-    bin: f.bin ?? undefined, below: f.below ?? undefined, jur: f.jur, unit: f.unit, src: f.src || undefined, notov: f.notov ? 1 : undefined };
+    bin: f.bin ?? undefined, below: f.below ?? undefined, pmin: f.pmin ?? undefined, pmax: f.pmax ?? undefined, jur: f.jur, unit: f.unit, src: f.src || undefined, notov: f.notov ? 1 : undefined };
   const many = (x: string) => x.split(",").join(", ");
   const chips: { label: string; drop: Partial<ListFilter> }[] = [
     f.src && { label: "Senarai TOV", drop: { src: undefined, notov: undefined } },
@@ -158,6 +167,7 @@ export default async function StudentList({ searchParams }: { searchParams: Prom
     f.etr && { label: f.etr === "capai" ? "Capai sasaran" : "Tidak capai sasaran", drop: { etr: undefined } },
     f.bin !== null && { label: `PNGS ${PNGS_BINS[f.bin].label}`, drop: { bin: undefined } },
     f.below !== null && { label: `PNGS < ${f.below.toFixed(2)}`, drop: { below: undefined } },
+    (f.pmin !== null || f.pmax !== null) && { label: `PNGS ${rangeLabel(f.pmin, f.pmax)}`, drop: { pmin: undefined, pmax: undefined } },
   ].filter(Boolean) as { label: string; drop: Partial<ListFilter> }[];
   const n = rowMode ? subjectRows.length : general.length;
   const nAll = rowMode ? subjectAll.length : generalAll.length;
