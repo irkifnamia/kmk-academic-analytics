@@ -35,7 +35,8 @@ export default function DiagCard({ session, scope, status }: {
   session: string; scope: string; status: Record<string, number>;
 }) {
   const router = useRouter();
-  const [term, setTerm] = useState("1");
+  // Opens on Sem II / IV, the current semester, so a lecturer who forgets to switch can't replace Sem I / III marks by mistake
+  const [term, setTerm] = useState("2");
   const [test, setTest] = useState("1");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +72,7 @@ export default function DiagCard({ session, scope, status }: {
       <div>
         <h2 className="font-semibold text-navy-900">Diagnostik</h2>
         <p className="mt-1 text-xs text-muted">
-          Markah (%) Diagnostik 1, 2 dan 3 (D3 = Ultimate Spark) bagi setiap semester. {scope} Muat naik semula menggantikan markah pelajar yang ada dalam fail sahaja.
+          Markah (%) Diagnostik 1, 2 dan 3 (D3 = Ultimate Spark) bagi setiap semester. {scope} Muat naik semula menggantikan markah pelajar yang ada dalam fail sahaja. Kad ini dibuka pada Sem II / IV (semester semasa); pilih Sem I / III hanya untuk membetulkan markah semester lepas.
         </p>
       </div>
       <div className="grid gap-2 lg:grid-cols-[2fr_3fr]">

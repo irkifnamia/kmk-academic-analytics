@@ -39,7 +39,9 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
   const terms = (await q<{ term: number }>(view === "status"
     ? `select term from teaching where session = $1 union select term from diagnostic where session = $1 order by 1`
     : `select distinct term from diagnostic where session = $1 order by 1`, [session])).map((r) => r.term);
-  const t = terms.includes(Number(sp.t)) ? Number(sp.t) : (terms.at(-1) ?? 1);
+  // Status markah opens on Sem II / IV (the current semester) when that semester has classes; Analisis markah opens on
+  // the latest semester with marks. A semester picked in the URL always wins.
+  const t = terms.includes(Number(sp.t)) ? Number(sp.t) : view === "status" && terms.includes(2) ? 2 : (terms.at(-1) ?? 1);
   // Program (SDS / SES), sistem (p: SDS-1|2 …) and jurusan all narrow the same thing, the students' aliran;
   // they become one list of aliran codes ($3), empty = everyone.
   const alirans = await q<{ code: string; label: string; jurusan: string; programme: string }>(`select code, label, jurusan, programme from aliran`, []);
@@ -88,7 +90,7 @@ export default async function DiagnosticPage({ searchParams }: { searchParams: P
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm" role="tablist" aria-label="Paparan">
           <Link href={href({ v: "", d: "", class: "" })} scroll={false} className={pill(view === "analisis")}>Analisis markah</Link>
-          <Link href={href({ v: "status", class: "" })} scroll={false} className={pill(view === "status")}>Status markah</Link>
+          <Link href={href({ v: "status", class: "", t: sp.t ? String(t) : "" })} scroll={false} className={pill(view === "status")}>Status markah</Link>
         </div>
         <div className="grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm">
           {[1, 2].map((x) => terms.includes(x) ? (
