@@ -161,6 +161,8 @@ export default async function LecturerDetail({
   const sys = (sp.sys === "SDS" || sp.sys === "SES") && sysHas.has(sp.sys) ? sp.sys : "";
   const inSys = (label: string) => !sys || sysOf(label) === sys;
   const classes = classesAll.filter((c) => inSys(c.aliran_label));
+  // A mixed class (SDS and SES students) has one row per sistem; count each kelas × subjek once
+  const nKelas = new Set(classes.map((c) => `${c.class}|${c.subject}`)).size;
   const students = studentsAll.filter((r) => inSys(r.aliran_label));
   const slip = slipAll.filter((r) => inSys(r.aliran_label));
   const matrix = matrixAll.filter((m) => inSys(m.aliran_label));
@@ -282,7 +284,7 @@ export default async function LecturerDetail({
               const d = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
               return (
                 <>
-                  <Stat label="Bil. pelajar" value={n} sub={`${classes.length} kelas`} />
+                  <Stat label="Bil. pelajar" value={n} sub={`${nKelas} kelas`} />
                   <Stat label="Min NG PSPM" value={fmt.n2(ng)} />
                   <Stat label="Min KMK & BMKPM" value={
                     <span className="block space-y-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">
@@ -353,7 +355,7 @@ export default async function LecturerDetail({
                   const k = wavg((c) => (c.kmk_ng === null ? null : Number(c.ng) - Number(c.kmk_ng)));
                   const b = wavg((c) => (c.bmkpm === null ? null : Number(c.ng) - Number(c.bmkpm)));
                   return { label: "Keseluruhan", strong: true, kmk: k, bmkpm: b,
-                    detail: [`${n} pelajar, ${classes.length} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
+                    detail: [`${n} pelajar, ${nKelas} kelas`, k === null ? "Tiada min KMK" : `vs min KMK ${fmt.sign(k)}`, b === null ? "Tiada data BMKPM" : `vs min BMKPM ${fmt.sign(b)}`] };
                 })()] : []),
               ]} />
             </Card>
@@ -371,7 +373,7 @@ export default async function LecturerDetail({
                     const w = (f: (c: typeof classes[number]) => string | null) => classes.reduce((a, c) => a + Number(f(c) ?? 0) * c.n, 0) / n;
                     const k = w((c) => c.score), m = w((c) => c.subject_mean);
                     return { label: "Keseluruhan", strong: true, kelas: k, kmk: m,
-                      detail: [`${n} pelajar, ${classes.length} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza lonjakan ${fmt.sign(k - m)}`] };
+                      detail: [`${n} pelajar, ${nKelas} kelas`, `Lonjakan kelas ${fmt.sign(k)}`, `Lonjakan KMK ${fmt.sign(m)}`, `Beza lonjakan ${fmt.sign(k - m)}`] };
                   })()] : []),
                 ]} />
             </Card>
