@@ -11,6 +11,7 @@ import { isDemo, isRealSession, sessionSlug } from "./lib/sessionName.ts";
 import { lecturerClassJourneys } from "./lib/journey.ts";
 import { clampRange, pngsParam, rangeLabel, inRange, summarise, atLeast, buckets, type PngsRow } from "./lib/pngs.ts";
 import { loadPngsTab } from "./lib/pngsTab.ts";
+import { statusScope, type StatusKind } from "./lib/statusScope.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
 const S = "2026/2027 (demo)";
@@ -273,6 +274,31 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   check("pngsTab: Kecemerlangan counts only its own students", [atLeast(kt.rows, 0).total, atLeast(kt.rows, 4).n],
     [sub.filter((p) => p.pngs !== null).length, sub.filter((p) => p.pngs !== null && Number(p.pngs) >= 4).length]);
   check("pngsTab: Kecemerlangan aliran table and bins agree", [kt.binTotal, kt.byAliran.reduce((a, r) => a + r.n, 0)], [atLeast(kt.rows, 0).total, sub.length]);
+}
+
+// Status views (components/GradeStatus.tsx, scope from lib/statusScope.ts): which class × subject rows each user sees.
+// JK Kecemerlangan checks diagnostic upload progress for the whole college, so on the Diagnostik status they see every
+// class and subject whatever their role; on the TOV and PSPM status they keep their own role's scope.
+{
+  const JKK = { ...U.KUK, code: "JKK", committees: ["kecemerlangan"] };   // a Ketua Unit who also sits on JK Kecemerlangan
+  const all = teaching.map(([c, sub]) => `${c}|${sub}`).sort();
+  const ownRole = (u: User) => sorted(teaching.filter(([c, sub, st]) =>
+    ["admin", "management"].includes(u.role) || (u.role === "ketua_unit" && unitOf[sub] === u.unit)
+    || (u.role === "ketua_jabatan" && (u.jabatan === "MATEMATIK" ? ["MATEMATIK"] : ["KIMIA", "FIZIK", "BIOLOGI"]).includes(unitOf[sub]))
+    || (u.role === "lecturer" && st === u.id)).map(([c, sub]) => `${c}|${sub}`));
+  const seen = async (u: User, kind: StatusKind) => {
+    const sc = statusScope(u, kind, "$2");
+    return (await q<{ k: string }>(`select distinct tc.class || '|' || tc.subject k
+      from (select distinct session, term, class, subject from teaching where session = $1 and term = 1) tc
+      join subject sub on sub.code = tc.subject where ${sc.sql}`, [S, ...sc.params])).map((r) => r.k).sort();
+  };
+  for (const [name, u] of [...Object.entries(U), ["KUM as lecturer", KUM_AS_LECT] as const, ["JKK", JKK] as const]) {
+    const jk = u.committees.includes("kecemerlangan");
+    check(`status diag: ${name}`, await seen(u, "diag"), jk ? all : ownRole(u));
+    for (const kind of ["tov", "pspm"] as const) check(`status ${kind}: ${name}`, await seen(u, kind), ownRole(u));
+  }
+  check("status diag: JK Kecemerlangan lecturer who teaches nothing sees every class", (await seen(U.JKX, "diag")).length, all.length);
+  check("status tov: JK Kecemerlangan lecturer who teaches nothing sees none", (await seen(U.JKX, "tov")).length, 0);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty

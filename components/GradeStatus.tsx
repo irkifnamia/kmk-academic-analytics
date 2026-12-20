@@ -3,6 +3,7 @@ import { qc as q } from "@/lib/db";
 import type { User } from "@/lib/session";
 import { seesStaff } from "@/lib/session";
 import { anyOf } from "@/lib/multi";
+import { statusScope, type StatusKind } from "@/lib/statusScope";
 import RankTabs from "@/components/RankTabs";
 import { Card, Stat, Empty, Go } from "@/components/ui";
 import { GRADE_COLOR } from "@/components/palette";
@@ -18,7 +19,7 @@ const STATE: Record<State, { label: string; cls: string }> = {
 const stateOf = (done: number, n: number): State => (done === 0 ? "belum" : done >= n ? "lengkap" : "separa");
 const title = (u: string) => u.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
-export type StatusKind = "diag" | "tov" | "pspm";
+export type { StatusKind };
 
 /** Where each kind's value comes from (one row per student × subject at most) and how it is named. */
 const KIND: Record<StatusKind, { from: string; has: string; avg: string; avgLabel: string; title: (t: number, d: string) => string; item: (d: string) => string }> = {
@@ -50,7 +51,8 @@ const TOV_SOURCE = (term: string, jurusan: string, subject: string) => `case whe
 /**
  * Which class × subject have their values in, for one semester: Diagnostik marks (one test), TOV, or PSPM grades.
  * Expected = every student enrolled in a class that has a lecturer for the subject (the same list as the diagnostic template).
- * Scope: lecturer = own classes; Ketua Unit = unit; Ketua Jabatan = units of the jabatan; others = all.
+ * Scope (lib/statusScope.ts): lecturer = own classes; Ketua Unit = unit; Ketua Jabatan = units of the jabatan; others = all;
+ * JK Kecemerlangan = all on the Diagnostik status.
  * Filters (comma lists, '' = all): aliran codes, subjects, sistem labels, jurusan, unit.
  */
 export async function GradeStatus({ kind, user, session, term, test = 1, alCodes = "", subs = "", sis = "", jur = "", unit = "", cls, sub, href }: {
@@ -58,11 +60,8 @@ export async function GradeStatus({ kind, user, session, term, test = 1, alCodes
   cls: string; sub: string; href: (x: Record<string, string>) => string;
 }) {
   const K = KIND[kind];
-  const scope = user.role === "ketua_unit" ? { sql: "sub.unit = $6", p: [user.unit ?? ""] }
-    : user.role === "ketua_jabatan" ? { sql: "sub.unit in (select code from unit where jabatan = $6)", p: [user.jabatan ?? ""] }
-    : user.role === "lecturer" ? { sql: "exists (select 1 from teaching t2 where t2.session = tc.session and t2.term = tc.term and t2.class = tc.class and t2.subject = tc.subject and t2.staff_id = $6)", p: [user.id] }
-    : { sql: "$6::text is not null", p: [""] };
-  const args = [session, term, alCodes, subs, test, ...scope.p, sis, jur, unit];
+  const scope = statusScope(user, kind, "$6");
+  const args = [session, term, alCodes, subs, test, ...scope.params, sis, jur, unit];
   const exp = `exp as (
     select tc.session, tc.term, tc.class, tc.subject, sub.unit, e.matric, a.jurusan
     from (select distinct session, term, class, subject from teaching where session = $1 and term = $2) tc
