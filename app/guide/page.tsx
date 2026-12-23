@@ -69,12 +69,23 @@ const VIDEOS = {
       { at: 334, label: "Anugerah XPRO, Kecemerlangan dan Sijil" },
       { at: 391, label: "Ketua Jabatan" },
     ] },
+  diagnostik: { id: "sQkRiFzBThc", title: "Panduan Diagnostik", poster: "/guide/diagnostik.jpg", who: "Pensyarah, Ketua Unit, JK Kecemerlangan",
+    chapters: [
+      { at: 5, label: "Log masuk dan buka Muat naik diagnostik" },
+      { at: 34, label: "Pilih semester dan ujian (D1, D2, D3)" },
+      { at: 44, label: "Muat turun templat berisi nama pelajar" },
+      { at: 54, label: "Isi markah dalam Excel dan simpan" },
+      { at: 113, label: "Muat naik, Pratonton, Sahkan & simpan" },
+      { at: 143, label: "Semak status markah" },
+      { at: 172, label: "Tambah atau betulkan markah (muat naik semula)" },
+      { at: 203, label: "Fail gabungan D1 + D2 + D3, Ketua Unit dan JK Kecemerlangan" },
+    ] },
 };
 
 export default async function GuidePage() {
   const user = await requireUser();
-  // Every user sees both videos; each lists its sections so viewers can jump to their own role
-  const videos = [VIDEOS.pensyarah, VIDEOS.pengurusan];
+  // Every user sees all three videos; each lists its sections so viewers can jump to their own role
+  const videos = [VIDEOS.pensyarah, VIDEOS.pengurusan, VIDEOS.diagnostik];
   const [grades, bands, diag, tov] = await Promise.all([
     q<{ grade: string; ng: string; is_pass: boolean }>(`select grade, ng, is_pass from grade_scale order by point desc`),
     q<{ min_score: string; code: string; label: string }>(`select min_score, code, label from achievement_band order by min_score desc`),
@@ -90,7 +101,7 @@ export default async function GuidePage() {
       <PageHeader title="Panduan" />
 
       <div id="video" className="no-print mb-6 scroll-mt-20">
-        <Card title="Video panduan" hint="Dua video dengan sari kata: Panduan Pensyarah (9 minit) dan Panduan Pengurusan (7½ minit). Tekan masa di bawah video untuk terus ke bahagian anda. Data dalam video ialah data contoh.">
+        <Card title="Video panduan" hint="Tiga video dengan sari kata: Panduan Pensyarah (9 minit), Panduan Pengurusan (7½ minit) dan Panduan Diagnostik (4 minit, cara muat naik markah dan semak status markah). Tekan masa di bawah video untuk terus ke bahagian anda. Data dalam video ialah data contoh.">
           <div className={videos.length > 1 ? "grid gap-6 md:grid-cols-2" : "max-w-3xl"}>
             {videos.map((v) => <GuideVideo key={v.id} {...v} />)}
           </div>
@@ -358,8 +369,8 @@ export default async function GuidePage() {
               <Term t="Sesi semasa dan sesi (demo)">Setiap halaman dibuka pada sesi semasa (kini 2026/2027). Sesi <b>(demo)</b> ialah data contoh untuk rujukan admin sahaja: pengguna lain tidak nampak sesi ini dalam senarai sesi, dan pautan ke sesi itu dibuka pada sesi semasa. Sesi demo tidak menerima muat naik dan tidak boleh dijadikan sesi semasa.</Term>
               <Term t="Tab halaman Data">Admin: tab <b>Status dataset</b> menunjukkan apa yang sudah ada bagi sesi dipilih. Setiap dataset (Pelajar, Keputusan SPM, Pensyarah, Pensyarah × kelas, PSPM, Diagnostik, Min BMKPM, Rujukan) ada tabnya sendiri; tanda ✓ pada tab bermaksud data sudah ada. Fail keputusan PSPM daripada BMKPM boleh dimuat naik seperti yang diterima. Subjek W, HQ dan DE tidak dikira dalam PNGS dan tidak dianalisis; PNGS dan PNGK yang disimpan ialah nilai rasmi dalam fail.</Term>
               <Term t="Diagnostik">Ketua Unit: semua kelas dan subjek unitnya. Pensyarah: kelas dan subjek yang diajar sahaja. Baris di luar skop ditolak semasa pratonton.</Term>
-              <Term t="Fail gabungan D1 + D2 + D3">Admin: pilih <b>D1 + D2 + D3</b> di kad Diagnostik (halaman Data) untuk memuat naik satu fail dengan lajur NO MATRIK, SUBJEK, DIAGNOSTIK 1, DIAGNOSTIK 2 dan DIAGNOSTIK 3 (atau ULTIMATE SPARK). Ketiga-tiga markah disimpan serentak. Fail kemajuan yang besar (banyak helaian) boleh dimuat naik terus kerana helaian markah dibaca dalam pelayar. Perkataan seperti TH, MC, KELUAR, PINDAH dan ralat formula (#N/A) tidak disimpan; bilangannya dipaparkan dalam pratonton. Muat naik semula mengemas kini markah.</Term>
-              <Term t="Langkah">Kad Diagnostik dibuka pada <b>Sem II / IV</b>, semester semasa, supaya markah Sem I / III tidak diganti secara tidak sengaja. Pilih Sem I / III hanya untuk membetulkan markah semester lepas. Pilih semester dan D1 / D2 / D3 → muat turun templat (pilihan) → pilih fail .xlsx atau .csv → Pratonton → <b>Sahkan &amp; simpan</b>. Data hanya disimpan selepas butang Sahkan &amp; simpan ditekan.</Term>
+              <Term t="Fail gabungan D1 + D2 + D3">Pilih <b>D1 + D2 + D3</b> di kad Diagnostik (halaman Muat naik diagnostik, atau halaman Data bagi admin) untuk memuat naik satu fail dengan lajur NO MATRIK, SUBJEK, DIAGNOSTIK 1, DIAGNOSTIK 2 dan DIAGNOSTIK 3 (atau ULTIMATE SPARK). Ketiga-tiga markah disimpan serentak. Fail kemajuan yang besar (banyak helaian) boleh dimuat naik terus kerana helaian markah dibaca dalam pelayar. Perkataan seperti TH, MC, KELUAR, PINDAH dan ralat formula (#N/A) tidak disimpan; bilangannya dipaparkan dalam pratonton. Muat naik semula mengemas kini markah.</Term>
+              <Term t="Langkah">Kad Diagnostik dibuka pada <b>Sem II / IV</b>, semester semasa, supaya markah Sem I / III tidak diganti secara tidak sengaja. Pilih Sem I / III hanya untuk membetulkan markah semester lepas. Pilih semester dan D1 / D2 / D3 → muat turun templat (pilihan) → pilih fail .xlsx atau .csv → Pratonton → <b>Sahkan &amp; simpan</b>. Data hanya disimpan selepas butang Sahkan &amp; simpan ditekan. Video <b>Panduan Diagnostik</b> di atas menunjukkan setiap langkah, termasuk mengisi markah dalam Excel.</Term>
               <Term t="Semak status markah">Di bawah kad Diagnostik (halaman Muat naik diagnostik, dan tab Diagnostik halaman Data bagi admin) ada <b>Semak status markah</b>, sama seperti Diagnostik → Status markah: pilih Sem I / III atau Sem II / IV dan D1, D2 atau D3, serta penapis Program, Sistem, Jurusan dan Subjek. Setiap kelas × subjek ditanda <b>Lengkap</b>, <b>Separa</b> atau <b>Belum</b>, dengan tab Kelas, Pensyarah, Subjek, Unit dan Pelajar tiada markah; tekan kelas untuk senarai pelajar. Dibuka pada Sem II / IV dan ujian terkini yang ada markah. Skop sama seperti Status markah di halaman Diagnostik: pensyarah melihat kelas sendiri, Ketua Unit unitnya, JK Kecemerlangan semua kelas. Selepas Sahkan &amp; simpan, status dikemas kini terus.</Term>
               <Term t="Tindih">Markah baharu menggantikan markah lama bagi pelajar dan subjek yang ada dalam fail. Pelajar yang tiada dalam fail tidak terjejas.</Term>
             </dl>

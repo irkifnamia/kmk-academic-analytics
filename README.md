@@ -76,7 +76,7 @@ Diagnostik → Status markah has a "Muat naik diagnostik" button for users who h
 
 Phone menu (app/Shell.tsx): bottom bar Ringkasan, TOV, Diagnostik, PSPM, Saya/Pensyarah (Pelajar when the user has no lecturer page); "Lagi" lists Panduan, Unit, Kelas, Pelajar first, then the rest. The desktop sidebar order is unchanged.
 
-Guide videos (app/guide/page.tsx VIDEOS, components/GuideVideo.tsx): every user sees both, Panduan Pensyarah (youtu.be/ZKyZUFFBvRs) and Panduan Pengurusan (youtu.be/IvJ3H8gKJK4). Each lists its sections with start times; tapping a time plays the video from there (YouTube `start=`).
+Guide videos (app/guide/page.tsx VIDEOS, components/GuideVideo.tsx): every user sees all three, Panduan Pensyarah (youtu.be/ZKyZUFFBvRs), Panduan Pengurusan (youtu.be/IvJ3H8gKJK4) and Panduan Diagnostik (youtu.be/sQkRiFzBThc: template, filling marks in Excel, upload, Semak status markah). Each lists its sections with start times (Panduan Diagnostik is for anyone who uploads or checks Diagnostik marks); tapping a time plays the video from there (YouTube `start=`).
 
 PSPM reader (lib/importers/pspm.ts): accepts both header styles ("SEMESTER I SESI …" / "SEMESTER 1 SESI …", and "Aliran : M001" / "Kolej: 18 | Jurusan: M001"). W* and HQ papers are skipped (not in PNGS, not analysed); DE is stored but not counted. Class cells that are not a class code (e.g. "#N/A") give no enrolment for that semester. The stored PNGS / PNGK are the official values from the file.
 
