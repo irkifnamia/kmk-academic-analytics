@@ -72,7 +72,7 @@ Perjalanan gred per kelas (lecturer profile, after the Kelas card; lib/journey.t
 
 Visibility (15/12/2026): every signed-in user, lecturers included, sees every student's results in every subject (`unrestricted()` in lib/students.ts now always allows; the scope helpers are kept in case a narrower rule returns). Lecturer data stays private through staffScope: lecturer results, profiles, slips, rankings and podiums (lecturer self only, KU own unit, KJ own jabatan, management all, Akses Pelajar none). The student-list lecturer filter still applies only to lecturers the user may see.
 
-Diagnostik → Status markah has a "Muat naik diagnostik" button for users who have the upload page (admin, Ketua Unit, lecturers with a unit); it opens /admin/data for the same session (admin: the Diagnostik tab).
+Diagnostik → Status markah has a "Muat naik diagnostik" button for users who have the upload page (admin, Ketua Unit, lecturers with a unit); it opens /admin/data for the same session (admin: the Diagnostik tab). The upload page itself (and the admin Data page's Diagnostik tab) has "Semak status markah" under the upload card: components/DiagStatusPanel.tsx, the same GradeStatus kind diag with the same semester / D1–D3 pills, Program / Sistem / Jurusan / Subjek filters, defaults and scope (lib/statusScope.ts) as Diagnostik → Status markah. Its semester is `sem` (`t` is the Data page tab), and its links and filter form keep `s` and, for admin, `t=diagnostik`, and return to `#semak-status`.
 
 Phone menu (app/Shell.tsx): bottom bar Ringkasan, TOV, Diagnostik, PSPM, Saya/Pensyarah (Pelajar when the user has no lecturer page); "Lagi" lists Panduan, Unit, Kelas, Pelajar first, then the rest. The desktop sidebar order is unchanged.
 

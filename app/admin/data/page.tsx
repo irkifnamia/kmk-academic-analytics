@@ -8,6 +8,7 @@ import DiagCard from "./DiagCard";
 import { REFRESH_SQL } from "@/lib/lecturers";
 
 import { Orbit } from "@/components/ui";
+import { DiagStatusPanel, type DiagStatusSearch } from "@/components/DiagStatusPanel";
 import RankTabs, { type RankPanel } from "@/components/RankTabs";
 import { isDemo, isRealSession, SESSION_ORDER } from "@/lib/sessionName";
 import { teachingSnapshot, logTeachingChanges } from "@/lib/classLog";
@@ -58,7 +59,7 @@ const TAB: Record<string, string> = {
   pspm1: "PSPM Sem I & III", pspm2: "PSPM Sem II & IV", bmkpm: "Min BMKPM", rujukan: "Rujukan",
 };
 
-export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string; t?: string }> }) {
+export default async function DataPage({ searchParams }: { searchParams: Promise<{ s?: string; e?: string; t?: string } & DiagStatusSearch> }) {
   const user = await requireUser(["admin", "ketua_unit", "lecturer"]);
   const sp = await searchParams;
   const sessions = await q<{ code: string; is_current: boolean }>(`select code, is_current from academic_session order by ${SESSION_ORDER}`);
@@ -75,14 +76,18 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
     : user.role === "ketua_unit" ? `Anda boleh memuat naik untuk semua kelas bagi subjek unit ${user.unit}.`
     : "Anda boleh memuat naik untuk kelas dan subjek yang anda ajar sahaja.";
 
+  // Semak status markah under the upload card: the same Status markah as Diagnostik, same scope
+  const diagPanel = (keep: Record<string, string>) => <DiagStatusPanel user={user} session={session} sp={sp} base="/admin/data" keep={keep} />;
+
   if (user.role !== "admin") {
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div>
           <h1 className="page-title">Muat naik diagnostik</h1><Orbit />
-          <p className="mt-1 text-sm text-muted">Muat turun templat, isi markah, kemudian muat naik fail Excel atau CSV.</p>
+          <p className="mt-1 text-sm text-muted">Muat turun templat, isi markah, kemudian muat naik fail Excel atau CSV. Semak status markah di bawah untuk melihat kelas yang sudah lengkap.</p>
         </div>
         <div className="max-w-2xl"><DiagCard session={session} scope={diagScope} status={diagStatus} /></div>
+        {diagPanel(sp.s ? { s: session } : {})}
       </div>
     );
   }
@@ -184,7 +189,10 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
               </div>) };
             // Diagnostik sits after PSPM Sem II & IV, next to the other marks
             return d.key === "pspm2" ? [card, { id: "diagnostik", label: `Diagnostik${Object.keys(diagStatus).length ? " ✓" : ""}`, content: (
-              <div className="max-w-2xl"><DiagCard session={session} scope={diagScope} status={diagStatus} /></div>) }] : [card];
+              <div className="space-y-8">
+                <div className="max-w-2xl"><DiagCard session={session} scope={diagScope} status={diagStatus} /></div>
+                {diagPanel({ s: session, t: "diagnostik" })}
+              </div>) }] : [card];
           }),
         ]} />
       </div>
