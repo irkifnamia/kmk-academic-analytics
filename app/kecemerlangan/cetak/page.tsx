@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName, seenResults, namedList, namedNear, gabLabel } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, unitChoices, effectiveUnits, sistemName, seenResults, namedList, namedNear, gabLabel, BASIS_LABEL, basisGrade, basisMark } from "@/lib/excellence";
 import { Restricted, PrintHeader, fmt } from "@/components/ui";
 import { named } from "@/lib/multi";
 import { PrintButton } from "@/components/charts";
@@ -26,7 +26,9 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
   const seen = await seenResults(session, term, user);
   const items = near ? namedNear(nearShown, seen) : namedList(list, f, seen).rows.map((p) => ({ p, miss: undefined }));
   const back = `/kecemerlangan?${new URLSearchParams(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "list")) as Record<string, string>)}`;
-  const title = near ? `Near miss (${f.basis === "tov" ? "TOV" : "PSPM"}): 3A + 1 bukan A${f.nmsub ? ` · ${f.nmsub}` : ""}` : f.combo ? `Pelajar ${f.combo}` : "Senarai pelajar";
+  const title = near ? `Near miss (${BASIS_LABEL[f.basis]}): 3A + 1 bukan A${f.nmsub ? ` · ${f.nmsub}` : ""}` : f.combo ? `Pelajar ${f.combo}` : "Senarai pelajar";
+  // A diagnostik basis adds its own column (grade and mark) between TOV and PSPM
+  const diag = f.basis === "d1" || f.basis === "d2" || f.basis === "d3";
   const sub = [`Sesi ${session}`, term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV", f.sis ? named(f.sis, (x) => SISTEM[x]) : "Semua sistem", f.cls ? named(f.cls) : null, `${items.length} pelajar`].filter(Boolean).join(" · ");
 
   return (
@@ -43,7 +45,7 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
       <table className="slip w-full">
         <thead><tr>
           <th>Bil</th><th>Nama / No. matrik</th><th>Kelas</th><th>Sistem</th><th>Gabungan</th><th>PNGS</th>
-          {near && <><th>Subjek bukan A</th><th>TOV</th><th>PSPM</th></>}
+          {near && <><th>Subjek bukan A</th><th>TOV</th>{diag && <th>{BASIS_LABEL[f.basis]}</th>}<th>PSPM</th></>}
           <th>Subjek 1</th><th>Subjek 2</th><th>Subjek 3</th><th>Subjek 4</th>
         </tr></thead>
         <tbody>
@@ -53,7 +55,9 @@ export default async function ExcellencePrint({ searchParams }: { searchParams: 
               <td><b>{p.name}</b><br /><span className="text-muted">{p.matric}</span></td>
               <td className="text-center">{p.class}</td><td className="text-center">{sistemName(p.aliran_label)}</td>
               <td className="whitespace-nowrap text-center">{gabLabel(p)}</td><td className="text-center">{fmt.n2(p.pngs)}</td>
-              {near && miss && <><td className="text-center font-bold">{miss.subject}</td><td className="text-center">{miss.tov}</td><td className="text-center">{miss.grade}</td></>}
+              {near && miss && <><td className="text-center font-bold">{miss.subject}</td><td className="text-center">{miss.tov}</td>
+                {diag && <td className="whitespace-nowrap text-center">{basisGrade(miss, f.basis)}{basisMark(miss, f.basis) !== null && <span className="text-muted"> ({Math.round(Number(basisMark(miss, f.basis)))})</span>}</td>}
+                <td className="text-center">{miss.grade}</td></>}
               {p.subjects.map((s) => (
                 <td key={s.subject} className={miss?.subject === s.subject ? "bg-kred-50" : ""}>
                   {s.hidden ? <><b>{s.subject}</b> <span className="text-muted">tidak dipaparkan</span></>

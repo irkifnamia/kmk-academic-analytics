@@ -15,7 +15,14 @@ export type Pupil = {
   matric: string; name: string; class: string; aliran_label: string; programme: string; jurusan: string | null; pngs: string | null; pngk: string | null;
   subjects: Subj[]; combo: string; key: number[]; tovCombo: string | null; tovKey: number[] | null;
 };
-export type Basis = "tov" | "pspm";
+/** Near-miss basis: TOV (intake), Diagnostik 1, 2 or 3 (this semester's tests, grade from the mark) or the PSPM result. */
+export const BASES = ["tov", "d1", "d2", "d3", "pspm"] as const;
+export type Basis = (typeof BASES)[number];
+export const BASIS_LABEL: Record<Basis, string> = { tov: "TOV", d1: "D1", d2: "D2", d3: "D3", pspm: "PSPM" };
+/** A subject's grade on this basis (diagnostik: the grade of the mark, as on the Diagnostik pages). */
+export const basisGrade = (s: Subj, b: Basis) => (b === "tov" ? s.tov : b === "pspm" ? s.grade : s[b]);
+/** The diagnostik mark behind the grade (null for TOV and PSPM). */
+export const basisMark = (s: Subj, b: Basis) => (b === "d1" ? s.d1mark : b === "d2" ? s.d2mark : b === "d3" ? s.d3mark : null);
 
 const ORDER = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
 
@@ -70,9 +77,9 @@ export async function loadPupils(session: string, term: number): Promise<Pupil[]
   return out.sort((a, b) => cmpKey(a.key, b.key) || Number(b.pngs ?? 0) - Number(a.pngs ?? 0) || a.name.localeCompare(b.name));
 }
 
-/** Near miss: exactly three A and one subject below A, judged on TOV (intake) or on the PSPM result. */
+/** Near miss: exactly three A and one subject below A, judged on TOV (intake), D1, D2, D3 or the PSPM result. All four subjects need a grade on that basis. */
 export function nearMiss(p: Pupil, basis: Basis): Subj | null {
-  const g = (s: Subj) => (basis === "tov" ? s.tov : s.grade);
+  const g = (s: Subj) => basisGrade(s, basis);
   if (p.subjects.length !== 4 || p.subjects.some((s) => !g(s))) return null;
   const notA = p.subjects.filter((s) => g(s) !== "A");
   return notA.length === 1 ? notA[0] : null;
@@ -86,7 +93,7 @@ export function parseFilter(sp: Record<string, string | string[] | undefined>): 
   return {
     sis: pick(sp.sis, SISTEM_ORDER), prog: pick(sp.prog, ["SDS", "SES"]),
     combo: one(sp.combo), cls: picks(sp.cls).join(","),
-    basis: one(sp.basis) === "pspm" ? "pspm" : "tov",
+    basis: (BASES as readonly string[]).includes(one(sp.basis)) ? (one(sp.basis) as Basis) : "tov",
     nmsub: one(sp.nmsub),
     jab: picks(sp.jab).join(","), unit: picks(sp.unit).join(","), jur: picks(sp.jur).join(","),
   };
@@ -183,9 +190,12 @@ export function exportRows(items: { p: Shown; miss?: Subj }[], basis?: Basis) {
       "Jurusan": p.jurusan ?? "", "PNGS": p.pngs ?? "", "PNGK": p.pngk ?? "", "Gabungan PSPM": gabLabel(p), "Gabungan TOV": p.tovCombo ?? "",
     };
     if (miss) {
+      // The chosen basis first, then TOV and PSPM (a diagnostik basis also gives its mark)
+      const b = basis ?? "pspm";
+      const col = (x: Basis) => (x === "pspm" ? "Gred PSPM subjek itu" : `${BASIS_LABEL[x]} subjek itu`);
       row["Subjek bukan A"] = miss.subject;
-      row[basis === "tov" ? "TOV subjek itu" : "Gred PSPM subjek itu"] = (basis === "tov" ? miss.tov : miss.grade) ?? "";
-      row[basis === "tov" ? "Gred PSPM subjek itu" : "TOV subjek itu"] = (basis === "tov" ? miss.grade : miss.tov) ?? "";
+      for (const x of [b, ...(["tov", "pspm"] as const).filter((x) => x !== b)]) row[col(x)] = basisGrade(miss, x) ?? "";
+      if (basisMark(miss, b) !== null) row[`Markah ${BASIS_LABEL[b]} subjek itu`] = basisMark(miss, b)!;
       row["Pensyarah subjek itu"] = miss.lecNames;
     }
     p.subjects.forEach((s, j) => {

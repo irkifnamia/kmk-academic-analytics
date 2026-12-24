@@ -3,7 +3,7 @@ import { resultScope, studentScope } from "./lib/students.ts";
 import { canSijil } from "./lib/committees.ts";
 import { loadStudents, parseStudentFilter, comboOptions, gabText } from "./lib/unit.ts";
 import { q } from "./lib/db.ts";
-import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows } from "./lib/excellence.ts";
+import { loadPupils, applyFilter, parseFilter as parseExcel, seenResults, namedList, namedNear, exportRows, nearMiss, shown } from "./lib/excellence.ts";
 import type { User, Role } from "./lib/session.ts";
 import { execFileSync } from "node:child_process";
 import { loadTrend, trendChoices } from "./lib/trend.ts";
@@ -100,7 +100,7 @@ for (const [name, u] of Object.entries(U)) {
   const units = null; // the page's unit scope (boardUnits): every unit for everyone who opens Kecemerlangan, KU and KJ included
   const seen = await seenResults(S, 2, u);
   const exp = expected(u);
-  for (const combo of ["", "4A", "3A 1B+"]) for (const basis of ["pspm", "tov"]) {
+  for (const combo of ["", "4A", "3A 1B+"]) for (const basis of ["pspm", "tov", "d1", "d2", "d3"]) {
     const f = parseExcel({ combo, basis });
     const { list, nearShown } = applyFilter(pupils, f, units);
     const rows = namedList(list, f, seen).rows;
@@ -299,6 +299,33 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   }
   check("status diag: JK Kecemerlangan lecturer who teaches nothing sees every class", (await seen(U.JKX, "diag")).length, all.length);
   check("status tov: JK Kecemerlangan lecturer who teaches nothing sees none", (await seen(U.JKX, "tov")).length, 0);
+}
+
+// Near miss on Diagnostik 1, 2 or 3 (Kecemerlangan Asas): grade from the mark, all four subjects need that test
+{
+  check("near miss basis param", ["tov", "d1", "d2", "d3", "pspm", "x", ""].map((b) => parseExcel({ basis: b }).basis), ["tov", "d1", "d2", "d3", "pspm", "tov", "tov"]);
+  const ins = (rows: [string, string, number][]) => rows.map(([m, sub, mark]) => `('${S}',2,2,'${m}','${sub}',${mark})`).join(",");
+  // S1: three A and SP below A; S4: SB missing (three subjects only); S5: four A
+  execFileSync("psql", ["-qc", `insert into diagnostic (session, term, test, matric, subject, mark) values ${ins([
+    ["S1", "SM", 90], ["S1", "SK", 85], ["S1", "SP", 55], ["S1", "SB", 95], ["S4", "DM", 90], ["S4", "SK", 90], ["S4", "SP", 60],
+    ["S5", "DM", 90], ["S5", "SK", 90], ["S5", "SP", 90], ["S5", "SB", 90]])}; refresh materialized view v_diag`]);
+  const pp = await loadPupils(S, 2);
+  const nm = (b: string) => applyFilter(pp, parseExcel({ basis: b }), null).near.map(({ p, miss }) => `${p.matric}|${miss.subject}`).sort();
+  check("near miss D2", nm("d2"), ["S1|SP"]);
+  check("near miss D1 (no term-2 D1 marks)", nm("d1"), []);
+  check("near miss D3 (no term-2 D3 marks)", nm("d3"), []);
+  check("near miss PSPM unchanged", nm("pspm"), ["S2|SP", "S5|DM"]);
+  const s1 = pp.find((p) => p.matric === "S1")!;
+  check("near miss D2 grade below A", nearMiss(s1, "d2")?.d2 !== "A" && !!nearMiss(s1, "d2")?.d2, true);
+  const [row] = exportRows(namedNear(applyFilter(pp, parseExcel({ basis: "d2" }), null).near, null), "d2");
+  check("near miss D2 download columns", Object.keys(row).filter((k) => k.includes("subjek itu")), ["D2 subjek itu", "TOV subjek itu", "Gred PSPM subjek itu", "Markah D2 subjek itu", "Pensyarah subjek itu"]);
+  const [rowT] = exportRows(namedNear(applyFilter(pp, parseExcel({ basis: "tov" }), null).near, null), "tov");
+  if (rowT) check("near miss TOV download columns unchanged", Object.keys(rowT).filter((k) => k.includes("subjek itu")), ["TOV subjek itu", "Gred PSPM subjek itu", "Pensyarah subjek itu"]);
+  // A subject the viewer may not see loses its diagnostik grade too, and is never named as the near-miss subject
+  const masked = shown(s1, new Set(["S1|SM", "S1|SK", "S1|SB"]));
+  check("D2 masked on hidden subject", masked.subjects.find((x) => x.subject === "SP")!.d2, null);
+  check("D2 near miss hidden when its subject is hidden", namedNear([{ p: s1, miss: nearMiss(s1, "d2")! }], new Set(["S1|SM", "S1|SK", "S1|SB"])).length, 0);
+  execFileSync("psql", ["-qc", `delete from diagnostic where session = '${S}' and term = 2 and test = 2; refresh materialized view v_diag`]);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty

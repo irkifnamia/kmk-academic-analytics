@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser, pageSession, canBoard, boardUnits } from "@/lib/session";
 import { sessionMeta } from "@/lib/meta";
 import { SISTEM, SISTEM_ORDER } from "@/lib/awards";
-import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, seenResults, namedList, namedNear, type Shown, type Subj, type Filter } from "@/lib/excellence";
+import { loadPupils, applyFilter, parseFilter, cmpKey, sistemName, unitChoices, effectiveUnits, seenResults, namedList, namedNear, BASES, BASIS_LABEL, basisGrade, basisMark, type Shown, type Subj, type Filter, type Basis } from "@/lib/excellence";
 import { PageHeader, Card, Stat, Filters, MultiSelect, Empty, Restricted, ScopeNote, fmt } from "@/components/ui";
 import { pick, picks } from "@/lib/multi";
 import { GroupedBars } from "@/components/charts";
@@ -127,14 +127,14 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   // Near miss: which subject is not A, and its grade
   const bySub = new Map<string, Map<string, number>>();
   for (const { miss } of near) {
-    const g = (f.basis === "tov" ? miss.tov : miss.grade) ?? "?";
+    const g = basisGrade(miss, f.basis) ?? "?";
     const m = bySub.get(miss.subject) ?? new Map<string, number>();
     m.set(g, (m.get(g) ?? 0) + 1); bySub.set(miss.subject, m);
   }
   const subRows = [...bySub.entries()].map(([subject, m]) => ({ subject, m, n: [...m.values()].reduce((a, b) => a + b, 0) })).sort((a, b) => b.n - a.n);
   const maxSub = Math.max(1, ...subRows.map((r) => r.n));
   const usedGrades = ["A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"].filter((g) => subRows.some((r) => r.m.has(g)));
-  const basisLabel = f.basis === "tov" ? "TOV" : "PSPM";
+  const basisLabel = BASIS_LABEL[f.basis];
   const exam = term === 1 ? "PSPM Sem I / III" : "PSPM Sem II / IV";
 
   // PNGS tab: the same students as the Gabungan gred tab (this page's filters and the viewer's scope), figures as on the PSPM page
@@ -225,10 +225,10 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
               { id: "near", label: `Near miss (${near.length})`, content: (<>
                 <p className="hint mb-3">Pelajar dengan tepat 3 subjek A dan 1 subjek bukan A berdasarkan <b>{basisLabel}</b>. Klik subjek untuk tapis senarai.</p>
             <div className="mb-4 flex flex-wrap items-center gap-2"><span className="text-sm text-muted">Asas:</span>
-              <div className="no-print inline-grid grid-cols-2 rounded-xl border border-line bg-white p-1 text-sm">
-                {(["tov", "pspm"] as const).map((b) => (
+              <div className="no-print inline-grid grid-cols-5 rounded-xl border border-line bg-white p-1 text-sm">
+                {BASES.map((b) => (
                   <Link key={b} href={qs({ basis: b, nmsub: "", tab: "near" }, "#senarai")} scroll={false}
-                    className={`rounded-lg px-3 py-1 text-center font-medium ${f.basis === b ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{b === "tov" ? "TOV" : "PSPM"}</Link>
+                    className={`rounded-lg px-3 py-1 text-center font-medium ${f.basis === b ? "bg-navy-900 text-white" : "text-muted hover:text-navy-900"}`}>{BASIS_LABEL[b]}</Link>
                 ))}
               </div>
             </div>
@@ -342,13 +342,15 @@ function AllTable({ rows }: { rows: Shown[] }) {
   );
 }
 
-function NearTable({ items, basis }: { items: { p: Shown; miss: Subj }[]; basis: "tov" | "pspm" }) {
+function NearTable({ items, basis }: { items: { p: Shown; miss: Subj }[]; basis: Basis }) {
+  // A diagnostik basis adds its own column (grade and mark) between TOV and PSPM
+  const diag = basis === "d1" || basis === "d2" || basis === "d3";
   return (
     <div className="-mx-5 mt-2 overflow-x-auto sm:mx-0">
       <table className="tbl text-sm">
         <thead><tr>
           <th className="text-left">Pelajar</th><th className="text-left">Kelas</th><th className="text-left">Subjek bukan A</th>
-          <th className="text-center">TOV</th><th className="text-center">PSPM</th><th className="text-left">Pensyarah subjek</th>
+          <th className="text-center">TOV</th>{diag && <th className="text-left">{BASIS_LABEL[basis]}</th>}<th className="text-center">PSPM</th><th className="text-left">Pensyarah subjek</th>
           <th className="text-left" colSpan={4}>Semua subjek (gred PSPM)</th>
         </tr></thead>
         <tbody>
@@ -358,6 +360,7 @@ function NearTable({ items, basis }: { items: { p: Shown; miss: Subj }[]; basis:
               <td className="text-left whitespace-nowrap">{p.class}<p className="text-[11px] text-muted">{sistemName(p.aliran_label)}</p></td>
               <td className="text-left font-semibold text-navy-900">{miss.subject}</td>
               <td className="text-center"><Chip g={miss.tov} /></td>
+              {diag && <td className="text-left"><Mark g={basisGrade(miss, basis)} mark={basisMark(miss, basis)} /></td>}
               <td className="text-center"><Chip g={miss.grade} /></td>
               <td className="text-left text-xs">{miss.lecNames || "—"}</td>
               <SubjectCells p={p} highlight={miss.subject} />
