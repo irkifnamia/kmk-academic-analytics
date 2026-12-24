@@ -10,7 +10,7 @@ import { parsePspm, genderOf, type PspmParse } from "./pspm";
 import { hashPassword, normaliseIc } from "../password";
 
 export type DatasetKey =
-  | "pelajar" | "spm" | "pensyarah" | "mengajar" | "pspm1" | "pspm2" | "bmkpm" | "rujukan";
+  | "pelajar" | "spm" | "pensyarah" | "mengajar" | "pspm1" | "pspm2" | "bmkpm" | "glam" | "rujukan";
 
 export type Parsed = { summary: Record<string, unknown>; warnings: string[]; data: unknown };
 
@@ -404,7 +404,80 @@ const bmkpm: Dataset = {
   },
 };
 
-// ───────── 8. RUJUKAN (subjects + TOV map, aliran) ─────────
+// ───────── 8. PESERTA GLAM (Kecemerlangan page, GLAM tab) ─────────
+type GlamRow = { term: number; subject: string; matric: string };
+type GlamData = { rows: GlamRow[]; replace: { term: number; subject: string }[] };
+/** Names compared without spaces, dots or quotes; "BT" counts as "BINTI". */
+const nameKey = (s: string | null | undefined) => up(s).replace(/\bBT\b/g, "BINTI").replace(/\bBN\b/g, "BIN").replace(/[^A-Z]/g, "");
+const glam: Dataset = {
+  key: "glam", perSession: true,
+  title: "Peserta GLAM",
+  help: "Senarai pelajar yang menyertai program GLAM, satu baris bagi setiap pelajar dan subjek. Muat naik menggantikan senarai subjek dan semester yang ada dalam fail; subjek lain kekal.",
+  template: {
+    sheet: "GLAM",
+    columns: ["SEM", "NO MATRIK", "KOD SUBJEK", "NAMA", "KELAS"],
+    example: [[1, "MS2618100001", "DM015", "CONTOH NAMA BIN ALI", "B1T1"], [1, "", "AM015", "CONTOH NAMA BINTI ABU", "A1T1"]],
+    notes: [
+      "SEM: 1 atau 2 (kosong = 1). KOD SUBJEK: kod kertas (DM015) atau kod subjek (DM).",
+      "NO MATRIK boleh dikosongkan jika NAMA diisi: pelajar dipadankan ikut nama (dan KELAS jika ada nama sama) dalam senarai pelajar semester itu.",
+      "Fail boleh mengandungi beberapa subjek. Senarai lama bagi subjek dan semester dalam fail diganti; subjek lain tidak berubah.",
+    ],
+  },
+  async parse(book, session) {
+    const t = findTable(book, {
+      sem: ["SEM", "SEMESTER"],
+      matric: ["NO MATRIK", "NO. MATRIK", "MATRIC ID", "MATRIK", "NO MATRIKS"],
+      subject: ["KOD SUBJEK", "SUBJEK", "KOD KURSUS", "KURSUS"],
+      name: ["NAMA", "NAME"],
+      kelas: ["KELAS", "KELAS (SEM I)", "CLASS"],
+    }, ["subject"], /GLAM/i);
+    if (!t) return { summary: {}, warnings: ["Lajur KOD SUBJEK tidak dijumpai."], data: { rows: [], replace: [] } };
+    const subj = await knownSet(`select code from subject`);
+    const people = await q<{ term: number; matric: string; name: string; class: string }>(
+      `select e.term, e.matric, s.name, e.class from enrolment e join student s on s.matric = e.matric where e.session = $1`, [session]);
+    const byMatric = new Map(people.map((p) => [`${p.term}|${p.matric}`, p]));
+    const known = new Set((await q<{ code: string }>(`select matric code from student`)).map((r) => r.code));
+    const byName = new Map<string, typeof people>();
+    for (const p of people) { const k = `${p.term}|${nameKey(p.name)}`; byName.set(k, [...(byName.get(k) ?? []), p]); }
+    const out = new Map<string, GlamRow>(), warnings: string[] = [];
+    let badSubject = 0, noStudent = 0, sameName = 0, byNameN = 0, notEnrolled = 0;
+    for (const r of t.rows) {
+      const term = up(r.sem) === "2" || up(r.sem) === "II" ? 2 : 1;
+      const subject = up(r.subject).replace(/[^A-Z0-9]/g, "").slice(0, 2);
+      if (!subj.has(subject)) { if (up(r.subject) || up(r.matric) || up(r.name)) badSubject++; continue; }
+      let matric = up(r.matric).replace(/\s+/g, "");
+      if (!matric && r.name) {
+        let hits = byName.get(`${term}|${nameKey(r.name)}`) ?? [];
+        if (hits.length > 1 && r.kelas) hits = hits.filter((h) => up(h.class) === up(r.kelas));
+        if (hits.length === 1) { matric = hits[0].matric; byNameN++; } else { if (hits.length > 1) sameName++; else noStudent++; continue; }
+      }
+      if (!matric) continue;
+      if (!known.has(matric)) { noStudent++; continue; }
+      if (!byMatric.has(`${term}|${matric}`)) notEnrolled++;
+      out.set(`${term}|${subject}|${matric}`, { term, subject, matric });
+    }
+    const rows = [...out.values()];
+    const replace = [...new Map(rows.map((r) => [`${r.term}|${r.subject}`, { term: r.term, subject: r.subject }])).values()];
+    if (badSubject) warnings.push(`${badSubject} baris dengan kod subjek yang tidak dikenali diabaikan.`);
+    if (noStudent) warnings.push(`${noStudent} baris tidak dijumpai dalam senarai pelajar (no. matrik atau nama) dan diabaikan.`);
+    if (sameName) warnings.push(`${sameName} baris tanpa no. matrik mempunyai nama yang sama dengan lebih daripada seorang pelajar; isi NO MATRIK atau KELAS.`);
+    if (notEnrolled) warnings.push(`${notEnrolled} pelajar tiada dalam senarai pelajar semester itu (mungkin telah berhenti); disimpan tetapi tidak dikira.`);
+    return {
+      summary: { Penyertaan: rows.length, Pelajar: new Set(rows.map((r) => r.matric)).size, Subjek: replace.map((x) => `${x.subject} (Sem ${x.term})`).join(", "), "Dipadankan ikut nama": byNameN },
+      warnings, data: { rows, replace },
+    };
+  },
+  async commit(c, d, session) {
+    const { rows, replace } = d as GlamData;
+    for (const r of replace) await c.query(`delete from glam_participant where session = $1 and term = $2 and subject = $3`, [session, r.term, r.subject]);
+    await chunked(c, `insert into glam_participant(session, term, subject, matric)
+      select $4, * from unnest($1::int[], $2::text[], $3::text[]) on conflict do nothing`,
+      [col(rows, "term"), col(rows, "subject"), col(rows, "matric")], [session]);
+    return { Penyertaan: rows.length };
+  },
+};
+
+// ───────── 9. RUJUKAN (subjects + TOV map, aliran) ─────────
 type RefData = { subjects: { code: string; unit: string | null; jabatan: string | null; counted: boolean; spm: string | null }[];
   aliran: { code: string; jurusan: string; programme: string; stage: string }[] };
 const rujukan: Dataset = {
@@ -453,7 +526,7 @@ const rujukan: Dataset = {
 };
 
 
-export const DATASETS: Dataset[] = [pelajar, spm, pensyarah, mengajar, pspmDataset(1), pspmDataset(2), bmkpm, rujukan];
+export const DATASETS: Dataset[] = [pelajar, spm, pensyarah, mengajar, pspmDataset(1), pspmDataset(2), bmkpm, glam, rujukan];
 export const datasetByKey = (k: string) => DATASETS.find((d) => d.key === k);
 
 /** Current values of the reference tables, used to pre-fill the Rujukan template. */

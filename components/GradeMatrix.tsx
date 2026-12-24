@@ -19,8 +19,12 @@ export function matrixAxis(sets: MatrixCell[][]): string[] {
  */
 export type MatrixPick = { tov: string | null; grade: string };
 
-export function GradeMatrix({ cells, axis, title, onPick, picked }: {
+export function GradeMatrix({ cells, axis, title, onPick, picked, rowPct, unit }: {
   cells: MatrixCell[]; axis: string[]; title: string;
+  /** Also show each cell as a % of its TOV row (GLAM tab) */
+  rowPct?: boolean;
+  /** What a count counts (default: "pelajar", or "subjek" when cells carry labels) */
+  unit?: string;
   /** When given, each non-empty cell is a button that reports its TOV and PSPM grade (TOV null = no TOV) */
   onPick?: (p: MatrixPick) => void; picked?: MatrixPick | null;
 }) {
@@ -54,7 +58,7 @@ export function GradeMatrix({ cells, axis, title, onPick, picked }: {
 
   return (
     <div className="break-inside-avoid">
-      <p className="mb-2 text-sm font-semibold text-navy-900">{title} <span className="text-xs font-normal text-muted">· {total} {cells.some((c) => c.labels) ? "subjek" : "pelajar"}</span></p>
+      <p className="mb-2 text-sm font-semibold text-navy-900">{title} <span className="text-xs font-normal text-muted">· {total} {unit ?? (cells.some((c) => c.labels) ? "subjek" : "pelajar")}</span></p>
       {!total ? <p className="rounded-lg bg-paper p-4 text-center text-xs text-muted">Belum ada keputusan.</p> : (
         <>
           <div className="overflow-x-auto">
@@ -90,7 +94,7 @@ export function GradeMatrix({ cells, axis, title, onPick, picked }: {
                                 <button type="button" onClick={() => onPick({ tov: r === NO_TOV ? null : r, grade: g })}
                                   aria-pressed={on(r, g)} title={`Tapis senarai: TOV ${r === NO_TOV ? "tiada" : r}, PSPM ${g}`}
                                   className={`block w-full rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 ${on(r, g) ? "ring-2 ring-kgold ring-offset-1 print:ring-0 print:ring-offset-0" : ""}`}>{n}</button>
-                              ) : n) : ""}
+                              ) : rowPct ? <span className="block leading-tight">{n}<span className="block text-[9px] font-normal opacity-80">{Math.round((100 * n) / rowN)}%</span></span> : n) : ""}
                           </td>
                         );
                       })}

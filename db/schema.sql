@@ -316,6 +316,16 @@ alter table staff add column if not exists gelaran text;
 alter table staff drop constraint if exists staff_role_check;
 alter table staff add constraint staff_role_check check (role in ('admin','management','ketua_jabatan','ketua_unit','lecturer','akses_pelajar'));
 
+-- GLAM programme participants (Kecemerlangan page, GLAM tab): one row per student and subject they joined GLAM for.
+-- Uploaded under Data → Peserta GLAM; see db/migrations/2026-12-24-glam.sql.
+create table if not exists glam_participant (
+  session text not null references academic_session(code) on delete cascade on update cascade,
+  term    int  not null check (term in (1,2)),
+  subject text not null references subject(code),
+  matric  text not null references student(matric) on delete cascade on update cascade,
+  primary key (session, term, subject, matric)
+);
+
 -- ───────────── Usage log (admin "Penggunaan" page; rows older than 12 months are removed) ─────────────
 create table if not exists access_log (
   id        bigserial primary key,

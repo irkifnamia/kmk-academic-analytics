@@ -12,6 +12,7 @@ import { lecturerClassJourneys } from "./lib/journey.ts";
 import { clampRange, pngsParam, rangeLabel, inRange, summarise, atLeast, buckets, type PngsRow } from "./lib/pngs.ts";
 import { loadPngsTab } from "./lib/pngsTab.ts";
 import { statusScope, type StatusKind } from "./lib/statusScope.ts";
+import { loadGlam, glamAnalysis, glamNamed, glamExportRows, matrixCells, moveOf } from "./lib/glam.ts";
 
 // run.sh renames the test session to "2026/2027 (demo)" with db/migrations/2026-12-12-demo-session.sql before these tests.
 const S = "2026/2027 (demo)";
@@ -326,6 +327,44 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   check("D2 masked on hidden subject", masked.subjects.find((x) => x.subject === "SP")!.d2, null);
   check("D2 near miss hidden when its subject is hidden", namedNear([{ p: s1, miss: nearMiss(s1, "d2")! }], new Set(["S1|SM", "S1|SK", "S1|SB"])).length, 0);
   execFileSync("psql", ["-qc", `delete from diagnostic where session = '${S}' and term = 2 and test = 2; refresh materialized view v_diag`]);
+}
+
+// GLAM tab (Kecemerlangan): participants per student × subject from glam_participant; GLAM vs the other students of the same subjects
+{
+  execFileSync("psql", ["-qc", `insert into glam_participant values ('${S}',1,'SP','S2'),('${S}',1,'SP','S3'),('${S}',1,'DM','S6')`]);
+  const pp = await loadPupils(S, 1);
+  const base = applyFilter(pp, parseExcel({}), null).base;
+  const gl = await loadGlam(S, 1);
+  check("glam: list loaded", [gl.listed, [...gl.keys].sort()], [3, ["S2|SP", "S3|SP", "S6|DM"]]);
+  check("glam: no list for semester 2", (await loadGlam(S, 2)).listed, 0);
+  const a = glamAnalysis(base, gl, null);
+  const k = (es: { p: { matric: string }; s: { subject: string } }[]) => es.map((e) => `${e.p.matric}|${e.s.subject}`).sort();
+  check("glam: subjects with participants", a.subjects, ["DM", "SP"]);
+  check("glam: participants", k(a.glam), ["S2|SP", "S3|SP", "S6|DM"]);
+  check("glam: comparison = other students of the same subjects", k(a.non), ["S1|SP", "S4|DM", "S4|SP", "S5|DM", "S5|SP", "S6|SP"]);
+  check("glam: naik + sama + turun = with TOV", [a.all.glam.naik + a.all.glam.sama + a.all.glam.turun, a.all.non.naik + a.all.non.sama + a.all.non.turun],
+    [a.all.glam.withTov, a.all.non.withTov]);
+  check("glam: students and PNGS", [a.students.glam, a.students.glam + a.students.other], [3, base.length]);
+  check("glam: by subject adds up", a.bySubject.map((r) => r.glam.n + r.non.n), [3, 6]);
+  check("glam: by TOV adds up", [a.byTov.reduce((x, r) => x + r.glam.n, 0) + a.glam.filter((e) => !e.s.tov).length, a.byTov.reduce((x, r) => x + r.non.n, 0) + a.non.filter((e) => !e.s.tov).length], [3, 6]);
+  check("glam: matrix counts every entry with PSPM", matrixCells(a.glam).reduce((x, c) => x + c.n, 0), 3);
+  const one = glamAnalysis(base, gl, null, "SP");
+  check("glam: one subject", [k(one.glam), one.non.length, one.bySubject.map((r) => r.subject)], [["S2|SP", "S3|SP"], 4, ["SP"]]);
+  check("glam: unit scope (Matematik) keeps only its subjects", k(glamAnalysis(base, gl, ["MATEMATIK"]).glam), ["S6|DM"]);
+  check("glam: unit scope with no GLAM subject", glamAnalysis(base, gl, ["KIMIA"]).subjects, []);
+  // Named list: only results the viewer may see (lib/students.ts unrestricted: currently every role sees every result)
+  const named = async (u: User) => k(glamNamed(a.glam, await seenResults(S, 1, u)));
+  for (const [name, u] of Object.entries(U)) check(`glam named: ${name}`, await named(u), ["S2|SP", "S3|SP", "S6|DM"]);
+  check("glam named: a restricted viewer sees only their own results", k(glamNamed(a.glam, new Set(["S2|SP", "S6|DM", "S1|SM"]))), ["S2|SP", "S6|DM"]);
+  for (const m of ["naik", "sama", "turun"]) check(`glam move filter ${m}`, glamNamed(a.glam, null, m).every((e) => moveOf(e.s) === m), true);
+  check("glam move filters cover every entry with TOV", ["naik", "sama", "turun"].reduce((x, m) => x + glamNamed(a.glam, null, m).length, 0), a.all.glam.withTov);
+  const rows = glamExportRows(glamNamed(a.glam, null));
+  check("glam download", [rows.length, Object.keys(rows[0]).slice(0, 7)], [3, ["Bil", "No. Matrik", "Nama", "Kelas", "Sistem", "Jurusan", "Subjek"]]);
+  // Beza lonjakan (TOV setara) only uses subject × TOV grades that both groups have
+  const both = a.glam.filter((g) => g.s.tov && a.non.some((n) => n.s.subject === g.s.subject && n.s.tov === g.s.tov)).length;
+  check("glam matched covers TOV grades in both groups", a.matched.covered, both);
+  execFileSync("psql", ["-qc", `delete from glam_participant where session = '${S}'`]);
+  check("glam: empty list", glamAnalysis(base, await loadGlam(S, 1), null).subjects, []);
 }
 
 // Demo session: the rename keeps every row, and a real session of the same years is separate and starts empty

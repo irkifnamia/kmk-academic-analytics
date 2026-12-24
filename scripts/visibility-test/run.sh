@@ -6,8 +6,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"; mkdir -p "$work/lib"
-for f in students unit excellence awards multi committees sessionName trend journey pngs pngsTab statusScope; do
-  grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards|multi)"#from "./\1.ts"#' > "$work/lib/$f.ts"
+for f in students unit excellence awards multi committees sessionName trend journey pngs pngsTab statusScope glam; do
+  grep -v '^import "server-only";' "$repo/lib/$f.ts" | sed -E 's#from "\./(db|students|session|unit|awards|multi|excellence)"#from "./\1.ts"#' > "$work/lib/$f.ts"
 done
 mkdir -p "$work/lib/tanya"
 for f in check tables; do

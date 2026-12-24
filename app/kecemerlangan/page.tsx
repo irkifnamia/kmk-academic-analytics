@@ -12,10 +12,12 @@ import { PageTabs } from "@/components/PageTabs";
 import { PngsTab } from "@/components/PngsTab";
 import { loadPngsTab } from "@/lib/pngsTab";
 import { listHref, type ListFilter } from "@/lib/links";
+import { GlamTab } from "@/components/GlamTab";
+import { loadGlam, glamAnalysis, glamNamed } from "@/lib/glam";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kecemerlangan" };
-type Search = { view?: string; tab?: string; session?: string; t?: string; sis?: string; prog?: string; combo?: string; cls?: string; basis?: string; nmsub?: string; jab?: string; unit?: string; jur?: string };
+type Search = { view?: string; tab?: string; session?: string; t?: string; sis?: string; prog?: string; combo?: string; cls?: string; basis?: string; nmsub?: string; jab?: string; unit?: string; jur?: string; gsub?: string; gmv?: string };
 
 const LIGHT = new Set(["B", "B-", "B+"]);
 const SHOW = 300;
@@ -79,8 +81,9 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const session = await pageSession(sp.session);
   const { sessions, hasT2, hasStudentT2 } = await sessionMeta(session);
   const term = hasT2 && sp.t !== "1" ? 2 : 1;
-  // Two tabs: Gabungan gred (first, the page's own analysis) and PNGS (as on the PSPM page). "tab" is taken by the student list below.
-  const view = sp.view === "pngs" ? "pngs" : "gabungan";
+  // Three tabs: Gabungan gred (first, the page's own analysis), PNGS (as on the PSPM page) and GLAM (the GLAM programme's effect).
+  // "tab" is taken by the student list below.
+  const view = sp.view === "pngs" ? "pngs" : sp.view === "glam" ? "glam" : "gabungan";
   const f: Filter = parseFilter(sp as Record<string, string | string[] | undefined>);
   const [all, viewer, seen] = await Promise.all([loadPupils(session, term), boardUnits(user, "kecemerlangan"), seenResults(session, term, user)]);
   const choices = await unitChoices(viewer);
@@ -101,8 +104,15 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
   const named = namedList(list, f, seen);
   const nearNamed = namedNear(nearShown, seen);
 
-  const qs = (p: Partial<Filter & { t: string; session: string; tab: string; view: string }>, hash = "") => {
-    const v = { session, t: String(term), ...f, view: view === "pngs" ? "pngs" : "", ...p } as Record<string, string>;
+  // GLAM tab: one subject (gsub) and, for its student list, one TOV → PSPM move (gmv)
+  const glamList = view === "glam" ? await loadGlam(session, term) : null;
+  const glamA = glamList ? glamAnalysis(base, glamList, units, "") : null;
+  const gsub = glamA?.subjects.includes(String(sp.gsub ?? "")) ? String(sp.gsub) : "";
+  const gmv = ["naik", "sama", "turun"].includes(String(sp.gmv ?? "")) ? String(sp.gmv) : "";
+  const glam = glamList && gsub ? glamAnalysis(base, glamList, units, gsub) : glamA;
+
+  const qs = (p: Partial<Filter & { t: string; session: string; tab: string; view: string; gsub: string; gmv: string }>, hash = "") => {
+    const v = { session, t: String(term), ...f, view: view === "gabungan" ? "" : view, ...(view === "glam" ? { gsub, gmv } : {}), ...p } as Record<string, string>;
     return `?${new URLSearchParams(Object.fromEntries(Object.entries(v).filter(([, x]) => x))).toString()}${hash}`;
   };
   const dl = (list: "all" | "near") => (fmt: string) => fmt === "pdf"
@@ -162,7 +172,8 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           <MultiSelect name="jur" value={f.jur} all="Semua jurusan" label="Jurusan" options={jurusans.map((j) => ({ value: j, label: j }))} />
           <MultiSelect name="cls" value={f.cls} all="Semua kelas" label="Kelas" options={classes.map((c) => ({ value: c, label: c }))} />
           <input type="hidden" name="basis" value={f.basis} />
-          {view === "pngs" && <input type="hidden" name="view" value="pngs" />}
+          {view !== "gabungan" && <input type="hidden" name="view" value={view} />}
+          {view === "glam" && gsub && <input type="hidden" name="gsub" value={gsub} />}
         </Filters>
       </PageHeader>
 
@@ -171,8 +182,14 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
           <PageTabs label="Pilih analisis Kecemerlangan" on={view} tabs={[
             { id: "gabungan", label: "Gabungan gred", href: qs({ view: "" }) },
             { id: "pngs", label: "PNGS", href: qs({ view: "pngs" }) },
+            { id: "glam", label: "GLAM", href: qs({ view: "glam" }) },
           ]} />
-          {view === "pngs" ? (pngs && (
+          {view === "glam" ? (glam && glamList && (
+            <GlamTab a={glam} named={glamNamed(glam.glam, seen, gmv)} listed={glamList.listed} sub={gsub} move={gmv} sem={exam}
+              canUpload={user.role === "admin"}
+              href={(p, hash) => qs({ view: "glam", ...p }, hash)}
+              dl={(fmt) => `/api/kecemerlangan${qs({})}&list=glam&format=${fmt}`} />
+          )) : view === "pngs" ? (pngs && (
             <PngsTab data={pngs} pngsSem={pngsSem} sem={sem} list={pngsList}
               binHref={(bin) => listHref({ ...pngsList, bin })}
               aliranHref={(aliran, below) => listHref({ ...pngsList, aliran, below })} />
