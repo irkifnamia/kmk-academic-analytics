@@ -81,12 +81,14 @@ function PairHead({ first, full }: { first: string; full?: boolean }) {
   );
 }
 
-export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload }: {
+export function GlamTab({ a, named, listed, listedStudents, sub, move, href, dl, sem, canUpload }: {
   a: GlamAnalysis;
   /** GLAM entries this viewer may see by name (already narrowed to move) */
   named: GlamEntry[];
   /** rows in the participant list for this session and semester */
   listed: number;
+  /** distinct students in that list */
+  listedStudents: number;
   sub: string; move: string;
   href: (p: { gsub?: string; gmv?: string }, hash?: string) => string;
   dl: (fmt: string) => string;
@@ -113,9 +115,10 @@ export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload 
   return (
     <>
       <ScopeNote className="mb-4">
-        Satu penyertaan ialah seorang pelajar dalam satu subjek GLAM. Pelajar GLAM dibandingkan dengan pelajar lain yang mengambil subjek yang sama.
+        Angka <b>pelajar</b> mengira setiap pelajar sekali. Angka <b>penyertaan</b> mengira seorang pelajar dalam satu subjek GLAM: pelajar yang menyertai GLAM bagi tiga subjek ialah tiga penyertaan.
+        Peratus, lonjakan, matriks dan jadual dikira ikut penyertaan kerana setiap subjek ada pergerakan TOV → PSPM sendiri. Pelajar GLAM dibandingkan dengan pelajar lain yang mengambil subjek yang sama.
         Peserta GLAM biasanya bermula dengan TOV lebih rendah, jadi lihat juga <b>Beza lonjakan (TOV setara)</b>, yang membandingkan pelajar dengan subjek dan gred TOV yang sama, dan jadual Mengikut TOV.
-        {" "}Senarai sesi ini: {listed} penyertaan; {a.glam.length} dikira dalam pilihan ini (pelajar dengan keputusan PSPM penuh, ikut penapis halaman).
+        {" "}Senarai sesi ini: {listedStudents} pelajar ({listed} penyertaan); {a.students.glam} pelajar ({a.glam.length} penyertaan) dikira dalam pilihan ini (pelajar dengan keputusan PSPM penuh, ikut penapis halaman).
       </ScopeNote>
 
       <div className="no-print mb-4 flex flex-wrap items-center gap-1.5">
@@ -127,35 +130,35 @@ export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload 
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Peserta GLAM" value={g.n} sub={`${a.students.glam} pelajar · ${n.n} bukan GLAM`} />
+        <Stat label="Pelajar GLAM" value={a.students.glam} sub={`${g.n} penyertaan (pelajar × subjek) · bukan GLAM: ${a.students.nonGlam} pelajar, ${n.n} penyertaan`} />
         <Stat label="Naik gred TOV → PSPM" value={fmt.pct(naikPct(g))} sub={`Bukan GLAM ${fmt.pct(naikPct(n))}`} />
         <Stat label="Min lonjakan" value={fmt.sign(g.lonjakan)} sub={`Bukan GLAM ${fmt.sign(n.lonjakan)}`} />
         <Stat label="Beza lonjakan (TOV setara)" value={fmt.sign(matched.lonjakan)} tone={fmt.dir(matched.lonjakan) === "pos" ? "pos" : fmt.dir(matched.lonjakan) === "neg" ? "neg" : undefined}
           sub={matched.covered ? `Naik ${pts(matched.naik)} · ${matched.covered} daripada ${g.n} penyertaan dibanding` : "Tiada pelajar bukan GLAM dengan subjek dan TOV sama"} />
         <Stat label="Capai sasaran" value={pct(g.etr, g.withTov)} sub={`Bukan GLAM ${pct(n.etr, n.withTov)}`} />
-        <Stat label="Gred A (PSPM)" value={pct(g.a, g.n)} sub={`${g.a} penyertaan · bukan GLAM ${pct(n.a, n.n)}`} />
-        <Stat label="Kekal A" value={g.tovA ? pct(g.kekalA, g.tovA) : "—"} sub={g.tovA ? `${g.kekalA} daripada ${g.tovA} TOV A · bukan GLAM ${n.tovA ? pct(n.kekalA, n.tovA) : "—"}` : "Tiada peserta TOV A"} />
-        <Stat label="Min PNGS peserta" value={fmt.n2(a.students.pngsGlam)}
-          sub={`Pelajar lain ${fmt.n2(a.students.pngsOther)} · ${a.students.pngsNGlam ? pct(a.students.pngs350Glam, a.students.pngsNGlam) : "—"} peserta ≥ 3.50`} />
+        <Stat label="Gred A (PSPM)" value={pct(g.a, g.n)} sub={`${g.a} daripada ${g.n} penyertaan · bukan GLAM ${pct(n.a, n.n)}`} />
+        <Stat label="Kekal A" value={g.tovA ? pct(g.kekalA, g.tovA) : "—"} sub={g.tovA ? `${g.kekalA} daripada ${g.tovA} penyertaan TOV A · bukan GLAM ${n.tovA ? pct(n.kekalA, n.tovA) : "—"}` : "Tiada peserta TOV A"} />
+        <Stat label="Min PNGS pelajar GLAM" value={fmt.n2(a.students.pngsGlam)}
+          sub={`Pelajar bukan GLAM ${fmt.n2(a.students.pngsOther)} · ${a.students.pngsNGlam ? pct(a.students.pngs350Glam, a.students.pngsNGlam) : "—"} pelajar GLAM ≥ 3.50`} />
       </div>
 
-      <Card className="mt-6" title="Pergerakan gred TOV → PSPM" hint={`Baris = gred TOV, lajur = gred PSPM${sub ? ` (${sub})` : ""}. Biru = naik, kelabu = sama, merah = turun. Angka kecil = % baris TOV itu.`}>
+      <Card className="mt-6" title="Pergerakan gred TOV → PSPM" hint={`Setiap petak mengira penyertaan (pelajar × subjek). Baris = gred TOV, lajur = gred PSPM${sub ? ` (${sub})` : ""}. Biru = naik, kelabu = sama, merah = turun. Angka kecil = % baris TOV itu.`}>
         <div className="grid gap-6 lg:grid-cols-2">
-          <GradeMatrix title="Peserta GLAM" cells={mGlam} axis={axis} rowPct unit="penyertaan" />
-          <GradeMatrix title="Bukan GLAM (subjek sama)" cells={mNon} axis={axis} rowPct unit="penyertaan" />
+          <GradeMatrix title={`Peserta GLAM (${a.students.glam} pelajar)`} cells={mGlam} axis={axis} rowPct unit="penyertaan" />
+          <GradeMatrix title={`Bukan GLAM, subjek sama (${a.students.nonGlam} pelajar)`} cells={mNon} axis={axis} rowPct unit="penyertaan" />
         </div>
       </Card>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Card title="Naik, sama, turun" hint="% penyertaan dengan TOV, gred PSPM berbanding TOV">
+        <Card title="Naik, sama, turun" hint="% penyertaan (pelajar × subjek) yang ada TOV: gred PSPM berbanding TOV">
           <GroupedBars int rows={moveRows} series={series} />
         </Card>
-        <Card title="Perjalanan gred" hint="Min nilai gred (NG) di setiap peringkat: TOV, Diagnostik 1-3 (gred markah) dan PSPM">
+        <Card title="Perjalanan gred" hint="Min nilai gred (NG) penyertaan di setiap peringkat: TOV, Diagnostik 1-3 (gred markah) dan PSPM">
           <TrendLines rows={journey} series={series} />
         </Card>
       </div>
 
-      <Card className="mt-6" title="Mengikut TOV" hint="Pelajar dengan gred TOV yang sama dibandingkan. Beza lonjakan = lonjakan GLAM tolak lonjakan bukan GLAM.">
+      <Card className="mt-6" title="Mengikut TOV" hint="Penyertaan dengan gred TOV yang sama dibandingkan; Bil. = penyertaan. Beza lonjakan = lonjakan GLAM tolak lonjakan bukan GLAM.">
         <div className="-mx-5 overflow-x-auto sm:mx-0">
           <table className="tbl text-sm">
             <PairHead first="TOV" />
@@ -164,7 +167,7 @@ export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload 
         </div>
       </Card>
 
-      <Card className="mt-6" title="Mengikut subjek" hint="Klik subjek untuk menapis halaman ini">
+      <Card className="mt-6" title="Mengikut subjek" hint="Bil. = pelajar dalam subjek itu (satu penyertaan setiap pelajar). Klik subjek untuk menapis halaman ini.">
         <div className="-mx-5 overflow-x-auto sm:mx-0">
           <table className="tbl text-sm">
             <PairHead first="Subjek" full />
@@ -179,7 +182,7 @@ export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload 
       </Card>
 
       {a.bySistem.length > 1 && (
-        <Card className="mt-6" title="Mengikut sistem">
+        <Card className="mt-6" title="Mengikut sistem" hint="Bil. = penyertaan (pelajar × subjek)">
           <div className="-mx-5 overflow-x-auto sm:mx-0">
             <table className="tbl text-sm">
               <PairHead first="Sistem" full />
@@ -189,7 +192,8 @@ export function GlamTab({ a, named, listed, sub, move, href, dl, sem, canUpload 
         </Card>
       )}
 
-      <Card id="glam-senarai" className="mt-6" title="Senarai peserta GLAM">
+      <Card id="glam-senarai" className="mt-6" title="Senarai peserta GLAM"
+        hint={`Satu baris bagi setiap penyertaan (pelajar × subjek): ${named.length} baris, ${new Set(named.map((e) => e.p.matric)).size} pelajar.`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="no-print flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-sm text-muted">TOV → PSPM:</span>

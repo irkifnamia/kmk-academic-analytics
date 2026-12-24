@@ -185,7 +185,7 @@ export default async function ExcellencePage({ searchParams }: { searchParams: P
             { id: "glam", label: "GLAM", href: qs({ view: "glam" }) },
           ]} />
           {view === "glam" ? (glam && glamList && (
-            <GlamTab a={glam} named={glamNamed(glam.glam, seen, gmv)} listed={glamList.listed} sub={gsub} move={gmv} sem={exam}
+            <GlamTab a={glam} named={glamNamed(glam.glam, seen, gmv)} listed={glamList.listed} listedStudents={glamList.listedStudents} sub={gsub} move={gmv} sem={exam}
               canUpload={user.role === "admin"}
               href={(p, hash) => qs({ view: "glam", ...p }, hash)}
               dl={(fmt) => `/api/kecemerlangan${qs({})}&list=glam&format=${fmt}`} />

@@ -13,15 +13,16 @@ import { sistemName } from "./excellence";
 const ORDER = ["A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"];
 const ix = (g: string | null) => (g ? ORDER.indexOf(g) : -1);
 
-export type GlamList = { keys: Set<string>; listed: number; ng: Map<string, number> };
+/** listed = entries (student × subject) in the list; listedStudents = distinct students */
+export type GlamList = { keys: Set<string>; listed: number; listedStudents: number; ng: Map<string, number> };
 
 /** The participants of one session and semester ("matric|subject"), and the grade → NG scale for the progress chart. */
 export async function loadGlam(session: string, term: number): Promise<GlamList> {
   const [rows, scale] = await Promise.all([
-    q<{ k: string }>(`select matric || '|' || subject k from glam_participant where session = $1 and term = $2`, [session, term]),
+    q<{ k: string; m: string }>(`select matric || '|' || subject k, matric m from glam_participant where session = $1 and term = $2`, [session, term]),
     q<{ grade: string; ng: string }>(`select grade, ng from grade_scale`),
   ]);
-  return { keys: new Set(rows.map((r) => r.k)), listed: rows.length, ng: new Map(scale.map((s) => [s.grade, Number(s.ng)])) };
+  return { keys: new Set(rows.map((r) => r.k)), listed: rows.length, listedStudents: new Set(rows.map((r) => r.m)).size, ng: new Map(scale.map((s) => [s.grade, Number(s.ng)])) };
 }
 
 export type GlamEntry = { p: Pupil; s: Subj; glam: boolean };
@@ -70,7 +71,8 @@ export type GlamAnalysis = {
   /** GLAM entries and the other students of the same subjects (narrowed to one subject when sub is set) */
   glam: GlamEntry[]; non: GlamEntry[];
   all: GlamPair;
-  students: { glam: number; other: number; pngsGlam: number | null; pngsOther: number | null; pngs350Glam: number; pngsNGlam: number };
+  /** glam / nonGlam: distinct students behind the GLAM and bukan GLAM entries; other: the page's students with no GLAM subject (PNGS comparison) */
+  students: { glam: number; nonGlam: number; other: number; pngsGlam: number | null; pngsOther: number | null; pngs350Glam: number; pngsNGlam: number };
   byTov: ({ tov: string } & GlamPair)[];
   /** Beza dengan TOV setara: GLAM minus non-GLAM within each subject × TOV grade both have, weighted by the GLAM count there; covered = GLAM entries compared */
   matched: { lonjakan: number | null; naik: number | null; covered: number };
@@ -115,7 +117,7 @@ export function glamAnalysis(base: Pupil[], list: GlamList, units: string[] | nu
   return {
     subjects, entries, glam, non,
     all: pair(glam, non),
-    students: { glam: g.length, other: o.length, pngsGlam: meanPngs(g), pngsOther: meanPngs(o), pngs350Glam: gp.filter((p) => Number(p.pngs) >= 3.5).length, pngsNGlam: gp.length },
+    students: { glam: g.length, nonGlam: new Set(non.map((e) => e.p.matric)).size, other: o.length, pngsGlam: meanPngs(g), pngsOther: meanPngs(o), pngs350Glam: gp.filter((p) => Number(p.pngs) >= 3.5).length, pngsNGlam: gp.length },
     byTov,
     matched: { lonjakan: wl ? sl / wl : null, naik: wn ? sn / wn : null, covered },
     bySubject: subjects.filter((x) => !sub || x === sub).map((subject) => ({ subject, ...pair(glam.filter((e) => e.s.subject === subject), non.filter((e) => e.s.subject === subject)) })),

@@ -332,10 +332,14 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
 // GLAM tab (Kecemerlangan): participants per student × subject from glam_participant; GLAM vs the other students of the same subjects
 {
   execFileSync("psql", ["-qc", `insert into glam_participant values ('${S}',1,'SP','S2'),('${S}',1,'SP','S3'),('${S}',1,'DM','S6')`]);
+  // one student in two subjects: 4 entries, 3 students
+  execFileSync("psql", ["-qc", `insert into glam_participant values ('${S}',1,'SK','S2')`]);
+  check("glam: entries vs students", [(await loadGlam(S, 1)).listed, (await loadGlam(S, 1)).listedStudents], [4, 3]);
+  execFileSync("psql", ["-qc", `delete from glam_participant where subject = 'SK'`]);
   const pp = await loadPupils(S, 1);
   const base = applyFilter(pp, parseExcel({}), null).base;
   const gl = await loadGlam(S, 1);
-  check("glam: list loaded", [gl.listed, [...gl.keys].sort()], [3, ["S2|SP", "S3|SP", "S6|DM"]]);
+  check("glam: list loaded", [gl.listed, gl.listedStudents, [...gl.keys].sort()], [3, 3, ["S2|SP", "S3|SP", "S6|DM"]]);
   check("glam: no list for semester 2", (await loadGlam(S, 2)).listed, 0);
   const a = glamAnalysis(base, gl, null);
   const k = (es: { p: { matric: string }; s: { subject: string } }[]) => es.map((e) => `${e.p.matric}|${e.s.subject}`).sort();
@@ -345,6 +349,7 @@ check("sijil access", [U.ADM, U.MGT, JKS, XP, U.KUM, U.KJM, U.SMA, U.JKX].map((u
   check("glam: naik + sama + turun = with TOV", [a.all.glam.naik + a.all.glam.sama + a.all.glam.turun, a.all.non.naik + a.all.non.sama + a.all.non.turun],
     [a.all.glam.withTov, a.all.non.withTov]);
   check("glam: students and PNGS", [a.students.glam, a.students.glam + a.students.other], [3, base.length]);
+  check("glam: bukan GLAM students = distinct students of the comparison entries", a.students.nonGlam, 4);
   check("glam: by subject adds up", a.bySubject.map((r) => r.glam.n + r.non.n), [3, 6]);
   check("glam: by TOV adds up", [a.byTov.reduce((x, r) => x + r.glam.n, 0) + a.glam.filter((e) => !e.s.tov).length, a.byTov.reduce((x, r) => x + r.non.n, 0) + a.non.filter((e) => !e.s.tov).length], [3, 6]);
   check("glam: matrix counts every entry with PSPM", matrixCells(a.glam).reduce((x, c) => x + c.n, 0), 3);
